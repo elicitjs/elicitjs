@@ -2,7 +2,7 @@
 // waffle.js (edit) — fill a waffle up to the cell under the pointer, using the
 // grid geometry each cell stamps (`node.grid`): value = dlo + count * unit.
 
-import { makeEdit, resolveMarkNode, acceptPick, PICKS } from './shared.js';
+import { makeEdit, resolveMarkNode, acceptPick, acceptGesture, editOptions, PICKS, FILL_GESTURES } from './shared.js';
 import { clamp } from '../core/util.js';
 
 /**
@@ -31,11 +31,15 @@ function countAt(pointer, grid) {
  * @returns {import('../types').Edit}
  */
 export function fill(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'waffle.fill'), 'waffle.fill', PICKS.row, 'it reads the grid of the cell it acts on'),
+        'waffle.fill', FILL_GESTURES, 'it fills cells by dragging or clicking (or "commit" for external control)'
+    );
     const edit = makeEdit({
-        type: 'waffle.fill',
         gesture: 'drag',
+        ...rest,
+        type: 'waffle.fill',
         scope: 'waffle',
-        ...acceptPick(options, 'waffle.fill', PICKS.row, 'it reads the grid of the cell it acts on'),
         // A cell, which carries the grid.
         grabs: (/** @type {any} */ node) => !!node.grid,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {

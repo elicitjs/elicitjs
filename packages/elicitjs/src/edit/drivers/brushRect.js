@@ -110,21 +110,21 @@ function cursorForZone(z) {
 export const brushRectDriver = {
     name: 'brushRect',
     options: ['edgeInset', 'resize', 'move'],
-    sessionKeys: ['px', 'py', 'hoverIndex', 'activeIndex', 'zone', 'fields', 'grab', 'start', 'cursor'],
+    sessionKeys: ['px', 'py', 'hoverIndex', 'activeIndex', 'zone', 'fields', 'grab', 'start', 'cursor', 'brushRectEdit'],
     // Writes hoverIndex/activeIndex (no threshold, so no catchment ring is drawn).
     selects: true,
     onEvent({ feature, event, edits, marks, data, scales, session, runEdit }) {
-        const edit = edits[0];
-        const edgeInset = edgeInsetOf(edit);
-        const resize = /** @type {any} */ (edit).resize || 'both';
-        const move = /** @type {any} */ (edit).move !== false;
-        const names = edit.channels || [];
-        // A box in longitude may be cut in two at the antimeridian.
-        const lonBox = names.some((n) => axisOf(n) === 'lon');
+        if (!edits.length) return false;
         let changed = false;
 
-        /** @param {number} px @param {number} py */
-        const classifyAt = (px, py) => {
+        /** @param {any} edit @param {number} px @param {number} py */
+        const classifyFor = (edit, px, py) => {
+            const edgeInset = edgeInsetOf(edit);
+            const resize = /** @type {any} */ (edit).resize || 'both';
+            const move = /** @type {any} */ (edit).move !== false;
+            const names = edit.channels || [];
+            // A box in longitude may be cut in two at the antimeridian.
+            const lonBox = names.some((/** @type {string} */ n) => axisOf(n) === 'lon');
             const hit = rectAt(marks, px, py, edgeInset);
             // The rect is the hit target; a geoRect also draws a ring for the same row,
             // and one rect for each piece of a box cut at the antimeridian.
@@ -142,7 +142,18 @@ export const brushRectDriver = {
             const zone = (hit != null && node)
                 ? classifyZone2D(feature, scales, data[hit], node, names, px, py, edgeInset, resize, move, cut)
                 : null;
-            return { hit, zone };
+            return { hit, zone, edit };
+        };
+
+        /** @param {number} px @param {number} py */
+        const classifyAt = (px, py) => {
+            let fallback = null;
+            for (const edit of edits) {
+                const res = classifyFor(edit, px, py);
+                if (res.zone) return res;
+                if (!fallback) fallback = res;
+            }
+            return fallback || { hit: null, zone: null, edit: edits[0] };
         };
 
         if (event.type === 'hover') {
@@ -157,7 +168,7 @@ export const brushRectDriver = {
             session.clear();
             changed = true;
         } else if (event.type === 'dragstart') {
-            const { hit, zone } = classifyAt(event.x, event.y);
+            const { hit, zone, edit } = classifyAt(event.x, event.y);
             session.set({
                 px: event.x, py: event.y,
                 hoverIndex: hit, activeIndex: hit,
@@ -167,15 +178,18 @@ export const brushRectDriver = {
                 // box on a paired axis moves it by the pointer's travel from here.
                 grab: { x: event.x, y: event.y },
                 start: hit != null && data[hit] ? { ...data[hit] } : null,
-                cursor: cursorForZone(zone)
+                cursor: cursorForZone(zone),
+                brushRectEdit: edit,
             });
             changed = true;
         } else if (event.type === 'drag') {
-            brushDrag(session, event, edit, runEdit);
+            const info = session.get();
+            brushDrag(session, event, (info && info.brushRectEdit) || edits[0], runEdit);
             changed = true;
         } else if (event.type === 'dragend') {
-            const info = brushRelease(session, edit, runEdit);
-            if (info) { info.cursor = 'default'; info.grab = null; info.start = null; }
+            const cur = session.get();
+            const info = brushRelease(session, (cur && cur.brushRectEdit) || edits[0], runEdit);
+            if (info) { info.cursor = 'default'; info.grab = null; info.start = null; info.brushRectEdit = null; }
             changed = true;
         }
         return changed;

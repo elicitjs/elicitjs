@@ -80,3 +80,42 @@ describe('slide on a temporal field', () => {
         expect(t.getTime()).toBeCloseTo(mid.getTime() + (4 / 200) * (hi - lo), -3);
     });
 });
+
+describe('slide({ pick: "slide" }) proximity mode', () => {
+    it('supports hover catchment, nearest drag, and keyboard nudge via targetsRow', async () => {
+        quiet();
+        const el = Elicit({
+            width: 300, height: 200, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: {
+                x: { type: 'quantitative', domain: [0, 100] },
+                y: { type: 'quantitative', domain: [0, 100] },
+                s: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [{ x: 25, y: 50, s: 20 }, { x: 75, y: 50, s: 50 }],
+            marks: [plot.point({
+                channels: {
+                    x: { field: 'x' },
+                    y: { field: 'y' },
+                    size: { field: 's', edit: edit.slide({ pick: 'slide', extent: 100, threshold: 40, name: 'sz' }) },
+                },
+            })],
+        });
+        attach(el);
+        await tick();
+        // Hover near point 0 (x=75, y=100) draws a catchment ring.
+        el.emit({ type: 'hover', x: 90, y: 100 });
+        const rings = [...el.dom().querySelectorAll('circle')].filter((c) => c.__data__ && c.__data__.guide && c.__data__.r === 40);
+        expect(rings.length).toBe(1);
+        // Drag from near point 0 right by 30px -> raises s by 30.
+        el.emit({ type: 'dragstart', x: 90, y: 100 });
+        el.emit({ type: 'drag', x: 120, y: 100 });
+        el.emit({ type: 'dragend', x: 120, y: 100 });
+        expect(el.getData()[0].s).toBeCloseTo(50, 5);
+        expect(el.getData()[1].s).toBe(50);
+        // Arrow nudge reaches row 1 because slideDriver declares targetsRow: true.
+        const c1 = [...el.dom().querySelectorAll('circle.mark')][1];
+        expect(c1.getAttribute('tabindex')).toBe('0');
+        el.emit({ type: 'nudge', node: { ...c1.__data__ }, dx: 1, dy: 0 });
+        expect(el.getData()[1].s).toBeGreaterThan(50);
+    });
+});

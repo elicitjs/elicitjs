@@ -11,12 +11,14 @@ export const drawDriver = {
     cursor: 'crosshair',
     sessionKeys: ['mode', 'drawSeries', 'drawContinue', 'lastDomain', 'lastX', 'lastY', 'px', 'py'],
     onEvent({ feature, event, edits, marks, data, session, runEdit }) {
-        const threshold = pickThreshold(edits[0]);
+        if (!edits.length) return false;
+        const threshold = Math.max(...edits.map((e) => pickThreshold(e)));
+        const alwaysNew = edits.every((e) => e.into === 'new');
         let changed = false;
 
         if (event.type === 'dragstart') {
             // Near a line: edit it. `into: 'new'` always draws.
-            const near = edits[0].into === 'new'
+            const near = alwaysNew
                 ? null
                 : nearestSeries(marks, event.x, event.y, threshold);
             if (near != null) {
@@ -26,7 +28,7 @@ export const drawDriver = {
                 // resolves which series on its first tick.
                 const continueLine = feature.connect === 'sequence'
                     && data.length > 0
-                    && edits[0].into !== 'new';
+                    && !alwaysNew;
                 session.set({ mode: 'draw', drawSeries: null, drawContinue: continueLine, lastDomain: null, lastX: null, lastY: null, px: event.x, py: event.y });
             }
             edits.forEach((edit) => { if (runEdit(edit, null)) changed = true; });

@@ -13,6 +13,7 @@
 
 import { easeNodes, geometryOf, morphNodes } from '../motion.js';
 import { placeShape } from '../../plot/shapes.js';
+import { featureSessions } from '../../edit/drivers/index.js';
 import { barOfTrack } from '../../plot/trackGeometry.js';
 import { resolveChannels } from '../../edit/route.js';
 import { axisOf } from '../encoding.js';
@@ -185,8 +186,7 @@ export function createNodeMotion(chart, deps) {
             }
             // What a pointer holds is never eased: the grabbed row, a proximity driver's row.
             // A track's bar is the exception: it fills along its route to where the drag puts it.
-            const session = ui.session && ui.session[feature.id];
-            const active = session && session.activeIndex != null ? session.activeIndex : null;
+            const active = new Set(featureSessions(ui, feature.id).map((s) => s.activeIndex).filter((i) => i != null));
             const inHand = grabbed && grabbed.table === feature.table ? grab.index : null;
 
             /** @type {Map<string, number>} */
@@ -200,14 +200,14 @@ export function createNodeMotion(chart, deps) {
                     return `${k}\u0000${n}`;
                 },
                 snap,
-                fixed: (node) => node.index != null && !node.track && (node.index === inHand || node.index === active),
+                fixed: (node) => node.index != null && !node.track && (node.index === inHand || active.has(node.index)),
                 shift: by ? (node) => (node.index === /** @type {any} */ (carry).index ? by : null) : undefined,
                 redraw,
             });
             // Routes that change form ease into the new one; the one in the hand does not.
             morphNodes(motion.morph(`routes:${feature.id}`), nodes, {
                 snap,
-                fixed: (index) => index === inHand || index === active,
+                fixed: (index) => index === inHand || active.has(index),
             });
 
             for (const node of nodes) {

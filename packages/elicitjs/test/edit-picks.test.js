@@ -83,6 +83,19 @@ describe('stack edits under a proximity pick', () => {
         expect(rows.filter((d) => d.k === 'q')[0].v).toBe(20);
     });
 
+    it('stack.cut({ pick: "probe" }) previews a ghost on hover and commits on click', async () => {
+        const el = stackedBar(edit.stack.cut({ pick: 'probe' }));
+        await tick();
+        const top = nodesOf(el, 'rect.mark').find((n) => n.index === 2);
+        const px = top.x + top.width / 2, py = top.y + top.height / 2;
+        el.emit({ type: 'hover', x: px, y: py });
+        const ghosts = nodesOf(el, 'rect').filter((n) => n && n.ghost);
+        expect(ghosts.length).toBeGreaterThan(0);
+        expect(el.getData().length).toBe(3);
+        el.emit({ type: 'click', x: px, y: py });
+        expect(el.getData().length).toBe(4);
+    });
+
     it('stack.merge({ pick: "nearest" }) merges at the boundary nearest the dblclick', async () => {
         const el = stackedBar(edit.stack.merge({ pick: 'nearest' }));
         await tick();

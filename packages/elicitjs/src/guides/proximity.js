@@ -11,6 +11,7 @@ import { DEFAULT_CATCHMENT } from '../core/effects.js';
 import { warnUnknownGuideOptions, resolveGuideOptions } from './shared.js';
 import { warn } from '../core/dev.js';
 import { catchmentRing } from '../edit/guide.js';
+import { featureSessions } from '../edit/drivers/index.js';
 
 // `mark` is read when the guide is made: it says which mark's catchment it is.
 const KEEP = ['mark'];
@@ -38,7 +39,9 @@ export function proximity(options = {}) {
         views: 'state',
         type: 'proximity',
         build: (_rows, _scales, _w, _h, ctx) => {
-            const info = mark != null && ctx.ui && ctx.ui.session ? ctx.ui.session[mark] : null;
+            const info = mark != null
+                ? featureSessions(ctx.ui, mark).find((s) => s.px != null && s.py != null && s.threshold != null) || null
+                : null;
             if (!info) return [];
             const { stroke, strokeDash: strokeDasharray, strokeWidth, opacity } = resolveGuideOptions(options, ctx, KEEP);
             // The theme's catchment, as an edit's own ring takes it (edit/guide.js):

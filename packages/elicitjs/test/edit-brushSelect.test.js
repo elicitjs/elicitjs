@@ -488,14 +488,14 @@ describe('diagrams, links, and hierarchies with brushSelect', () => {
                     where: (d) => d.kind === 'step',
                     width: 24, height: 24,
                     channels: { x: 'x', y: 'y' },
-                    edits: [edit.brushSelect(), edit.move(['x', 'y'], { mode: 'relative' })],
+                    edits: [edit.brushSelect(), edit.move({ channels: ['x', 'y'], mode: 'relative' })],
                 }),
                 plot.point({
                     table: 'nodes',
                     where: (d) => d.kind === 'decision',
                     size: 12,
                     channels: { x: 'x', y: 'y' },
-                    edits: [edit.move(['x', 'y'], { mode: 'relative' })],
+                    edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' })],
                 }),
             ],
         });
@@ -557,7 +557,7 @@ describe('diagrams, links, and hierarchies with brushSelect', () => {
                     table: 'nodes',
                     contains: (d) => d.kind === 'group',
                     channels: { x: 'x', y: 'y', width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
-                    edits: [edit.brushSelect(), edit.move(['x', 'y'], { mode: 'relative' }), edit.hierarchy.nest()],
+                    edits: [edit.brushSelect(), edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
                 }),
             ],
         });

@@ -10,6 +10,7 @@ import { warn } from '../dev.js';
 import { measureBlock } from '../measure.js';
 import { markLabel } from '../guards.js';
 import { createFold } from './fold.js';
+import { allSessions } from '../../edit/drivers/index.js';
 
 /**
  * The node table's rules (`nodeBox`, `ports`, `contains`) and spatial layout
@@ -716,8 +717,7 @@ export function createNodes(chart, deps) {
         if (!hierarchyNodes && !setsNodes) return null;
         /** @type {number[] | null} */
         let out = null;
-        for (const s of Object.values(ui.session || {})) {
-            if (!s) continue;
+        for (const s of allSessions(ui)) {
             if (Array.isArray(s.nestRows) && s.nestRows.length) {
                 (out || (out = [])).push(...s.nestRows);
             } else if (s.nestFrom != null) {

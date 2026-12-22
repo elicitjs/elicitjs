@@ -7,7 +7,7 @@
 //   union      commit merge of two sets: moves members into target set and removes the other
 //   intersect  commit extract of A ∩ B into a newly minted set node + memberships
 
-import { makeEdit, mintDatum, acceptPick, acceptGesture, STEP_GESTURES } from './shared.js';
+import { makeEdit, mintDatum, acceptPick, acceptGesture, editOptions, COMMIT_GESTURES, DRAG_GESTURES } from './shared.js';
 import { membershipOf, setsOf } from '../core/sets.js';
 import { toBox } from '../plot/linkRouter.js';
 import { insideOutline } from '../plot/linkDock.js';
@@ -85,14 +85,17 @@ export function setMembershipRows(ctx, specM, memberId, nextSetKeys, defaults = 
  */
 function makeSetsDrop(mode, options = {}) {
     const type = `sets.${mode}`;
-    const { defaults = {}, ...rest } = acceptPick(options, type, ['direct'],
-        'the sets driver serves it from the node you press, and commits on release', true);
+    const { defaults = {}, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, type), type, ['direct'],
+            'the sets driver serves it from the node you press, and commits on release', true),
+        type, DRAG_GESTURES, 'it drops a dragged node onto set containers (or "commit" for external control)'
+    );
     return makeEdit({
-        type,
         gesture: 'drag',
-        pick: 'direct',
         table: 'sets',
         ...rest,
+        type,
+        pick: 'direct',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
             const specM = membershipOf(c.schemaSpec, c.table);
@@ -187,6 +190,30 @@ function resolveNodeIndex(nodeRows, specM, keyVal, idxVal) {
 }
 
 /**
+ * The set keys available for a sets commit payload (`toggle`, `union`, `intersect`),
+ * narrowed by `setsContains` when available and excluding `excludeIdx` (e.g. self).
+ * @param {any} ctx
+ * @param {any} setsTable
+ * @param {number | null} [excludeIdx]
+ * @returns {{ specM: import('../core/sets.js').SetsSpec, keys: any[] } | null}
+ */
+function setKeysFor(ctx, setsTable, excludeIdx = null) {
+    const resolved = tableNamed(ctx.schemaSpec, setsTable).table;
+    const specM = resolved ? membershipOf(ctx.schemaSpec, resolved) : null;
+    if (!specM) return null;
+    const nodeRows = (ctx.tables || {})[specM.nodes] || [];
+    /** @type {any[]} */
+    const keys = [];
+    nodeRows.forEach((/** @type {any} */ row, /** @type {number} */ i) => {
+        if (!row || i === excludeIdx) return;
+        if (ctx.setsContains && !ctx.setsContains(row, i, nodeRows)) return;
+        const k = row[specM.key];
+        if (k != null) keys.push(k);
+    });
+    return { specM, keys };
+}
+
+/**
  * toggle — toggle (or explicitly add/remove) membership in one set for a row
  * or list of rows. Defaults to `gesture: 'commit'` for `ui.sets()` and `chart.control()`.
  *
@@ -196,15 +223,24 @@ function resolveNodeIndex(nodeRows, specM, keyVal, idxVal) {
  */
 export function toggle(options = {}) {
     const { defaults = {}, ...rest } = acceptGesture(
-        acceptPick(options, 'sets.toggle', ['direct'], 'it toggles set membership on the named node(s)', true),
-        'sets.toggle', STEP_GESTURES, 'one gesture is one step, and a drag would toggle on every tick'
+        acceptPick(editOptions(options, 'sets.toggle'), 'sets.toggle', ['direct'], 'it toggles set membership on the named node(s)', true),
+        'sets.toggle', COMMIT_GESTURES, 'it expects a commit payload naming { set } (or setIndex)'
     );
+    const setsTable = rest.table || 'sets';
     return makeEdit({
+        table: 'sets',
+        ...rest,
         type: 'sets.toggle',
         gesture: 'commit',
         pick: 'direct',
-        table: 'sets',
-        ...rest,
+        describeParameters: (/** @type {any} */ ctx) => {
+            const found = setKeysFor(ctx, setsTable, ctx.index);
+            if (!found) return [];
+            return [
+                { name: 'set', channel: null, field: found.specM.set, type: 'categorical', domain: found.keys, required: true },
+                { name: 'action', channel: null, field: 'action', type: 'categorical', domain: ['toggle', 'add', 'remove'], required: false },
+            ];
+        },
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
             const specM = membershipOf(c.schemaSpec, c.table);
@@ -215,7 +251,16 @@ export function toggle(options = {}) {
             const payload = val && typeof val === 'object' ? val : ev;
             const setKeyArg = typeof val === 'string' || typeof val === 'number' ? val : payload.set;
             const setIdx = resolveNodeIndex(nodeRows, specM, setKeyArg, payload.setIndex);
-            if (setIdx < 0) return undefined;
+            if (setIdx < 0) {
+                if (!ctx.preview) {
+                    warn(
+                        'invalid-value', `sets.toggle:set:${String(setKeyArg ?? payload.setIndex)}`,
+                        'edit.sets.toggle() needs a target set via { set } (key) or { setIndex }, ' +
+                        `got ${JSON.stringify(val !== undefined ? val : { set: payload.set, setIndex: payload.setIndex })}. Nothing was changed.`
+                    );
+                }
+                return undefined;
+            }
             const setKey = nodeRows[setIdx][specM.key];
             if (setKey == null) return undefined;
 
@@ -225,6 +270,12 @@ export function toggle(options = {}) {
             if (!memberIndices.length) return undefined;
 
             const action = payload.action === 'add' || payload.action === 'remove' ? payload.action : 'toggle';
+            if (payload.action !== undefined && !['toggle', 'add', 'remove'].includes(payload.action) && !ctx.preview) {
+                warn(
+                    'invalid-value', `sets.toggle:action:${String(payload.action)}`,
+                    `edit.sets.toggle({ action }) is "toggle", "add" or "remove", got ${JSON.stringify(payload.action)}. Using "toggle".`
+                );
+            }
             const graph = setsOf(c.schemaSpec, c.tables, c.table);
             let next = ctx.data;
             let changed = false;
@@ -280,14 +331,20 @@ function membershipNamed(c, type, named) {
  */
 export function union(options = {}) {
     const { table: setsTable = 'sets', ...rest } = acceptGesture(
-        acceptPick(options, 'sets.union', ['direct'], 'it merges another set into the named set', true),
-        'sets.union', STEP_GESTURES, 'one gesture is one step'
+        acceptPick(editOptions(options, 'sets.union'), 'sets.union', ['direct'], 'it merges another set into the named set', true),
+        'sets.union', COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
     );
-    const e = makeEdit({
+    return makeEdit({
+        ...rest,
         type: 'sets.union',
         gesture: 'commit',
         pick: 'direct',
-        ...rest,
+        describeParameters: (/** @type {any} */ ctx) => {
+            const found = setKeysFor(ctx, setsTable, ctx.index);
+            return found
+                ? [{ name: 'with', channel: null, field: found.specM.set, type: 'categorical', domain: found.keys, required: true }]
+                : [];
+        },
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
             const specM = membershipNamed(c, 'sets.union', setsTable);
@@ -299,7 +356,16 @@ export function union(options = {}) {
             const payload = val && typeof val === 'object' ? val : ev;
             const otherKeyArg = typeof val === 'string' || typeof val === 'number' ? val : payload.with;
             const otherIdx = resolveNodeIndex(nodeRows, specM, otherKeyArg, payload.withIndex);
-            if (otherIdx < 0 || otherIdx === ctx.index) return undefined;
+            if (otherIdx < 0 || otherIdx === ctx.index) {
+                if (otherIdx < 0 && !ctx.preview) {
+                    warn(
+                        'invalid-value', `sets.union:with:${String(otherKeyArg ?? payload.withIndex)}`,
+                        'edit.sets.union() needs another set via { with } (key) or { withIndex }, ' +
+                        `got ${JSON.stringify(val !== undefined ? val : { with: payload.with, withIndex: payload.withIndex })}. Nothing was merged.`
+                    );
+                }
+                return undefined;
+            }
 
             const keepKey = nodeRows[ctx.index][specM.key];
             const dropKey = nodeRows[otherIdx][specM.key];
@@ -324,8 +390,6 @@ export function union(options = {}) {
             return { rows: nextNodes, tables: { [specM.table]: nextMem } };
         },
     });
-    /** @type {any} */ (e).multiTable = true;
-    return e;
 }
 
 /**
@@ -339,14 +403,20 @@ export function union(options = {}) {
  */
 export function intersect(options = {}) {
     const { defaults = {}, table: setsTable = 'sets', ...rest } = acceptGesture(
-        acceptPick(options, 'sets.intersect', ['direct'], 'it extracts the intersection of two sets', true),
-        'sets.intersect', STEP_GESTURES, 'one gesture is one step'
+        acceptPick(editOptions(options, 'sets.intersect'), 'sets.intersect', ['direct'], 'it extracts the intersection of two sets', true),
+        'sets.intersect', COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
     );
-    const e = makeEdit({
+    return makeEdit({
+        ...rest,
         type: 'sets.intersect',
         gesture: 'commit',
         pick: 'direct',
-        ...rest,
+        describeParameters: (/** @type {any} */ ctx) => {
+            const found = setKeysFor(ctx, setsTable, ctx.index);
+            return found
+                ? [{ name: 'with', channel: null, field: found.specM.set, type: 'categorical', domain: found.keys, required: true }]
+                : [];
+        },
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
             const specM = membershipNamed(c, 'sets.intersect', setsTable);
@@ -358,7 +428,16 @@ export function intersect(options = {}) {
             const payload = val && typeof val === 'object' ? val : ev;
             const otherKeyArg = typeof val === 'string' || typeof val === 'number' ? val : payload.with;
             const otherIdx = resolveNodeIndex(nodeRows, specM, otherKeyArg, payload.withIndex);
-            if (otherIdx < 0 || otherIdx === ctx.index) return undefined;
+            if (otherIdx < 0 || otherIdx === ctx.index) {
+                if (otherIdx < 0 && !ctx.preview) {
+                    warn(
+                        'invalid-value', `sets.intersect:with:${String(otherKeyArg ?? payload.withIndex)}`,
+                        'edit.sets.intersect() needs another set via { with } (key) or { withIndex }, ' +
+                        `got ${JSON.stringify(val !== undefined ? val : { with: payload.with, withIndex: payload.withIndex })}. Nothing was extracted.`
+                    );
+                }
+                return undefined;
+            }
 
             const graph = setsOf(c.schemaSpec, c.tables, specM.table);
             const mA = graph.membersOf(ctx.index);
@@ -399,6 +478,4 @@ export function intersect(options = {}) {
             };
         },
     });
-    /** @type {any} */ (e).multiTable = true;
-    return e;
 }

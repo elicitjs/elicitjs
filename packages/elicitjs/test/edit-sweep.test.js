@@ -111,4 +111,10 @@ describe('a sweep over a band that runs along y', () => {
         expect(el.getData().map((d) => d.hi)).toEqual([80, 80, 80, 60, 80]);
         expect(el.getData().every((d) => d.lo === 20)).toBe(true);
     });
+
+    it('matches move({ pick: "sweep" }) by not forcing guide: true by default', () => {
+        expect(edit.line.sweep().guide).toBeNull();
+        expect(edit.move({ pick: 'sweep' }).guide).toBeNull();
+        expect(edit.line.sweep({ guide: true }).guide).toBe(true);
+    });
 });

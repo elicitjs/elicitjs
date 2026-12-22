@@ -50,8 +50,8 @@ export const axisDragDriver = {
     sessionKeys: ['axis', 'grabEnd', 'anchorPixel', 'anchorValue', 'grabPixel', 'grabValue', 'pxPerUnit', 'cursor'],
     wants: (e) => e.type === 'axis.scale',
     onEvent({ event, edits, marks, session, runEdit }) {
-        const edit = edits[0];
-        const threshold = pickThreshold(edit, HANDLE_THRESHOLD);
+        if (!edits.length) return false;
+        const threshold = Math.max(...edits.map((e) => pickThreshold(e, HANDLE_THRESHOLD)));
         let changed = false;
 
         if (event.type === 'dragstart') {
@@ -60,7 +60,9 @@ export const axisDragDriver = {
             if (hit) { session.set(lockFrom(hit)); changed = true; }
         } else if (event.type === 'drag') {
             const lock = session.get();
-            if (lock && lock.grabEnd && runEdit(edit, null)) changed = true;
+            if (lock && lock.grabEnd) {
+                for (const edit of edits) if (runEdit(edit, null)) changed = true;
+            }
         } else if (event.type === 'dragend') {
             session.clear();
             changed = true;

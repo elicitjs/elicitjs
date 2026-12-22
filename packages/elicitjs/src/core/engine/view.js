@@ -33,6 +33,7 @@ import { drawsRows } from '../util.js';
  *   selectionIn: (table: string) => Set<number>,
  *   portAvailable: (feature: any, node: any, geoCache?: Map<any, any> | null) => boolean,
  *   stepFires: (feature: any, edit: import('../../types').Edit, node: any) => boolean,
+ *   setsContainsRule?: ((row: any, i: number, rows: any[]) => boolean) | null,
  *   handleKey: (node: any) => string,
  *   visibleAt: (nodes: any[], x: number, y: number) => any[],
  * }} deps
@@ -40,7 +41,7 @@ import { drawsRows } from '../util.js';
 export function createView(chart, deps) {
     const {
         features, featureNodes, ui, container, schemaSpec, tableOf, rowIndexOf, reportedIndexOf,
-        frameScalesFor, activeEdits, isLockedIn, selectionIn, portAvailable, stepFires, handleKey, visibleAt,
+        frameScalesFor, activeEdits, isLockedIn, selectionIn, portAvailable, stepFires, setsContainsRule = null, handleKey, visibleAt,
     } = deps;
 
     // Does a mark name mean this feature? A mark's own id means that mark alone;
@@ -303,6 +304,15 @@ export function createView(chart, deps) {
             const scales = frameScalesFor(feature, node, row) || chart.scales;
             const resolved = resolveChannels(edit.channels || [], feature.channels || {}, scales, feature);
             const fields = fieldsOf(schemaSpec, feature.table);
+            const parameters = typeof /** @type {any} */ (edit).describeParameters === 'function'
+                ? /** @type {any} */ (edit).describeParameters({
+                    schemaSpec, tables: chart.tables, table: feature.table,
+                    index: row, datum, setsContains: setsContainsRule,
+                })
+                : resolved.map(({ name, field, scale }) => ({
+                    channel: name, field, type: fields[field]?.type ?? null,
+                    domain: structuredClone(scale?.limit ?? scale?.domain?.() ?? fields[field]?.domain ?? null),
+                }));
             /** @type {import('../../types').EditInfo} */
             const info = {
                 id: JSON.stringify([feature.id, slot]),
@@ -314,10 +324,7 @@ export function createView(chart, deps) {
                     : edit.gesture === 'click' || edit.gesture === 'dblclick' ? 'fire'
                     : edit.gesture === 'drag' && (edit.valuePoint || (edit.inverts === true && resolved.some(c => c.scale?.invertible)))
                         ? 'set' : 'emit',
-                parameters: resolved.map(({ name, field, scale }) => ({
-                    channel: name, field, type: fields[field]?.type ?? null,
-                    domain: structuredClone(scale?.limit ?? scale?.domain?.() ?? fields[field]?.domain ?? null),
-                })),
+                parameters,
                 name: edit.name != null ? edit.name : null,
                 type: edit.type,
                 gesture: edit.gesture,

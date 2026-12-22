@@ -101,6 +101,8 @@ import { panDriver } from './pan.js';
  * @property {boolean} [settlesValue] a click settles a single encoded position
  * @property {boolean} [targetsRow] only chooses the row, so
  *   `chart.control(name, index)` can run its edits on a named row directly
+ * @property {boolean} [anchorsRow] needs its dragstart/drag/dragend lifecycle
+ *   even when driven directly on a named row (keyboard nudge / `chart.control`)
  * @property {string} [cursor] the cursor over what this driver's edits act on:
  *   the node for a direct pick, the plane for any other. A session `cursor`
  *   overrides it on the plane per hover
@@ -164,4 +166,75 @@ export function needsPlaneOnTop(edits) {
 export function keyboardDrag(edit) {
     return edit.gesture === 'drag' && rowTargeted(edit) && !edit.target
         && !edit.cardinality && typeof edit.targets !== 'function';
+}
+
+/**
+ * A driver's isolated session bag on a feature (`ui.session[featureId][driverName]`),
+ * or null when absent. Isolating by driver name prevents sibling drivers on the same
+ * mark from colliding on shared key names (`px`, `py`, `hoverIndex`, `cursor`, …).
+ * @param {any} ui
+ * @param {string} featureId
+ * @param {string | null | undefined} driverName
+ * @returns {any | null}
+ */
+export function driverSessionOf(ui, featureId, driverName) {
+    if (!ui || !ui.session || !featureId || !driverName) return null;
+    const bag = ui.session[featureId];
+    return (bag && bag[driverName]) || null;
+}
+
+/**
+ * The session bag belonging to `edit`'s driver on `featureId`, or null.
+ * @param {any} ui
+ * @param {string} featureId
+ * @param {import('../../types').Edit} edit
+ * @returns {any | null}
+ */
+export function editSessionOf(ui, featureId, edit) {
+    const d = edit ? driverFor(edit) : undefined;
+    return d ? driverSessionOf(ui, featureId, d.name) : null;
+}
+
+/**
+ * Extract active driver session bags from one feature slot. Normal engine runs store
+ * `{ [driverName]: sessionBag }`; a flat mock session (`{ px, py, ... }`) passed directly
+ * in unit tests is returned as `[bag]` for compatibility.
+ * @param {any} bag
+ * @returns {any[]}
+ */
+function extractFeatureSessions(bag) {
+    if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return [];
+    /** @type {any[]} */
+    const nested = [];
+    for (const v of Object.values(bag)) {
+        if (v == null) continue;
+        if (typeof v !== 'object' || Array.isArray(v)) return [bag];
+        nested.push(v);
+    }
+    return nested;
+}
+
+/**
+ * Every active driver session bag on `featureId`.
+ * @param {any} ui
+ * @param {string} featureId
+ * @returns {any[]}
+ */
+export function featureSessions(ui, featureId) {
+    return extractFeatureSessions(ui && ui.session && ui.session[featureId]);
+}
+
+/**
+ * Every active driver session bag across every feature on the chart.
+ * @param {any} ui
+ * @returns {any[]}
+ */
+export function allSessions(ui) {
+    if (!ui || !ui.session) return [];
+    /** @type {any[]} */
+    const out = [];
+    for (const bag of Object.values(ui.session)) {
+        for (const s of extractFeatureSessions(bag)) out.push(s);
+    }
+    return out;
 }

@@ -15,7 +15,8 @@ const builtIn = [...drivers];
 afterAll(() => { drivers.splice(0, drivers.length, ...builtIn); });
 
 const calls = { byName: 0, byWantsFirst: 0, byWantsSecond: 0, owner: 0, tenant: 0 };
-let seenSession = null;
+let seenOwner = null;
+let seenTenant = null;
 
 beforeAll(() => {
     setWarnings(false);
@@ -35,22 +36,25 @@ beforeAll(() => {
         wants: (e) => e.type === 'custom' && e.name === 'claimed',
         onEvent: () => { calls.byWantsSecond += 1; return false; },
     });
-    // Two drivers sharing one feature's session: the owner declares its keys and
-    // clears; the tenant's key must survive.
+    // Two drivers on one feature writing the SAME key (`shared`): each gets its
+    // own isolated bag, so clearing one never wipes the other's state.
     authoring.registerDriver({
         name: 'owner',
-        sessionKeys: ['a'],
         onEvent: ({ session }) => {
             calls.owner += 1;
-            if (calls.owner === 1) session.set({ a: 1 });
-            else { session.clear(); seenSession = session.get(); }
+            if (calls.owner === 1) session.set({ shared: 'owner', a: 1 });
+            else { session.clear(); seenOwner = session.get(); }
             return false;
         },
     });
     authoring.registerDriver({
         name: 'tenant',
-        sessionKeys: ['b'],
-        onEvent: ({ session }) => { calls.tenant += 1; session.set({ b: 2 }); return false; },
+        onEvent: ({ session }) => {
+            calls.tenant += 1;
+            if (calls.tenant === 1) session.set({ shared: 'tenant', b: 2 });
+            else seenTenant = session.get();
+            return false;
+        },
     });
 });
 
@@ -92,16 +96,17 @@ describe('driver exclusivity', () => {
         expect(edit.slide({ channel: 'x', mode: 'absolute', pick: 'nearest' }).pick).toBe('nearest');
     });
 
-    it("a driver's clear() nulls only its own session keys", async () => {
+    it("isolates each driver's session bag so clearing one never clobbers another on the same mark", async () => {
         const el = mount([
             edit.custom(() => undefined, { name: 'own', pick: 'owner' }),
             edit.custom(() => undefined, { name: 'rent', pick: 'tenant' }),
         ]);
         await tick();
-        el.emit({ type: 'dragstart', x: 10, y: 10 }); // owner sets a, tenant sets b
-        el.emit({ type: 'drag', x: 12, y: 12 });      // owner clears, tenant sets b again
+        el.emit({ type: 'dragstart', x: 10, y: 10 }); // owner sets shared/a, tenant sets shared/b
+        el.emit({ type: 'drag', x: 12, y: 12 });      // owner clears; tenant still sees its own bag
         expect(calls.owner).toBe(2);
-        expect(seenSession).toMatchObject({ a: null, b: 2 });
+        expect(seenOwner).toBeNull();
+        expect(seenTenant).toEqual({ shared: 'tenant', b: 2 });
     });
 });
 

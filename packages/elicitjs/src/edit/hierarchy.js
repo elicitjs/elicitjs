@@ -2,7 +2,7 @@
 // tree table (`table: 'tree'`) from a gesture on a node mark; folding writes
 // the column behind the node mark's `fold` channel.
 
-import { makeEdit, mintDatum, acceptPick, acceptGesture, STEP_GESTURES } from './shared.js';
+import { makeEdit, mintDatum, acceptPick, acceptGesture, editOptions, STEP_GESTURES, DRAG_GESTURES } from './shared.js';
 import { nestingOf, treeOf } from '../core/hierarchy.js';
 import { boxAt } from '../plot/nodeBox.js';
 
@@ -21,14 +21,17 @@ import { boxAt } from '../plot/nodeBox.js';
  * @returns {import('../types').Edit}
  */
 export function nest(options = {}) {
-    const { defaults = {}, ...rest } = acceptPick(options, 'hierarchy.nest', ['direct'],
-        'the nest driver serves it from the node you press, and commits on release', true);
+    const { defaults = {}, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'hierarchy.nest'), 'hierarchy.nest', ['direct'],
+            'the nest driver serves it from the node you press, and commits on release', true),
+        'hierarchy.nest', DRAG_GESTURES, 'it drops a dragged node into a container (or "commit" for external control)'
+    );
     return makeEdit({
-        type: 'hierarchy.nest',
         gesture: 'drag',
-        pick: 'direct',
         table: 'tree',
         ...rest,
+        type: 'hierarchy.nest',
+        pick: 'direct',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
             const nesting = nestingOf(c.schemaSpec, c.table);
@@ -115,17 +118,18 @@ export function nestedRows(ctx, nesting, childId, parent, defaults = {}) {
  * @returns {import('../types').Edit}
  */
 export function fold(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'hierarchy.fold'), 'hierarchy.fold', ['direct'], 'it folds the node you press', true),
+        'hierarchy.fold', STEP_GESTURES, 'one gesture is one step, and a drag would run it on every tick'
+    );
     return makeEdit({
-        type: 'hierarchy.fold',
         gesture: 'click',
-        pick: 'direct',
         channels: ['fold'],
+        ...rest,
+        type: 'hierarchy.fold',
+        pick: 'direct',
         // Only a node that holds others has anything to fold.
         grabs: (/** @type {any} */ node) => !!(node && node.holds),
-        ...acceptGesture(
-            acceptPick(options, 'hierarchy.fold', ['direct'], 'it folds the node you press', true),
-            'hierarchy.fold', STEP_GESTURES, 'one gesture is one step, and a drag would run it on every tick'
-        ),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
             const ch = ctx.channels[0];

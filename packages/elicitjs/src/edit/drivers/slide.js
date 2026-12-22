@@ -12,17 +12,29 @@ import { numOf } from '../../core/util.js';
 /** @type {import('./index.js').Driver} */
 export const slideDriver = {
     name: 'slide',
-    sessionKeys: ['index', 'slide'],
+    sessionKeys: ['px', 'py', 'threshold', 'hoverIndex', 'activeIndex', 'slideIndex', 'slide'],
+    selects: true,
+    // The edit's apply is an ordinary per-row write; in plane mode this driver only finds the row.
+    targetsRow: true,
+    // Relative slide still needs its dragstart anchor when nudged or controlled directly.
+    anchorsRow: true,
     wants: (e) => e.type === 'slide' && /** @type {any} */ (e).mode === 'relative',
     onEvent({ feature, event, edits, marks, data, index, session, runEdit }) {
         if (!edits.length) return false;
+        const threshold = Math.max(...edits.map((e) => pickThreshold(e)));
+        const plane = index == null && edits.some((e) => e.pick === 'slide');
         let changed = false;
 
-        if (event.type === 'dragstart') {
+        if (event.type === 'hover') {
+            if (!plane) return false;
+            const hit = nearestMark(marks, event.x, event.y, threshold);
+            session.set({ px: event.x, py: event.y, threshold, hoverIndex: hit });
+            return true;
+        } else if (event.type === 'dragstart') {
             // Direct pick already names the datum; the plane form has to find it.
             const target = index != null
                 ? index
-                : nearestMark(marks, event.x, event.y, pickThreshold(edits[0]));
+                : nearestMark(marks, event.x, event.y, threshold);
             if (target == null) return false;
             const row = data[target];
             /** @type {Record<string, { startPx: number, startValue: number }>} */
@@ -42,16 +54,25 @@ export const slideDriver = {
                 };
             }
             if (!Object.keys(anchors).length) return false;
-            session.set({ index: target, slide: anchors });
+            session.set({
+                ...(plane ? { px: event.x, py: event.y, threshold, hoverIndex: target, activeIndex: target } : {}),
+                slideIndex: target,
+                slide: anchors,
+            });
             changed = true;
         } else if (event.type === 'drag') {
             const lock = session.get();
-            if (!lock || lock.index == null || !lock.slide) return false;
-            for (const edit of edits) if (runEdit(edit, lock.index)) changed = true;
+            if (!lock || lock.slideIndex == null || !lock.slide) return false;
+            if (plane) { lock.px = event.x; lock.py = event.y; }
+            for (const edit of edits) if (runEdit(edit, lock.slideIndex)) changed = true;
         } else if (event.type === 'dragend' || event.type === 'hoverout') {
             // Null only this driver's keys (see drivers/index.js).
             if (!session.get()) return false;
-            session.set({ index: null, slide: null });
+            if (event.type === 'hoverout') {
+                session.clear();
+            } else {
+                session.set({ slideIndex: null, slide: null, ...(plane ? { activeIndex: null } : {}) });
+            }
             changed = true;
         }
         return changed;

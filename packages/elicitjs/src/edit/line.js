@@ -8,7 +8,8 @@
 //   moveSeries   — drag a whole line or closed region (drag)
 
 import { warn } from '../core/dev.js';
-import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, PICKS, STEP_GESTURES, checkOneOf } from './shared.js';
+import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES, PRESET, checkOneOf, checkNonNegative } from './shared.js';
+import { moveOptions } from '../vocabulary.js';
 import { nearestSeries, nearestMark, nearestMarkOnAxis, resolveThreshold } from './pick.js';
 import { SERIES_GRAB } from './drivers/moveSeries.js';
 import { resolveSamples } from '../core/samples.js';
@@ -17,6 +18,7 @@ import { move } from './basic.js';
 // What a pick or gesture check says these edits need.
 const PLACES = 'it places points at the pointer; `into` chooses the line';
 const STEP = 'one gesture is one step, and a drag would run it on every tick';
+const DRAG = 'it follows pointer travel across a drag (or "commit" for external control)';
 
 /**
  * anchor — add one point to a line, at the inverted pointer.
@@ -28,20 +30,21 @@ const STEP = 'one gesture is one step, and a drag would run it on every tick';
  * @returns {import('../types').Edit}
  */
 export function anchor(options = {}) {
+    const opts = editOptions(options, 'line.anchor');
     const { into = 'nearest', series: seriesField, ...rest } =
-        acceptGesture(acceptPick(options, 'line.anchor', PICKS.place, PLACES), 'line.anchor', STEP_GESTURES, STEP);
+        acceptGesture(acceptPick(opts, 'line.anchor', PICKS.place, PLACES), 'line.anchor', STEP_GESTURES, STEP);
     // Only "nearest" attaches to a line.
     checkOneOf('edit.line.anchor', 'into', into, ['nearest', 'new'], 'Using "new".');
-    const threshold = resolveThreshold(options.threshold);
+    const threshold = resolveThreshold(opts.threshold);
     return makeEdit({
-        type: 'line.anchor',
         gesture: 'click',
         channels: ['x', 'y'],
         pick: 'plane',
-        scope: 'line',
         into,
-        cardinality: 'append',
         ...rest,
+        type: 'line.anchor',
+        scope: 'line',
+        cardinality: 'append',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const sField = seriesField || ctx.seriesKey || null;
             let seriesVal = null;
@@ -73,17 +76,20 @@ export function anchor(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function newSeries(options = {}) {
+    const opts = editOptions(options, 'line.newSeries');
     const { along = 'x', value = 'y', samples, series: seriesField, ...rest } =
-        acceptGesture(acceptPick(options, 'line.newSeries', PICKS.place, PLACES), 'line.newSeries', STEP_GESTURES, STEP);
+        acceptGesture(acceptPick(opts, 'line.newSeries', PICKS.place, PLACES), 'line.newSeries', STEP_GESTURES, STEP);
+    checkOneOf('edit.line.newSeries', 'along', opts.along, ['x', 'y'], 'The edit may write nothing.');
+    checkOneOf('edit.line.newSeries', 'value', opts.value, ['x', 'y'], 'The edit may write nothing.');
     return makeEdit({
-        type: 'line.newSeries',
         gesture: 'dblclick',
-        // Many rows at once, so no single active datum.
-        cardinality: 'appendMany',
         channels: [along, value],
         pick: 'plane',
-        scope: 'line',
         ...rest,
+        type: 'line.newSeries',
+        // Many rows at once, so no single active datum.
+        cardinality: 'appendMany',
+        scope: 'line',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const sField = seriesField || ctx.seriesKey || null;
             // Resolved channels only: one the mark doesn't encode as a field has no column.
@@ -137,25 +143,37 @@ export function newSeries(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function draw(options = {}) {
+    const preset = options && typeof options === 'object' ? /** @type {any} */ (options)[PRESET] : null;
+    const type = (preset && preset.type) || 'line.draw';
+    const opts = editOptions(options, type);
     // The draw driver holds the stroke this edit reads; no other driver can serve it.
     const {
         along = 'x', value = 'y', samples, minDist = 8,
         into = 'nearest', series: seriesField, ...rest
-    } = acceptPick(options, /** @type {any} */ (options).type || 'line.draw', ['draw'], 'the draw driver holds the stroke it reads', true);
+    } = acceptGesture(
+        acceptPick(opts, type, ['draw'], 'the draw driver holds the stroke it reads', true),
+        type, DRAG_GESTURES, DRAG
+    );
     // The draw driver always draws only on "new".
-    checkOneOf(`edit.${/** @type {any} */ (options).type || 'line.draw'}`, 'into', into, ['nearest', 'new'], 'Using "nearest".');
+    checkOneOf(`edit.${type}`, 'into', into, ['nearest', 'new'], 'Using "nearest".');
+    checkNonNegative(`edit.${type}`, 'minDist', opts.minDist, 'Using 8.');
+    if (type === 'line.draw') {
+        checkOneOf('edit.line.draw', 'along', opts.along, ['x', 'y'], 'The draw may write nothing.');
+        checkOneOf('edit.line.draw', 'value', opts.value, ['x', 'y'], 'The draw may write nothing.');
+    }
+    const step = typeof minDist === 'number' && Number.isFinite(minDist) && minDist >= 0 ? minDist : 8;
     // Seed values for the other columns of each row a stroke adds.
-    const defaults = /** @type {any} */ (options).defaults || {};
+    const defaults = /** @type {any} */ (opts).defaults || {};
     return makeEdit({
-        type: 'line.draw',
         gesture: 'drag',
-        cardinality: 'appendMany',
-        inverts: true,
         channels: [along, value],
-        pick: 'draw',
-        scope: 'line',
         into,
         ...rest,
+        type,
+        cardinality: 'appendMany',
+        inverts: true,
+        pick: 'draw',
+        scope: (preset && preset.scope) || 'line',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const st = ctx.session;
             if (!st) return undefined; // engine sets the per-drag lock on dragstart
@@ -196,7 +214,7 @@ export function draw(options = {}) {
                 const px = ctx.pointer.x, py = ctx.pointer.y;
                 if (st.lastX != null && st.lastY != null) {
                     const moved = Math.hypot(px - st.lastX, py - st.lastY);
-                    if (moved < minDist) return undefined; // too close — skip
+                    if (moved < step) return undefined; // too close — skip
                 }
                 const datum = mintDatum(ctx, { defaults: { ...defaults, ...(sField ? { [sField]: seriesVal } : {}) } });
                 if (!datum) return undefined;
@@ -260,19 +278,21 @@ export function draw(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function sweep(options = {}) {
+    const opts = editOptions(moveOptions(options), 'line.sweep');
     // The sweep driver sets no grab anchor, so only absolute mode works.
-    if (options.mode === 'relative') {
+    let next = opts;
+    if (next.mode === 'relative') {
         warn(
             'ignored-option', 'sweep:relative',
             'edit.line.sweep({ mode: "relative" }) is not a mode a sweep has — the pointer\'s ' +
             'POSITION is the value it paints. Ignoring mode.', { at: 'mode' }
         );
-        options = { ...options, mode: 'absolute' };
+        next = { ...next, mode: 'absolute' };
     }
     // A sweep is a move served by the sweep driver; for another pick, use move().
-    options = acceptPick(options, 'line.sweep', ['sweep'], 'it is a move served by the sweep driver; use edit.move() for another pick', true);
+    next = acceptPick(next, 'line.sweep', ['sweep'], 'it is a move served by the sweep driver; use edit.move() for another pick', true);
     // A scoped edit's type is its dotted path, so drivers that claim `move` skip it.
-    return move(/** @type {any} */ ({ pick: 'sweep', guide: true, scope: 'line', ...options, type: 'line.sweep' }));
+    return move(/** @type {any} */ ({ pick: 'sweep', ...next, [PRESET]: { type: 'line.sweep', scope: 'line' } }));
 }
 
 /**
@@ -283,14 +303,14 @@ export function sweep(options = {}) {
  */
 export function removeSeries(options = {}) {
     const { series: seriesField, ...rest } = acceptGesture(
-        acceptPick(options, 'line.removeSeries', PICKS.row, 'it removes the series of the row the gesture names'),
+        acceptPick(editOptions(options, 'line.removeSeries'), 'line.removeSeries', PICKS.row, 'it removes the series of the row the gesture names'),
         'line.removeSeries', STEP_GESTURES, STEP);
     return makeEdit({
-        type: 'line.removeSeries',
         gesture: 'click',
+        ...rest,
+        type: 'line.removeSeries',
         scope: 'line',
         cardinality: 'delete',
-        ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (ctx.datum == null) return undefined; // no target resolved
             const sField = seriesField || ctx.seriesKey || null;
@@ -313,24 +333,28 @@ export function removeSeries(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function moveSeries(options = {}) {
-    const rest = acceptPick(options, /** @type {any} */ (options).type || 'line.moveSeries', ['moveSeries'],
-        'the moveSeries driver holds the press it measures from', true);
+    const preset = options && typeof options === 'object' ? /** @type {any} */ (options)[PRESET] : null;
+    const type = (preset && preset.type) || 'line.moveSeries';
+    const opts = editOptions(options, type);
+    const rest = acceptGesture(
+        acceptPick(opts, type, ['moveSeries'],
+            'the moveSeries driver holds the press it measures from', true),
+        type, DRAG_GESTURES, DRAG
+    );
     const threshold = rest.threshold != null ? rest.threshold : SERIES_GRAB;
     return makeEdit({
-        type: 'line.moveSeries',
         gesture: 'drag',
-        inverts: true,
         channels: ['x', 'y'],
-        scope: 'line',
         ...rest,
+        type,
+        inverts: true,
+        scope: (preset && preset.scope) || 'line',
         threshold,
         pick: 'moveSeries',
         // Only where there is a line to grab, so a draw or a create beside it still fires.
-        when: andWhen(
-            (/** @type {import('../types').EditContext} */ ctx) =>
-                nearestSeries(ctx.marks || [], ctx.pointer.x, ctx.pointer.y, threshold) != null,
-            options.when,
-        ),
+        // Kept on `accepts`, leaving `when` purely the author's.
+        accepts: (/** @type {import('../types').EditContext} */ ctx) =>
+            nearestSeries(ctx.marks || [], ctx.pointer.x, ctx.pointer.y, threshold) != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const lock = ctx.session && /** @type {any} */ (ctx.session).moveSeries;
             if (!lock) return undefined; // the driver sets it at dragstart

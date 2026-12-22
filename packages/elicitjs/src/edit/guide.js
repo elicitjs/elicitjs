@@ -4,7 +4,7 @@
 // Rebuilt every render, so bounds track live data.
 import { labelSurface } from '../core/theme.js';
 import { resolveChannels, collectEdits } from './route.js';
-import { driverFor } from './drivers/index.js';
+import { driverFor, driverSessionOf } from './drivers/index.js';
 import { isBand, isDiscrete, rangeExtent } from '../core/scales.js';
 import { axisOf } from '../core/encoding.js';
 import { markCenter } from './shared.js';
@@ -218,10 +218,10 @@ function buildEditGuide(feature, edit, ctx) {
     // The catchment ring, for any driver that declares `selects`, and any driver-drawn guide (e.g. brushSelect).
     const driver = driverFor(edit);
     if (driver && driver.selects) {
-        nodes.push(...catchmentGuide(feature, ctx, parts.catchment));
+        nodes.push(...catchmentGuide(feature, driver.name, ctx, parts.catchment));
     }
     if (driver && typeof driver.guide === 'function' && edit.guide !== false) {
-        const info = ctx.ui && ctx.ui.session && ctx.ui.session[feature.id];
+        const info = driverSessionOf(ctx.ui, feature.id, driver.name);
         nodes.push(...(driver.guide(info, edit, ctx) || []));
     }
 
@@ -520,12 +520,13 @@ export function catchmentRing(info, spec) {
 /**
  * The catchment ring for one feature, styled by the edit's resolved `guide.catchment`.
  * @param {any} feature
+ * @param {string} driverName
  * @param {any} ctx
  * @param {any} spec the resolved catchment part, or null when it is off
  * @returns {import('../types').FeatureNode[]}
  */
-function catchmentGuide(feature, ctx, spec) {
+function catchmentGuide(feature, driverName, ctx, spec) {
     if (!spec) return [];
-    return catchmentRing(ctx.ui && ctx.ui.session && ctx.ui.session[feature.id], spec);
+    return catchmentRing(driverSessionOf(ctx.ui, feature.id, driverName), spec);
 }
 

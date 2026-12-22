@@ -6,7 +6,7 @@
 // `channels` names the axes they move (default both). Both declare
 // `viewport: true`, which turns on clipping.
 
-import { makeEdit, numOf, acceptPick, warnInvalid } from './shared.js';
+import { makeEdit, numOf, acceptPick, acceptGesture, editOptions, DRAG_GESTURES, WHEEL_GESTURES, warnInvalid } from './shared.js';
 import { targetFields, domainsFor, orientedDomain } from './axis.js';
 import { warn } from '../core/dev.js';
 
@@ -504,8 +504,11 @@ export function viewOptionsOf(edit) {
  * @returns {import('../types').Edit}
  */
 export function zoom(options = {}) {
-    const { channels, factor = 1.2, limit = 'declared', minSpan, min, max, mode = 'domain', ...rest } = acceptPick(options, 'view.zoom', ['plane'],
-        'a wheel tick has no press', true);
+    const { channels, factor = 1.2, limit = 'declared', minSpan, min, max, mode = 'domain', ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'view.zoom'), 'view.zoom', ['plane'],
+            'a wheel tick has no press', true),
+        'view.zoom', WHEEL_GESTURES, 'it zooms on wheel ticks (or "commit" for external control)'
+    );
     if (mode !== 'domain' && mode !== 'magnify') {
         warn('invalid-value', `view:zoom:mode:${mode}`, `edit.view.zoom({ mode }) is "domain" or "magnify", got ${JSON.stringify(mode)}. Using "domain".`, { at: 'mode' });
     }
@@ -523,7 +526,7 @@ export function zoom(options = {}) {
         const k = Math.pow(factor, delta / 100);
         const table = /** @type {any} */ (ctx).table || (ctx.schemaSpec && ctx.schemaSpec.primary) || 'data';
         const writes = computeZoomWrites(
-            { scales: ctx.scales, projection: ctx.projection, width: Number(ctx.width), height: Number(ctx.height), schemaSpec: ctx.schemaSpec, schema: ctx.schema, seedSchema: ctx.seedSchema, table },
+            { scales: ctx.scales, projection: ctx.projection, width: Number(ctx.width), height: Number(ctx.height), schemaSpec: ctx.schemaSpec, seedSchemaSpec: /** @type {any} */ (ctx).seedSchemaSpec, schema: ctx.schema, seedSchema: ctx.seedSchema, table },
             k,
             { about: ctx.pointer, channels: ctx.channels.map((c) => c.name), limit, minSpan, min, max },
         );
@@ -531,14 +534,14 @@ export function zoom(options = {}) {
     };
     viewOptsByApply.set(apply, { channels: chs, limit, minSpan, min, max });
     return makeEdit({
-        type: 'view.zoom',
         gesture: 'wheel',
+        ...rest,
+        type: 'view.zoom',
         pick: 'plane',
         scope: 'view',
         target: 'domain',
         inverts: true,
         viewport: true,
-        ...rest,
         channels: chs,
         ...(mode === 'magnify' ? { magnifies: true } : {}),
         apply,
@@ -560,8 +563,11 @@ export function zoom(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function pan(options = {}) {
-    const { channels, limit = 'declared', ...rest } = acceptPick(options, 'view.pan', ['pan'],
-        'the pan driver moves the whole view, so it picks no target', true);
+    const { channels, limit = 'declared', ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'view.pan'), 'view.pan', ['pan'],
+            'the pan driver moves the whole view, so it picks no target', true),
+        'view.pan', DRAG_GESTURES, 'it follows pointer travel across a drag (or "commit" for external control)'
+    );
     checkLimit(limit, 'view.pan');
     const chs = viewChannels(channels, 'view.pan');
     const apply = (/** @type {import('../types').EditContext} */ ctx) => {
@@ -569,7 +575,7 @@ export function pan(options = {}) {
         if (!from) return undefined;
         const table = /** @type {any} */ (ctx).table || (ctx.schemaSpec && ctx.schemaSpec.primary) || 'data';
         const writes = computePanWrites(
-            { scales: ctx.scales, projection: ctx.projection, width: Number(ctx.width), height: Number(ctx.height), schemaSpec: ctx.schemaSpec, schema: ctx.schema, seedSchema: ctx.seedSchema, table },
+            { scales: ctx.scales, projection: ctx.projection, width: Number(ctx.width), height: Number(ctx.height), schemaSpec: ctx.schemaSpec, seedSchemaSpec: /** @type {any} */ (ctx).seedSchemaSpec, schema: ctx.schema, seedSchema: ctx.seedSchema, table },
             ctx.pointer.x - from.x,
             ctx.pointer.y - from.y,
             { channels: ctx.channels.map((c) => c.name), limit },
@@ -578,14 +584,14 @@ export function pan(options = {}) {
     };
     viewOptsByApply.set(apply, { channels: chs, limit });
     return makeEdit({
-        type: 'view.pan',
         gesture: 'drag',
+        ...rest,
+        type: 'view.pan',
         pick: 'pan',
         scope: 'view',
         target: 'domain',
         inverts: true,
         viewport: true,
-        ...rest,
         channels: chs,
         apply,
     });

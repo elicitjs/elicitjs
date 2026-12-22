@@ -16,8 +16,8 @@ export const moveSeriesDriver = {
     name: 'moveSeries',
     sessionKeys: ['px', 'py', 'moveSeries', 'cursor'],
     onEvent({ feature, event, edits, marks, data, session, runEdit }) {
-        const edit = edits[0];
-        const threshold = pickThreshold(edit, SERIES_GRAB);
+        if (!edits.length) return false;
+        const threshold = Math.max(...edits.map((e) => pickThreshold(e, SERIES_GRAB)));
         let changed = false;
 
         if (event.type === 'hover') {
@@ -46,7 +46,7 @@ export const moveSeriesDriver = {
             if (!info || !info.moveSeries) return false;
             info.px = event.x;
             info.py = event.y;
-            if (runEdit(edit, null)) changed = true;
+            for (const edit of edits) if (runEdit(edit, null)) changed = true;
         } else if (event.type === 'dragend') {
             const info = session.get();
             if (!info || !info.moveSeries) return false;

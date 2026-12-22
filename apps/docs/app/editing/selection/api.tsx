@@ -16,10 +16,10 @@ export const api: ApiEntry[] = [
       {
         name: "multi",
         type: "boolean",
-        default: "false",
+        default: "true",
         desc: (
           <>
-            Shift+click or Meta+click adds a row to the selection, and a plain click still replaces the selection. Shift+click on a selected row removes the row. A plain click acts the same with <code className="inline">multi</code> on or off.
+            Shift+click or Meta+click adds a row to the selection or removes a selected row, and a plain click replaces the selection. Set <code className="inline">multi: false</code> to ignore modifier keys and keep single selection.
           </>
         ),
       },

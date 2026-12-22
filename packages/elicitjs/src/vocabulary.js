@@ -419,15 +419,20 @@ export const SPEC_FUNCTIONS = {
 };
 
 // Short factory calls use the same options as their JSON descriptors.
-/** @param {import('./types').MoveOptions | string | string[]} input
+/** @param {import('./types').MoveOptions | string | string[] | null | undefined} input
  *  @returns {import('./types').MoveOptions} */
 export function moveOptions(input) {
+    if (input == null) return {};
     if (typeof input === 'string') return { channel: input };
     return Array.isArray(input) ? { channels: input } : input;
 }
 
 /** @type {Record<string, (input: any) => any>} */
-export const SPEC_SHORTHANDS = { 'edit.move': moveOptions };
+export const SPEC_SHORTHANDS = {
+    'edit.move': moveOptions,
+    'edit.geo.move': moveOptions,
+    'edit.line.sweep': moveOptions,
+};
 
 /** A factory's leading positional parameters, by dotted path. In JSON each is a
  *  key of the descriptor: `edit.custom(fn, options)` <-> `{ "type": "custom", "fn": … }`.

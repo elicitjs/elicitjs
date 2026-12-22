@@ -82,14 +82,25 @@ export function brushRelease(session, edit, runEdit) {
 export const brushDriver = {
     name: 'brush',
     options: ['edgeInset'],
-    sessionKeys: ['px', 'py', 'threshold', 'hoverIndex', 'activeIndex', 'zone', 'field'],
+    sessionKeys: ['px', 'py', 'threshold', 'hoverIndex', 'activeIndex', 'zone', 'field', 'brushEdit'],
     selects: true,
     onEvent({ feature, event, edits, marks, data, scales, session, runEdit }) {
-        const edit = edits[0];
-        const threshold = pickThreshold(edit);
-        const edgeInset = edgeInsetOf(edit);
-        const channelNames = edit.channels || [];
+        if (!edits.length) return false;
+        const threshold = Math.max(...edits.map((e) => pickThreshold(e)));
         let changed = false;
+
+        /** Pick the matching brush edit for `hit`, preferring an edge grab over body.
+         *  @param {number} hit */
+        const pickEdit = (hit) => {
+            let bodyMatch = null;
+            for (const edit of edits) {
+                const z = classifyZone(feature, scales, data[hit], edit.channels || [], event.x, event.y, edgeInsetOf(edit));
+                if (!z) continue;
+                if (z.zone !== 'body') return { edit, zone: z };
+                if (!bodyMatch) bodyMatch = { edit, zone: z };
+            }
+            return bodyMatch;
+        };
 
         if (event.type === 'hover') {
             const hit = nearestMark(marks, event.x, event.y, threshold);
@@ -100,21 +111,23 @@ export const brushDriver = {
             changed = true;
         } else if (event.type === 'dragstart') {
             const hit = nearestMark(marks, event.x, event.y, threshold);
-            const zone = hit != null
-                ? classifyZone(feature, scales, data[hit], channelNames, event.x, event.y, edgeInset)
-                : null;
+            const chosen = hit != null ? pickEdit(hit) : null;
             session.set({
                 px: event.x, py: event.y, threshold,
                 hoverIndex: hit, activeIndex: hit,
-                zone: zone ? zone.zone : null,
-                field: zone ? zone.field : null
+                zone: chosen ? chosen.zone.zone : null,
+                field: chosen ? chosen.zone.field : null,
+                brushEdit: chosen ? chosen.edit : edits[0],
             });
             changed = true;
         } else if (event.type === 'drag') {
-            brushDrag(session, event, edit, runEdit);
+            const info = session.get();
+            brushDrag(session, event, (info && info.brushEdit) || edits[0], runEdit);
             changed = true;
         } else if (event.type === 'dragend') {
-            brushRelease(session, edit, runEdit);
+            const info = session.get();
+            brushRelease(session, (info && info.brushEdit) || edits[0], runEdit);
+            if (info) info.brushEdit = null;
             changed = true;
         }
         return changed;

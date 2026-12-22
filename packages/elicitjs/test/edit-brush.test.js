@@ -39,4 +39,35 @@ describe('brushSpan edgeInset', () => {
         expect(Math.abs(after.start - before.start)).toBeLessThan(0.01);
         expect(after.end).toBeGreaterThan(before.end + 5);
     });
+
+    it('supports two brushSpan edits on one mark (x1/x2 and y1/y2)', async () => {
+        const el = mount({
+            width: 300, height: 300, axes: false, motion: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: {
+                x1: { type: 'quantitative', domain: [0, 100] },
+                x2: { type: 'quantitative', domain: [0, 100] },
+                y1: { type: 'quantitative', domain: [0, 100] },
+                y2: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [{ x1: 20, x2: 80, y1: 20, y2: 80 }],
+            marks: [plot.rect({
+                channels: { x1: { field: 'x1' }, x2: { field: 'x2' }, y1: { field: 'y1' }, y2: { field: 'y2' } },
+                edits: [
+                    edit.brushSpan({ channels: ['x1', 'x2'], edgeInset: 10 }),
+                    edit.brushSpan({ channels: ['y1', 'y2'], edgeInset: 10 }),
+                ],
+            })],
+        });
+        await tick();
+        const r = el.dom().querySelector('rect.mark');
+        // Grab the top edge (y2 = 80 -> py = 60, centre x = 150): second brushSpan edit handles it.
+        const cx = +r.getAttribute('x') + +r.getAttribute('width') / 2;
+        const topY = +r.getAttribute('y') + 2;
+        el.emit({ type: 'dragstart', x: cx, y: topY });
+        el.emit({ type: 'drag', x: cx, y: topY - 30 });
+        el.emit({ type: 'dragend', x: cx, y: topY - 30 });
+        expect(el.getData()[0].y2).toBeGreaterThan(85);
+        expect(el.getData()[0].x1).toBe(20);
+        expect(el.getData()[0].x2).toBe(80);
+    });
 });

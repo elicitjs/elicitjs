@@ -63,6 +63,96 @@ export const PICKS = {
  *  would run it on every tick. */
 export const STEP_GESTURES = ['click', 'dblclick', 'commit'];
 
+/** The gestures of a drag edit: 'drag' (pointer), or 'commit' (external control only). */
+export const DRAG_GESTURES = ['drag', 'commit'];
+
+/** The gestures of a wheel edit: 'wheel' (pointer), or 'commit' (external control only). */
+export const WHEEL_GESTURES = ['wheel', 'commit'];
+
+/** The gestures of a cell-filling edit: 'drag', 'click', or 'commit'. */
+export const FILL_GESTURES = ['drag', 'click', 'commit'];
+
+/** The gestures of a payload-carrying commit edit: 'commit' only. */
+export const COMMIT_GESTURES = ['commit'];
+
+/** Internal symbol a preset uses to hand its own `type` / `scope` to a base factory. */
+export const PRESET = Symbol('elicit.preset');
+
+/** Descriptor fields owned by built-in factories, not author options. `edit.custom`
+ *  takes them so an author can build a new edit kind; built-in factories strip and
+ *  warn on them so an author can't accidentally break an edit's identity or target. */
+const PROTECTED_EDIT_KEYS = [
+    'type', 'scope', 'target', 'cardinality', 'inverts', 'viewport', 'magnifies',
+    'grabs', 'targets', 'apply', 'slot', 'accepts', 'describeParameters',
+];
+
+/**
+ * Whether an `apply()` return value is a composable multi-table write
+ * `{ rows, tables }`: primary table rows plus sibling table replacements,
+ * validated atomically against the combined overlay in `computeEdit`.
+ * @param {any} result
+ * @returns {result is { rows: any[], tables: Record<string, any[]> }}
+ */
+export function isMultiTableResult(result) {
+    if (!result || typeof result !== 'object' || Array.isArray(result)) return false;
+    if (!Array.isArray(result.rows) || !result.tables || typeof result.tables !== 'object' || Array.isArray(result.tables)) return false;
+    return Object.keys(result).every((k) => k === 'rows' || k === 'tables');
+}
+
+/**
+ * Normalize and vet the options bag handed to a built-in edit factory: null/undefined
+ * becomes `{}`, a non-object warns and becomes `{}`, and protected descriptor keys
+ * owned by the factory warn and are stripped. Preserves `[PRESET]` for presets.
+ * @param {any} options
+ * @param {string} type the factory's dotted type (`'move'`, `'line.draw'`, …)
+ * @returns {Record<string, any>}
+ */
+export function editOptions(options, type) {
+    if (options == null) return {};
+    if (typeof options !== 'object' || Array.isArray(options)) {
+        warnInvalid(`edit.${type}`, 'options', options, 'an options object', 'Using defaults.');
+        return {};
+    }
+    const preset = options[PRESET];
+    const callType = (preset && preset.type) || type;
+    let cleaned = null;
+    for (const key of PROTECTED_EDIT_KEYS) {
+        if (!Object.prototype.hasOwnProperty.call(options, key) || options[key] === undefined) continue;
+        if (!cleaned) cleaned = { ...options };
+        delete cleaned[key];
+        warn(
+            'ignored-option', `protected:${callType}:${key}`,
+            `edit.${callType}() owns \`${key}\`, so { ${key} } is ignored. ` +
+            'Use edit.custom() to declare your own descriptor fields.', { at: key }
+        );
+    }
+    const out = cleaned || options;
+    if (preset && !out[PRESET]) out[PRESET] = preset;
+    return out;
+}
+
+/**
+ * Validate a positive numeric option; undefined passes silently.
+ * @param {string} call @param {string} key @param {any} value @param {string} then
+ * @returns {boolean}
+ */
+export function checkPositive(call, key, value, then) {
+    if (value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0)) return true;
+    warnInvalid(call, key, value, 'a positive number', then);
+    return false;
+}
+
+/**
+ * Validate a non-negative numeric option; undefined passes silently.
+ * @param {string} call @param {string} key @param {any} value @param {string} then
+ * @returns {boolean}
+ */
+export function checkNonNegative(call, key, value, then) {
+    if (value === undefined || (typeof value === 'number' && Number.isFinite(value) && value >= 0)) return true;
+    warnInvalid(call, key, value, 'a non-negative number', then);
+    return false;
+}
+
 /**
  * Drop a `pick` the edit cannot honour, and warn. The edit then keeps its own
  * default. A pick that names an author's driver passes, unless `bound`: an edit
@@ -184,51 +274,59 @@ export function nodeForRow(nodes, edit, row, ref = null) {
  * @returns {import('../types').Edit}
  */
 export function makeEdit(spec) {
-    const { channel, channels, ...rest } = spec;
+    const { channel, channels, accepts, describeParameters, [PRESET]: _preset, ...rest } = spec || {};
+    const apply = typeof spec?.apply === 'function' ? spec.apply : (() => {
+        warnInvalid(`edit.${spec?.type || 'custom'}`, 'apply', spec?.apply, 'a function', 'It does nothing.');
+        return () => undefined;
+    })();
     // Keys the vocabulary does not know. A type with no entry is not checked.
-    const allow = EDIT_OPTIONS[spec.type];
+    const allow = EDIT_OPTIONS[spec?.type];
     const unverified = allow
         ? Object.keys(rest).filter((k) => !EDIT_UNIVERSAL_OPTIONS.includes(k) && !allow.includes(k))
         : [];
     return {
         ...rest,
         ...(unverified.length ? { [UNVERIFIED]: unverified } : {}),
-        type: spec.type,
+        type: spec?.type,
         // Handle for `chart.control(name)`; unnamed placements use chart.edits().
-        name: spec.name || null,
-        gesture: spec.gesture || 'drag',
+        name: spec?.name || null,
+        gesture: spec?.gesture || 'drag',
         // The singular `channel` wins, so it overrides a factory's `channels` default.
         channels: channel ? [channel] : (channels || null),
-        when: spec.when || null,
-        pick: spec.pick || 'direct',
-        threshold: spec.threshold != null ? spec.threshold : 0,
+        when: spec?.when || null,
+        // Structural precondition owned by the edit factory (separate from author `when`).
+        ...(typeof accepts === 'function' ? { accepts } : {}),
+        // Live parameter metadata surfaced by chart.edits() (e.g. sets.toggle / union / intersect).
+        ...(typeof describeParameters === 'function' ? { describeParameters } : {}),
+        pick: spec?.pick || 'direct',
+        threshold: spec?.threshold != null ? spec.threshold : 0,
         // Required mark capability (e.g. 'line'), checked by warnScopeMismatch.
-        scope: spec.scope || null,
+        scope: spec?.scope || null,
         // Path-authoring target: 'nearest' extends the closest line, 'new' starts one.
-        into: spec.into || null,
-        constrain: asList(spec.constrain),
-        guide: spec.guide || null,
+        into: spec?.into || null,
+        constrain: asList(spec?.constrain),
+        guide: spec?.guide || null,
         // Active only when equal to the engine's current stage; null is always active.
-        stage: spec.stage != null ? spec.stage : null,
+        stage: spec?.stage != null ? spec.stage : null,
         // probe-pick only: whether a settling click advances the stage.
-        advance: spec.advance !== false,
+        advance: spec?.advance !== false,
         // Write target: absent -> the dataset; 'domain' -> the schema; 'selection'.
-        target: spec.target || undefined,
+        target: spec?.target || undefined,
         // How the edit changes the dataset's shape, so the engine can resolve the
         // row a constraint repairs around:
         //   'append' -> minted one row; the active row is the last.
         //   'delete' -> dropped a row; no active row.
         //   'appendMany' / 'toggle' -> no single active row.
         //   null     -> the row at `index` is active.
-        cardinality: spec.cardinality || null,
+        cardinality: spec?.cardinality || null,
         // Whether the edit inverts a pointer through the scale (checked by the
         // dead-drag guard). 'domain' stays a string: slide never inverts a pixel.
-        inverts: spec.inverts === 'domain' ? 'domain' : !!spec.inverts,
+        inverts: spec?.inverts === 'domain' ? 'domain' : !!spec?.inverts,
         // Moves a positional domain as a window (zoom, pan); turns on clipping.
-        viewport: !!spec.viewport,
+        viewport: !!spec?.viewport,
         // CSS cursor over this edit's marks; null lets the engine pick (edit/cursor.js).
-        cursor: spec.cursor || null,
-        apply: spec.apply
+        cursor: spec?.cursor || null,
+        apply
     };
 }
 

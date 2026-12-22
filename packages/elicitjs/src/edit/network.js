@@ -16,7 +16,7 @@
 // Link columns come from the link mark's channels (`ctx.targetChannels` for
 // connect). See .claude/rules/network.md.
 
-import { makeEdit, mintDatum, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
+import { makeEdit, mintDatum, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES } from './shared.js';
 import { HANDLE_DEFAULTS } from '../plot/mark.js';
 import { pickThreshold, HIT_TOLERANCE } from './pick.js';
 import { nodeBoxesOf, boxAt } from '../plot/nodeBox.js';
@@ -306,16 +306,19 @@ function linked(ctx, fields, a, b, skip) {
  * @returns {import('../types').Edit}
  */
 export function connect(options = {}) {
-    const { defaults = {}, threshold, ...rest } = acceptPick(options, 'network.connect', ['direct'],
-        'the connect driver serves it from the node you press', true);
+    const { defaults = {}, threshold, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'network.connect'), 'network.connect', ['direct'],
+            'the connect driver serves it from the node you press', true),
+        'network.connect', DRAG_GESTURES, 'it drags from a port or node to its target (or "commit" for external control)'
+    );
     return makeEdit({
-        type: 'network.connect',
         gesture: 'drag',
-        pick: 'direct',
         table: 'links',
-        cardinality: 'append',
         threshold: threshold != null ? threshold : CONNECT_THRESHOLD,
         ...rest,
+        type: 'network.connect',
+        pick: 'direct',
+        cardinality: 'append',
         targets: (/** @type {import('../types').EditContext} */ ctx) => portTargets(ctx, 'target'),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const nodes = nodesOf(ctx);
@@ -384,8 +387,11 @@ export function connect(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function rewire(options = {}) {
-    const { threshold, channel, channels, ...rest } = acceptPick(options, 'network.rewire', ['direct'],
-        'the connect driver serves it from the end handle you press', true);
+    const { threshold, channel, channels, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'network.rewire'), 'network.rewire', ['direct'],
+            'the connect driver serves it from the end handle you press', true),
+        'network.rewire', DRAG_GESTURES, 'it drags a link end to a new node (or "commit" for external control)'
+    );
     const endsAllowed = channel ? [channel] : Array.isArray(channels) ? channels : ['source', 'target'];
     /** @param {import('../types').EditContext} ctx @returns {'source' | 'target' | null} */
     const endOf = (ctx) => {
@@ -393,12 +399,12 @@ export function rewire(options = {}) {
         return tag === 'source' || tag === 'target' ? tag : null;
     };
     return makeEdit({
-        type: 'network.rewire',
         gesture: 'drag',
-        pick: 'direct',
-        scope: 'network',
         threshold: threshold != null ? threshold : CONNECT_THRESHOLD,
         ...rest,
+        type: 'network.rewire',
+        pick: 'direct',
+        scope: 'network',
         channels: endsAllowed,
         // It acts on the end handles it may move, not the link body.
         grabs: (/** @type {any} */ node) => endsAllowed.includes(node.channel),
@@ -456,13 +462,16 @@ export function rewire(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function reverse(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'network.reverse'), 'network.reverse', PICKS.row),
+        'network.reverse', STEP_GESTURES, 'a drag would reverse the link on every tick'
+    );
     return makeEdit({
-        type: 'network.reverse',
         gesture: 'click',
         pick: 'direct',
+        ...rest,
+        type: 'network.reverse',
         scope: 'network',
-        ...acceptGesture(acceptPick(options, 'network.reverse', PICKS.row), 'network.reverse', STEP_GESTURES,
-            'a drag would reverse the link on every tick'),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (!ctx.datum) return undefined;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});

@@ -4,7 +4,8 @@
 // geographic channels named for it. Each one here is that preset: `move`, `create`,
 // `draw`, `moveSeries` and `brush` add no write path of their own.
 
-import { makeEdit, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, PICKS, STEP_GESTURES, aroundGlobe } from './shared.js';
+import { makeEdit, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, editOptions, checkPositive, PICKS, STEP_GESTURES, PRESET, aroundGlobe } from './shared.js';
+import { moveOptions } from '../vocabulary.js';
 import { rectAt } from './pick.js';
 import { move as moveEdit, create as createEdit, brushRect } from './basic.js';
 import { draw as drawLine, moveSeries as moveLine } from './line.js';
@@ -19,16 +20,17 @@ const BOX = ['west', 'east', 'south', 'north'];
  * @returns {import('../types').Edit}
  */
 export function move(options = {}) {
+    let opts = editOptions(moveOptions(options), 'geo.move');
     // Longitude and latitude place as a pair, so there is no offset along one to keep.
-    if (options.mode === 'relative') {
+    if (opts.mode === 'relative') {
         warn(
             'ignored-option', 'geo.move:relative',
             'edit.geo.move({ mode: "relative" }) is not a mode a map position has: longitude and ' +
             'latitude go through the projection together, so the row follows the pointer. Ignoring mode.', { at: 'mode' }
         );
-        options = { ...options, mode: 'absolute' };
+        opts = { ...opts, mode: 'absolute' };
     }
-    return moveEdit(/** @type {any} */ ({ channels: POINT, scope: 'geo', ...options, type: 'geo.move' }));
+    return moveEdit(/** @type {any} */ ({ channels: POINT, ...opts, [PRESET]: { type: 'geo.move', scope: 'geo' } }));
 }
 
 /**
@@ -37,7 +39,8 @@ export function move(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function create(options = {}) {
-    return createEdit(/** @type {any} */ ({ channels: POINT, scope: 'geo', ...options, type: 'geo.create' }));
+    const opts = editOptions(options, 'geo.create');
+    return createEdit(/** @type {any} */ ({ channels: POINT, ...opts, [PRESET]: { type: 'geo.create', scope: 'geo' } }));
 }
 
 /**
@@ -50,8 +53,9 @@ export function create(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function draw(options = {}) {
+    const opts = editOptions(options, 'geo.draw');
     return drawLine(/** @type {any} */ ({
-        along: 'lon', value: 'lat', into: 'new', threshold: 24, scope: 'geo', ...options, type: 'geo.draw',
+        along: 'lon', value: 'lat', into: 'new', threshold: 24, ...opts, [PRESET]: { type: 'geo.draw', scope: 'geo' },
     }));
 }
 
@@ -62,7 +66,8 @@ export function draw(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function moveSeries(options = {}) {
-    return moveLine(/** @type {any} */ ({ channels: POINT, scope: 'geo', ...options, type: 'geo.moveSeries' }));
+    const opts = editOptions(options, 'geo.moveSeries');
+    return moveLine(/** @type {any} */ ({ channels: POINT, ...opts, [PRESET]: { type: 'geo.moveSeries', scope: 'geo' } }));
 }
 
 /**
@@ -72,7 +77,8 @@ export function moveSeries(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function brush(options = {}) {
-    return brushRect(/** @type {any} */ ({ channels: BOX, scope: 'geo', ...options, type: 'geo.brush' }));
+    const opts = editOptions(options, 'geo.brush');
+    return brushRect(/** @type {any} */ ({ channels: BOX, ...opts, [PRESET]: { type: 'geo.brush', scope: 'geo' } }));
 }
 
 /**
@@ -103,30 +109,33 @@ function within(ch, lo, hi) {
  * @returns {import('../types').Edit}
  */
 export function createRect(options = {}) {
+    const opts = editOptions(options, 'geo.createRect');
     const {
         defaults = {},
         // Default spans in degrees when minting a new box.
-        width = 10,
-        height = 6,
-        edgeInset = 8,
+        width: rawW,
+        height: rawH,
+        edgeInset: rawInset,
         ...rest
-    } = /** @type {any} */ (acceptGesture(acceptPick(options, 'geo.createRect', PICKS.place,
+    } = /** @type {any} */ (acceptGesture(acceptPick(opts, 'geo.createRect', PICKS.place,
         'it places a new box at the pointer, so it names no row'), 'geo.createRect', STEP_GESTURES,
         'one gesture is one box, and a drag would run it on every tick'));
+    const width = checkPositive('edit.geo.createRect', 'width', rawW, 'Using 10.') && rawW !== undefined ? rawW : 10;
+    const height = checkPositive('edit.geo.createRect', 'height', rawH, 'Using 6.') && rawH !== undefined ? rawH : 6;
+    const edgeInset = checkPositive('edit.geo.createRect', 'edgeInset', rawInset, 'Using 8.') && rawInset !== undefined ? rawInset : 8;
     return makeEdit({
-        type: 'geo.createRect',
         gesture: 'click',
-        inverts: true,
         channels: BOX,
         pick: 'plane',
+        ...rest,
+        type: 'geo.createRect',
+        inverts: true,
         scope: 'geo',
         cardinality: 'append',
-        ...rest,
         // Not on an existing box (the raised plane also receives those clicks).
-        when: andWhen(
-            (/** @type {import('../types').EditContext} */ ctx) => rectAt(ctx.marks || [], ctx.pointer.x, ctx.pointer.y, edgeInset) == null,
-            options.when,
-        ),
+        // Kept on `accepts`, leaving `when` purely the author's.
+        accepts: (/** @type {import('../types').EditContext} */ ctx) =>
+            rectAt(ctx.marks || [], ctx.pointer.x, ctx.pointer.y, edgeInset) == null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             /** @type {Record<string, import('../types').ResolvedChannel>} */
             const by = {};

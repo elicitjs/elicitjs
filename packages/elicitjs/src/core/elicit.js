@@ -499,7 +499,7 @@ function createChart(dataset, spec) {
     const view = createView(chart, {
         features, featureNodes, ui, container: /** @type {HTMLElement} */ (container), schemaSpec,
         tableOf, rowIndexOf, reportedIndexOf, frameScalesFor, activeEdits, isLockedIn, selectionIn,
-        portAvailable, stepFires, handleKey, visibleAt, spec, stages,
+        portAvailable, stepFires, setsContainsRule, handleKey, visibleAt, spec, stages,
     });
 
     // The public Chart (engine/api.js). Observation only: edits stay the one

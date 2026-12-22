@@ -1,6 +1,7 @@
 // @ts-check
 import { addressedEdit, resolveChannels } from '../../edit/route.js';
-import { sameRows } from '../../edit/shared.js';
+import { sameRows, isMultiTableResult } from '../../edit/shared.js';
+import { editSessionOf } from '../../edit/drivers/index.js';
 import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
 import { treeOf, nestingOf, keptChildren } from '../hierarchy.js';
@@ -173,6 +174,7 @@ export function createCompute(chart, deps) {
             // The written table's schema as declared, before any domain edit.
             seedSchema: fieldsOf(seedSchemaSpec, targetTable),
             schemaSpec,
+            seedSchemaSpec,
             // Read-only rows of the written table (spec.lock).
             locked: isLockedIn(targetTable),
             xKey: feature.xKey || 'x',
@@ -184,7 +186,7 @@ export function createCompute(chart, deps) {
             connect: feature.connect || null,
             session: sessionOverride !== undefined
                 ? sessionOverride
-                : (ui.session && ui.session[feature.id]) || null,
+                : editSessionOf(ui, feature.id, edit),
             // A folded node is aimed at by its folded box; a row inside one has none.
             nodeBox: foldedBoxes(nodeBoxRule()),
             nodePorts: nodePortsRule,
@@ -214,8 +216,8 @@ export function createCompute(chart, deps) {
     /** @param {import('../../types').Edit} edit @param {any} event */
     const addressed = (edit, event) => !!event && addressedEdit(edit, event.editName);
 
-    // Does this edit's `when` accept the gesture? Asked before a plane gesture
-    // reaches the drivers, so a declined edit never consumes it.
+    // Does this edit's structural `accepts` and author `when` accept the gesture?
+    // Asked before a plane gesture reaches the drivers, so a declined edit never consumes it.
     /**
      * @param {any} feature
      * @param {import('../../types').Edit} edit
@@ -223,10 +225,12 @@ export function createCompute(chart, deps) {
      * @returns {boolean}
      */
     const arbitrates = (feature, edit, event) => {
-        if (!edit.when || addressed(edit, event)) return true;
+        if ((!edit.accepts && !edit.when) || addressed(edit, event)) return true;
         // A gesture on a mark is asked about that mark's row.
         const index = event && event.node && event.node.index != null ? event.node.index : null;
-        return !!edit.when(editContext(feature, edit, event, index).ctx);
+        const { ctx } = editContext(feature, edit, event, index);
+        if (edit.accepts && !edit.accepts(ctx)) return false;
+        return !edit.when || !!edit.when(ctx);
     };
 
     /**
@@ -244,8 +248,11 @@ export function createCompute(chart, deps) {
         // Every column this edit writes is derived from the row's contents.
         if (derivedOnly) return null;
         const markChannels = ctx.markChannels;
-        // Arbitration. A plane stroke asked once, at its press (`event.latched`).
-        if (edit.when && !addressed(edit, event) && !(event && event.latched) && !edit.when(ctx)) return null;
+        // Structural precondition + author arbitration. A stroke asked once, at its press (`event.latched`).
+        if (!addressed(edit, event) && !(event && event.latched)) {
+            if (edit.accepts && !edit.accepts(ctx)) return null;
+            if (edit.when && !edit.when(ctx)) return null;
+        }
 
         const result = edit.apply(ctx);
         if (result === undefined) return null;
@@ -321,16 +328,16 @@ export function createCompute(chart, deps) {
                 : null;
         }
 
-        // A multi-table edit (e.g. sets.union, sets.intersect) returns `{ rows, tables }`:
-        // every table runs its own invariants against the combined overlay, so one
-        // refusal rejects the entire atomic commit.
-        if (/** @type {any} */ (edit).multiTable && result && typeof result === 'object' && Array.isArray(result.rows)) {
+        // A composable multi-table edit (e.g. sets.union, sets.intersect, or a custom edit)
+        // returns `{ rows, tables }`: every table runs its own invariants against the
+        // combined overlay, so one refusal rejects the entire atomic commit.
+        if (isMultiTableResult(result)) {
             const rows = runInvariants(result.rows);
             if (!rows) return null;
             /** @type {Record<string, any[]>} */
             const checkedTables = {};
             const overlay = { ...chart.tables, [targetTable]: rows };
-            for (const [name, otherRows] of Object.entries(result.tables || {})) {
+            for (const [name, otherRows] of Object.entries(result.tables)) {
                 if (!Array.isArray(otherRows)) continue;
                 const checked = runInvariants(otherRows, name, overlay);
                 if (!checked) return null;
@@ -585,9 +592,14 @@ export function createCompute(chart, deps) {
      */
     const previewEdit = (feature, edit, event, index, live = false) => {
         const proposed = computeEdit(feature, edit, event, index, true);
-        // Only row proposals preview; domain edits commit directly.
-        if (!proposed || proposed.kind !== 'rows') return false;
-        const newData = proposed.rows;
+        // Row proposals preview, as do domain edits that carry proposed rows
+        // (e.g. `edit.stack.cut({ pick: 'probe' })`). Pure domain edits commit directly.
+        const newData = proposed && proposed.kind === 'rows'
+            ? proposed.rows
+            : (proposed && proposed.kind === 'domain' && Array.isArray(proposed.result.data)
+                ? proposed.result.data
+                : null);
+        if (!newData) return false;
         // Keyed by feature id, but carries its table: the ghost is drawn by every
         // mark over that table (a connect from a node mark is drawn by the link mark).
         // The pointer locates a free end, such as a link with no target yet.
@@ -740,13 +752,13 @@ export function createCompute(chart, deps) {
         const hit = availCache.get(key);
         if (hit !== undefined) return hit;
         let ok = false;
-        const session = {
-            ...((ui.session && ui.session[feature.id]) || {}),
-            fromIndex: node.index,
-            fromSide: node.side,
-            fromPoint: null,
-        };
         for (const edit of activeEdits(feature)) {
+            const session = {
+                ...(editSessionOf(ui, feature.id, edit) || {}),
+                fromIndex: node.index,
+                fromSide: node.side,
+                fromPoint: null,
+            };
             const keys = reachableKeys(feature, edit, node.index, node, session, undefined, true, geoCache);
             if (keys && keys.length) { ok = true; break; }
         }

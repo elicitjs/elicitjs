@@ -38,12 +38,15 @@ describe('edit.geo.createRect', () => {
     });
 });
 
-describe('edit.geo.createRect keeps its own guard under a caller\'s `when`', () => {
+describe('edit.geo.createRect keeps its structural guard on `accepts` and leaves `when` to the caller', () => {
     const yes = () => true;
     it('geo.createRect', () => {
         const over = { pointer: { x: 5, y: 5 }, marks: [{ type: 'rect', index: 0, x: 0, y: 0, width: 10, height: 10 }] };
-        expect(edit.geo.createRect({ when: yes }).when(over)).toBe(false);
-        expect(edit.geo.createRect({ when: yes }).when({ pointer: { x: 50, y: 50 }, marks: over.marks })).toBe(true);
+        const e = edit.geo.createRect({ when: yes });
+        expect(e.when).toBe(yes);
+        expect(e.accepts(over)).toBe(false);
+        expect(e.accepts({ pointer: { x: 50, y: 50 }, marks: over.marks })).toBe(true);
+        expect(edit.geo.createRect().when).toBeNull();
     });
 });
 

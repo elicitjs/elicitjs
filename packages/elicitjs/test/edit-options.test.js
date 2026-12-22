@@ -330,3 +330,79 @@ describe('edit.view.zoom and pan', () => {
         expect(made(() => edit.view.pan({ limit: [0, 10] })).lines).toEqual([]);
     });
 });
+
+describe('protected fields, bad options, and gesture validation', () => {
+    it('strips and warns when a caller overrides internal descriptor keys on built-in edits', () => {
+        const { e, lines } = made(() => edit.move(/** @type {any} */ ({ type: 'fake', target: 'domain', inverts: false })));
+        expect(e.type).toBe('move');
+        expect(e.target).toBeUndefined();
+        expect(e.inverts).toBe(true);
+        expect(lines.filter((l) => l.includes('ignored-option')).length).toBe(3);
+        // edit.custom() still accepts internal descriptor keys without warning.
+        const custom = made(() => edit.custom(() => undefined, { target: 'domain', inverts: true, cardinality: 'append' }));
+        expect(custom.lines).toEqual([]);
+        expect(custom.e.target).toBe('domain');
+        expect(custom.e.inverts).toBe(true);
+    });
+
+    it('handles null or non-object options safely and validates custom apply()', () => {
+        expect(made(() => edit.move(/** @type {any} */ (null))).lines).toEqual([]);
+        expect(made(() => edit.slide(/** @type {any} */ (null))).lines).toEqual([]);
+        const badOpt = made(() => edit.rotate(/** @type {any} */ ('bad')));
+        expectInvalid(badOpt.lines, 'edit.rotate({ options })');
+        const badFn = made(() => edit.custom(/** @type {any} */ ('not-a-fn')));
+        expectInvalid(badFn.lines, 'edit.custom({ apply })');
+        expect(badFn.e.apply(/** @type {any} */ ({}))).toBeUndefined();
+    });
+
+    it('enforces gestures consistently on drag, wheel, fill, commit-only, and scale edits', () => {
+        const dragBad = made(() => edit.move({ gesture: 'click' }));
+        expect(dragBad.e.gesture).toBe('drag');
+        expect(dragBad.lines.some((l) => l.includes('ignored-option') && l.includes('"click"'))).toBe(true);
+        // External control (`gesture: 'commit'`) is still valid on drag and wheel edits.
+        expect(made(() => edit.move({ gesture: 'commit' })).lines).toEqual([]);
+        expect(made(() => edit.view.zoom({ gesture: 'commit' })).lines).toEqual([]);
+        const zoomBad = made(() => edit.view.zoom({ gesture: 'drag' }));
+        expect(zoomBad.e.gesture).toBe('wheel');
+        expect(zoomBad.lines.some((l) => l.includes('ignored-option'))).toBe(true);
+        // waffle.fill allows drag, click, or commit, and rejects wheel.
+        expect(made(() => edit.waffle.fill({ gesture: 'click' })).lines).toEqual([]);
+        expect(made(() => edit.waffle.fill({ gesture: 'wheel' })).e.gesture).toBe('drag');
+        // sets.toggle / union / intersect are commit-only.
+        for (const fn of [edit.sets.toggle, edit.sets.union, edit.sets.intersect]) {
+            const res = made(() => fn({ gesture: 'click' }));
+            expect(res.e.gesture).toBe('commit');
+            expect(res.lines.some((l) => l.includes('ignored-option'))).toBe(true);
+        }
+        // scale.categories ignores gesture override and preserves commit/commit/click.
+        const cats = made(() => edit.scale.categories({ gesture: 'drag' }));
+        expect(cats.e.map((x) => x.gesture)).toEqual(['commit', 'commit', 'click']);
+        expect(cats.lines.some((l) => l.includes('ignored-option'))).toBe(true);
+    });
+
+    it('validates edgeInset, geo.createRect dimensions, line draw/newSeries axes and minDist, and slide axis/increase match', () => {
+        expectInvalid(made(() => edit.brushSpan({ edgeInset: -2 })).lines, 'edit.brushSpan({ edgeInset })');
+        expectInvalid(made(() => edit.brushRect({ edgeInset: 0 })).lines, 'edit.brushRect({ edgeInset })');
+        expectInvalid(made(() => edit.geo.createRect({ width: 0 })).lines, 'edit.geo.createRect({ width })');
+        expectInvalid(made(() => edit.geo.createRect({ height: -3 })).lines, 'edit.geo.createRect({ height })');
+        expectInvalid(made(() => edit.line.draw({ minDist: -1 })).lines, 'edit.line.draw({ minDist })');
+        expectInvalid(made(() => edit.line.newSeries({ along: 'z' })).lines, 'edit.line.newSeries({ along })');
+        // Slide: axis mismatch on increase warns and falls back to the axis default.
+        const mismatch = made(() => edit.slide({ axis: 'x', increase: 'up', mode: 'absolute' }));
+        expectInvalid(mismatch.lines, '"left" or "right" for axis: "x"', 'Using "right"');
+        expect(mismatch.e.apply(slideCtx({ x: 220, y: 100 }))).toEqual({ s: 10 });
+        // Slide: invalid mode falling back to absolute also vets pick as absolute and attaches pointerAt.
+        const fallback = made(() => edit.slide({ mode: 'Absolute', pick: 'nearest' }));
+        expect(fallback.e.pick).toBe('nearest');
+        expect(typeof /** @type {any} */ (fallback.e).pointerAt).toBe('function');
+    });
+
+    it('supports move channel shorthand on geo.move and line.sweep, and flattens/filters mark.edits', async () => {
+        expect(edit.geo.move(/** @type {any} */ ('lon')).channels).toEqual(['lon']);
+        expect(edit.line.sweep(/** @type {any} */ ('y')).channels).toEqual(['y']);
+        // Falsy entries and nested arrays in mark.edits do not throw.
+        const el = await mount([false, null, [edit.move('y')]]);
+        expect(el.edits().length).toBe(1);
+        expect(el.edits()[0].type).toBe('move');
+    });
+});

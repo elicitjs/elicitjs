@@ -8,7 +8,7 @@
 // preserved by arithmetic, not `maintainSum`. Magnitudes are re-derived from the
 // live `ctx.data` each tick, since the node is a frame behind.
 
-import { makeEdit, schemaDefaults, nextCategory, withKey, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
+import { makeEdit, schemaDefaults, nextCategory, withKey, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES } from './shared.js';
 import { stackLayout, stackFieldOf, stackOrder } from '../plot/stack.js';
 import { pointerDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
@@ -160,16 +160,16 @@ function newCategory(cat, values, local, label) {
  * @returns {import('../types').Edit}
  */
 export function cut(options = {}) {
-    const checked = acceptGesture(acceptPick(options, 'stack.cut', PICKS.row, NEEDS_NODE), 'stack.cut', STEP_GESTURES, STEP);
+    const checked = acceptGesture(acceptPick(editOptions(options, 'stack.cut'), 'stack.cut', PICKS.row, NEEDS_NODE), 'stack.cut', STEP_GESTURES, STEP);
     const { defaults = {}, label, ...rest } = checked;
     return makeEdit({
-        type: 'stack.cut',
         gesture: 'click',
         pick: 'direct',
+        ...rest,
+        type: 'stack.cut',
         scope: 'stack',
         // Writes domain and rows; constraints still run over the rows.
         target: 'domain',
-        ...rest,
         // A segment body, not a boundary handle.
         grabs: isSegment,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
@@ -263,14 +263,17 @@ export function cut(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function edge(options = {}) {
-    const rest = acceptPick(options, 'stack.edge', PICKS.row, NEEDS_NODE);
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'stack.edge'), 'stack.edge', PICKS.row, NEEDS_NODE),
+        'stack.edge', DRAG_GESTURES, 'it follows pointer travel across a drag (or "commit" for external control)'
+    );
     return makeEdit({
-        type: 'stack.edge',
         // Not `inverts`: it inverts through `node.stack`, not a channel's scale.
         gesture: 'drag',
         pick: 'direct',
-        scope: 'stack',
         ...rest,
+        type: 'stack.edge',
+        scope: 'stack',
         grabs: isBoundary,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (!isBoundary(ctx.node)) return undefined;
@@ -308,14 +311,14 @@ export function edge(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function merge(options = {}) {
-    const rest = acceptGesture(acceptPick(options, 'stack.merge', PICKS.row, NEEDS_NODE), 'stack.merge', STEP_GESTURES, STEP);
+    const rest = acceptGesture(acceptPick(editOptions(options, 'stack.merge'), 'stack.merge', PICKS.row, NEEDS_NODE), 'stack.merge', STEP_GESTURES, STEP);
     return makeEdit({
-        type: 'stack.merge',
         gesture: 'dblclick',
         pick: 'direct',
+        ...rest,
+        type: 'stack.merge',
         scope: 'stack',
         cardinality: 'delete',
-        ...rest,
         grabs: isBoundary,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (!isBoundary(ctx.node)) return undefined;

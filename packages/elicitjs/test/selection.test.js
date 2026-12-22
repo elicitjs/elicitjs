@@ -151,6 +151,24 @@ describe('the selection follows its row', () => {
         expect(el.getData()[2]).toMatchObject({ x: 75, y: 75 });
         expect(el.getSelectionAll()).toEqual([2]);
     });
+
+    it('defaults multi: true on edit.select() (matching brushSelect) and honours multi: false', async () => {
+        const { el } = scatter([edit.select()]);
+        await tick();
+        const n0 = nodeOf(el, 'circle.mark', 0);
+        const n1 = nodeOf(el, 'circle.mark', 1);
+        el.emit({ type: 'click', node: n0, x: n0.cx, y: n0.cy, rawEvent: {} });
+        el.emit({ type: 'click', node: n1, x: n1.cx, y: n1.cy, rawEvent: { shiftKey: true } });
+        expect(el.getSelectionAll()).toEqual([0, 1]);
+
+        const single = scatter([edit.select({ multi: false })]).el;
+        await tick();
+        const s0 = nodeOf(single, 'circle.mark', 0);
+        const s1 = nodeOf(single, 'circle.mark', 1);
+        single.emit({ type: 'click', node: s0, x: s0.cx, y: s0.cy, rawEvent: {} });
+        single.emit({ type: 'click', node: s1, x: s1.cx, y: s1.cy, rawEvent: { shiftKey: true } });
+        expect(single.getSelectionAll()).toEqual([1]);
+    });
 });
 
 describe('the selection API checks its index in one place', () => {

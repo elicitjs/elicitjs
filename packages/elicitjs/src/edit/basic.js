@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, withKey, translateRow, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, withKey, translateRow, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES, COMMIT_GESTURES, PRESET, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, checkPositive, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
 import { when } from './when.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
@@ -52,6 +52,7 @@ function translatePaired(pair, pointer, grab, start) {
 // What a pick or gesture check says each kind of edit needs.
 const WRITES_ROW = 'it writes the row the gesture names';
 const STEP = 'one gesture is one step, and a drag would run it on every tick';
+const DRAG = 'it follows pointer travel across a drag (or "commit" for external control)';
 const PLACES = 'it places a new row at the pointer, so it names no row';
 const COMMIT = 'it writes the value a commit carries';
 
@@ -97,17 +98,23 @@ function writeToSelection(ctx, field, value) {
  * @returns {import('../types').Edit}
  */
 export function move(input = {}) {
-    const options = moveOptions(input);
+    const raw = moveOptions(input);
+    const preset = raw && typeof raw === 'object' ? /** @type {any} */ (raw)[PRESET] : null;
+    const type = (preset && preset.type) || 'move';
+    const options = editOptions(raw, type);
     const relative = options.mode === 'relative';
-    const type = /** @type {any} */ (options).type || 'move';
     if (options.mode !== null) checkOneOf(`edit.${type}`, 'mode', options.mode, MOVE_MODE, 'Using "absolute".');
     // Unstated, `mode` stays unset on the descriptor: absolute, except on a
     // track's `length`, where the `move` driver walks the grab along the route.
-    const { mode, ...rest } = relative
-        ? acceptPick(options, type, ['direct'], 'a relative move measures from where you grabbed the mark; use mode: "absolute" for another pick', true)
-        : acceptPick(options, type, PICKS.paint, WRITES_ROW);
+    const { mode, ...rest } = acceptGesture(
+        relative
+            ? acceptPick(options, type, ['direct'], 'a relative move measures from where you grabbed the mark; use mode: "absolute" for another pick', true)
+            : acceptPick(options, type, PICKS.paint, WRITES_ROW),
+        type, DRAG_GESTURES, DRAG
+    );
     return makeEdit({
-        type: 'move',
+        type,
+        ...(preset && preset.scope ? { scope: preset.scope } : {}),
         inverts: true,
         gesture: 'drag',
         mode,
@@ -177,11 +184,15 @@ export function move(input = {}) {
  * @returns {import('../types').Edit}
  */
 export function moveSpan(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'moveSpan'), 'moveSpan', PICKS.paint, WRITES_ROW),
+        'moveSpan', DRAG_GESTURES, DRAG
+    );
     return makeEdit({
+        gesture: 'drag',
+        ...rest,
         type: 'moveSpan',
         inverts: true,
-        gesture: 'drag',
-        ...acceptPick(options, 'moveSpan', PICKS.paint, WRITES_ROW),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const [chA, chB] = ctx.channels;
             const node = resolveMarkNode(ctx);
@@ -204,14 +215,18 @@ export function moveSpan(options = {}) {
 export function brushSpan(options = {}) {
     // Only the brush driver sets the zone, so `pick` is fixed. `edgeInset` passes
     // through onto the descriptor for the driver.
-    const rest = acceptPick(options, 'brushSpan', ['brush'], 'the brush driver holds the zone it reads', true);
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'brushSpan'), 'brushSpan', ['brush'], 'the brush driver holds the zone it reads', true),
+        'brushSpan', DRAG_GESTURES, DRAG
+    );
+    checkPositive('edit.brushSpan', 'edgeInset', rest.edgeInset, 'Using 8.');
     return makeEdit({
-        type: 'brushSpan',
-        inverts: true,
         gesture: 'drag',
         // With no `channels`, collectEdits supplies the mark's span pair.
         spans: true,
         ...rest,
+        type: 'brushSpan',
+        inverts: true,
         pick: 'brush',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const [chA, chB] = ctx.channels;
@@ -262,18 +277,25 @@ export function brushSpan(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function brushRect(options = {}) {
+    const preset = options && typeof options === 'object' ? /** @type {any} */ (options)[PRESET] : null;
+    const type = (preset && preset.type) || 'brushRect';
     // `pick` is fixed to the driver. `resize`/`move` are restated so their
     // defaults land on the descriptor, where the driver reads them.
-    const { resize = 'both', move = true, ...rest } = acceptPick(options, /** @type {any} */ (options).type || 'brushRect', ['brushRect'],
-        'the brushRect driver holds the zone it reads', true);
+    const { resize = 'both', move = true, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, type), type, ['brushRect'],
+            'the brushRect driver holds the zone it reads', true),
+        type, DRAG_GESTURES, DRAG
+    );
     // The driver reads a falsy resize as "both" and any other unknown one as "none".
-    checkOneOf(`edit.${/** @type {any} */ (options).type || 'brushRect'}`, 'resize', resize, ['both', 'x', 'y', 'none'], `Using "${resize ? 'none' : 'both'}".`);
+    checkOneOf(`edit.${type}`, 'resize', resize, ['both', 'x', 'y', 'none'], `Using "${resize ? 'none' : 'both'}".`);
+    checkPositive(`edit.${type}`, 'edgeInset', rest.edgeInset, 'Using 8.');
     return makeEdit({
-        type: 'brushRect',
-        inverts: true,
         gesture: 'drag',
         channels: ['x1', 'x2', 'y1', 'y2'],
         ...rest,
+        type,
+        ...(preset && preset.scope ? { scope: preset.scope } : {}),
+        inverts: true,
         resize,
         move,
         pick: 'brushRect',
@@ -390,19 +412,35 @@ export const slideAnchorKey = (axis, field) => `${axis}:${field}`;
  * @returns {import('../types').Edit}
  */
 export function slide(options = {}) {
+    const opts = editOptions(options, 'slide');
+    const modeValid = checkOneOf('edit.slide', 'mode', opts.mode, ['relative', 'absolute'], 'Using "absolute".');
+    const actsAbsolute = opts.mode === 'absolute' || !modeValid;
     // A relative slide needs the slide driver's anchor: `direct` (the mark under
     // the press) or `slide` (the nearest mark). An absolute one takes any row pick.
-    const { axis = 'x', increase, extent, mode = 'relative', ...rest } = options.mode === 'absolute'
-        ? acceptPick(options, 'slide', PICKS.paint, WRITES_ROW)
-        : acceptPick(options, 'slide', ['direct', 'slide'], 'a relative slide needs the slide driver\'s anchor; use mode: "absolute" for another pick', true);
-    checkOneOf('edit.slide', 'mode', options.mode, ['relative', 'absolute'], 'Using "absolute".');
+    const { axis = 'x', increase, extent, mode = 'relative', ...rest } = acceptGesture(
+        actsAbsolute
+            ? acceptPick(opts, 'slide', PICKS.paint, WRITES_ROW)
+            : acceptPick(opts, 'slide', ['direct', 'slide'], 'a relative slide needs the slide driver\'s anchor; use mode: "absolute" for another pick', true),
+        'slide', DRAG_GESTURES, DRAG
+    );
     // The driver anchors a relative slide under "x" or "y"; the edit looks under its own axis.
-    checkOneOf('edit.slide', 'axis', axis, ['x', 'y'], mode === 'relative' ? 'The drag writes nothing.' : 'Using "y".');
-    checkOneOf('edit.slide', 'increase', increase ?? undefined, ['left', 'right', 'up', 'down'], `Using "${axis === 'x' ? 'right' : 'down'}".`);
+    const axisValid = checkOneOf('edit.slide', 'axis', axis, ['x', 'y'], mode === 'relative' ? 'The drag writes nothing.' : 'Using "y".');
+    const incValid = checkOneOf('edit.slide', 'increase', increase ?? undefined, ['left', 'right', 'up', 'down'], `Using "${axis === 'x' ? 'right' : 'down'}".`);
+    if (axisValid && incValid && increase != null) {
+        const expected = axis === 'x' ? ['left', 'right'] : ['up', 'down'];
+        if (!expected.includes(increase)) {
+            warnInvalid('edit.slide', 'increase', increase,
+                axis === 'x' ? '"left" or "right" for axis: "x"' : '"up" or "down" for axis: "y"',
+                `Using "${axis === 'x' ? 'right' : 'up'}".`);
+        }
+    }
     if (extent !== undefined && !(typeof extent === 'number' && extent > 0)) {
         warnInvalid('edit.slide', 'extent', extent, 'a positive number of pixels', 'Using the default: the glyph\'s radius in a composite, else 120.');
     }
-    const { towardSmaller } = slideAxis(axis, increase);
+    const effectiveIncrease = (axis === 'x' && (increase === 'left' || increase === 'right'))
+        || (axis === 'y' && (increase === 'up' || increase === 'down'))
+        ? increase : (axisValid && !incValid ? increase : undefined);
+    const { towardSmaller } = slideAxis(axis, effectiveIncrease);
     // An absolute slide's track for one mark: the pixels where the value is the
     // domain's start and its end, oriented so `increase` grows the value.
     /** @param {{ cx: number, cy: number }} c @param {any} ch */
@@ -415,16 +453,16 @@ export function slide(options = {}) {
         };
     };
     const made = makeEdit({
-        type: 'slide',
-        // Interpolates across the domain without the scale's invert, so it works
-        // on a colour ramp. A string, not `true`: the dead-channel guard skips it.
-        inverts: 'domain',
         gesture: 'drag',
         // The slide driver claims relative mode by capability, so the plane stays down.
         pick: 'direct',
         // makeEdit passes unknown keys through, so the driver reads these too.
         axis, increase, extent, mode,
         ...rest,
+        type: 'slide',
+        // Interpolates across the domain without the scale's invert, so it works
+        // on a colour ramp. A string, not `true`: the dead-channel guard skips it.
+        inverts: 'domain',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ch.field) return undefined;
@@ -466,7 +504,7 @@ export function slide(options = {}) {
             return writeToSelection(ctx, ch.field, v);
         }
     });
-    if (mode !== 'absolute') return made;
+    if (!actsAbsolute) return made;
     // Where on its track the row's value sits: the pointer a keyboard step starts
     // from, so it steps from the value instead of the mark's centre. Added after
     // makeEdit: it is the edit's own inverse, not an option.
@@ -491,11 +529,15 @@ export function slide(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function resize(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'resize'), 'resize', PICKS.paint, WRITES_ROW),
+        'resize', DRAG_GESTURES, DRAG
+    );
     return makeEdit({
+        gesture: 'drag',
+        ...rest,
         type: 'resize',
         inverts: true,
-        gesture: 'drag',
-        ...acceptPick(options, 'resize', PICKS.paint, WRITES_ROW),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             // resolveMarkNode, not ctx.node: a plane pick carries no node.
@@ -523,8 +565,11 @@ export function resize(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function rotate(options = {}) {
-    const { relativeTo, pivot = 'plot', fold = true, ...rest } = acceptPick(options, 'rotate', [...PICKS.paint, 'plane'],
-        'it writes the row the gesture names, or every row on the plane');
+    const { relativeTo, pivot = 'plot', fold = true, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'rotate'), 'rotate', [...PICKS.paint, 'plane'],
+            'it writes the row the gesture names, or every row on the plane'),
+        'rotate', DRAG_GESTURES, DRAG
+    );
     checkOneOf('edit.rotate', 'pivot', pivot, ['plot', 'mark'], 'Using "plot".');
     const pointerAngle = (/** @type {import('../types').EditContext} */ ctx) => {
         let cx = (ctx.width || 0) / 2;
@@ -550,11 +595,11 @@ export function rotate(options = {}) {
         return deg;
     };
     return makeEdit({
-        type: 'rotate',
-        inverts: true,
         gesture: 'drag',
         pick: 'plane',
         ...rest,
+        type: 'rotate',
+        inverts: true,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             const scale = ch && ch.scale;
@@ -624,10 +669,14 @@ function cycleDomain(ch, schema) {
  * @returns {import('../types').Edit}
  */
 export function cycle(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'cycle'), 'cycle', PICKS.row, WRITES_ROW),
+        'cycle', STEP_GESTURES, STEP
+    );
     return makeEdit({
-        type: 'cycle',
         gesture: 'click',
-        ...acceptGesture(acceptPick(options, 'cycle', PICKS.row, WRITES_ROW), 'cycle', STEP_GESTURES, STEP),
+        ...rest,
+        type: 'cycle',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ctx.datum) return undefined;
@@ -657,18 +706,23 @@ export function cycle(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function create(options = {}) {
-    const type = /** @type {any} */ (options).type || 'create';
-    const { defaults = {}, ...rest } = acceptGesture(acceptPick(options, type, PICKS.place, PLACES), type, STEP_GESTURES, STEP);
+    const preset = options && typeof options === 'object' ? /** @type {any} */ (options)[PRESET] : null;
+    const type = (preset && preset.type) || 'create';
+    const { defaults = {}, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, type), type, PICKS.place, PLACES),
+        type, STEP_GESTURES, STEP
+    );
     return makeEdit({
-        type: 'create',
         gesture: 'click',
         // resolveChannels drops any the feature doesn't encode.
         channels: ['x', 'y', 'xOffset', 'yOffset'],
         pick: 'plane',
-        cardinality: 'append',
         // On the descriptor for the create guards.
         defaults,
         ...rest,
+        type,
+        ...(preset && preset.scope ? { scope: preset.scope } : {}),
+        cardinality: 'append',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             // undefined => no positionable channel, nothing to append.
             const datum = mintDatum(ctx, { defaults });
@@ -699,18 +753,21 @@ function slotChannels(ctx) {
  * @returns {import('../types').Edit}
  */
 export function toggle(options = {}) {
-    const { defaults = {}, ...rest } = acceptGesture(acceptPick(options, 'toggle', PICKS.place, PLACES), 'toggle', STEP_GESTURES, STEP);
+    const { defaults = {}, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'toggle'), 'toggle', PICKS.place, PLACES),
+        'toggle', STEP_GESTURES, STEP
+    );
     return makeEdit({
-        type: 'toggle',
         gesture: 'click',
+        pick: 'plane',
+        defaults, // exposed on the descriptor for the create guards (see create)
+        ...rest,
+        type: 'toggle',
         // No default channels: a toggle placed on a channel reads that channel, and
         // one in `edits` takes the mark's position channels (collectEdits, `slot`).
         slot: true,
-        pick: 'plane',
         // Mints or drops a row per click, so there is no single active datum.
         cardinality: 'toggle',
-        defaults, // exposed on the descriptor for the create guards (see create)
-        ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const channels = slotChannels(ctx);
             const datum = mintDatum({ ...ctx, channels }, { defaults });
@@ -740,21 +797,22 @@ export function toggle(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function duplicate(options = {}) {
-    const { defaults = {}, mode: rawMode, when: givenWhen, ...rest } = acceptPick(
-        options, 'duplicate', ['direct'], 'duplicate clones the mark you grab', true
+    const { defaults = {}, mode: rawMode, when: givenWhen, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'duplicate'), 'duplicate', ['direct'], 'duplicate clones the mark you grab', true),
+        'duplicate', DRAG_GESTURES, DRAG
     );
     checkOneOf('edit.duplicate', 'mode', rawMode, MOVE_MODE, 'Using "relative".');
     const mode = rawMode === 'absolute' ? 'absolute' : 'relative';
     const made = makeEdit({
-        type: 'duplicate',
-        inverts: true,
         gesture: 'drag',
         channels: ['x', 'y', 'xOffset', 'yOffset', 'x1', 'x2', 'y1', 'y2', 'lon', 'lat'],
-        pick: 'direct',
-        cardinality: 'append',
         defaults,
         mode,
         ...rest,
+        type: 'duplicate',
+        inverts: true,
+        pick: 'direct',
+        cardinality: 'append',
         when: givenWhen === undefined ? when.alt : givenWhen,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const lock = ctx.session && /** @type {any} */ (ctx.session).duplicate;
@@ -820,13 +878,16 @@ export function duplicate(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function remove(options = {}) {
-    const given = acceptGesture(acceptPick(options, 'remove', PICKS.row, WRITES_ROW), 'remove', STEP_GESTURES, STEP);
+    const given = acceptGesture(
+        acceptPick(editOptions(options, 'remove'), 'remove', PICKS.row, WRITES_ROW),
+        'remove', STEP_GESTURES, STEP
+    );
     checkOneOf('edit.remove', 'children', given.children, ['remove', 'keep'], 'Using "remove".');
     return makeEdit({
-        type: 'remove',
         gesture: 'click',
-        cardinality: 'delete',
         ...given,
+        type: 'remove',
+        cardinality: 'delete',
         children: given.children === 'keep' ? 'keep' : 'remove',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (ctx.index == null) return undefined; // no target resolved
@@ -891,11 +952,15 @@ function writeValue(ctx) {
  * @returns {import('../types').Edit}
  */
 export function set(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'set'), 'set', ['direct'], COMMIT),
+        'set', COMMIT_GESTURES, COMMIT
+    );
     return makeEdit({
+        pick: 'direct',
+        ...rest,
         type: 'set',
         gesture: 'commit',
-        pick: 'direct',
-        ...acceptGesture(acceptPick(options, 'set', ['direct'], COMMIT), 'set', ['commit'], COMMIT),
         apply: writeValue
     });
 }
@@ -923,15 +988,18 @@ export function set(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function editText(options = {}) {
-    const given = acceptGesture(acceptPick(options, 'editText', ['direct'], COMMIT), 'editText', ['commit'], COMMIT);
+    const given = acceptGesture(
+        acceptPick(editOptions(options, 'editText'), 'editText', ['direct'], COMMIT),
+        'editText', COMMIT_GESTURES, COMMIT
+    );
     checkOneOf('edit.editText', 'overflow', given.overflow, ['grow', 'scroll'], 'Using "grow".');
     return makeEdit({
-        type: 'editText',
-        gesture: 'commit',
         pick: 'direct',
         channels: ['text'],
         inline: true,
         ...given,
+        type: 'editText',
+        gesture: 'commit',
         overflow: given.overflow === 'scroll' ? 'scroll' : 'grow',
         apply: writeValue
     });
@@ -946,11 +1014,15 @@ export function editText(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function rank(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'rank'), 'rank', PICKS.row, WRITES_ROW),
+        'rank', DRAG_GESTURES, DRAG
+    );
     return makeEdit({
         type: 'rank',
         inverts: true,
         gesture: 'drag',
-        ...acceptPick(options, 'rank', PICKS.row, WRITES_ROW),
+        ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ctx.datum || ctx.index == null) return undefined;
@@ -993,23 +1065,26 @@ export function rank(options = {}) {
  * (ui.selection), not a data column: apply() returns `{ index, exclusive, toggle }`
  * under `target: 'selection'`, so no `change` fires and nothing enters undo.
  *
- * By default a click replaces the selection and clicking the selected row clears
- * it. `toggle: false` never deselects; `exclusive: false` always adds.
- * `multi: true` adds on shift- or meta-click and replaces on a plain click.
+ * By default a click replaces the selection, clicking the selected row clears
+ * it, and Shift- or Meta-click adds or removes a row (`multi: true`, matching
+ * `brushSelect`). `multi: false` ignores modifiers; `toggle: false` never
+ * deselects; `exclusive: false` always adds.
  *
  * `edit.legend.category()` targets the selected row by default.
  * @param {import('../types').SelectEditOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function select(options = {}) {
-    const { exclusive = true, toggle = true, multi = false, ...rest } =
-        acceptGesture(acceptPick(options, 'select', PICKS.row, WRITES_ROW), 'select', STEP_GESTURES, STEP);
+    const { exclusive = true, toggle = true, multi = true, ...rest } = acceptGesture(
+        acceptPick(editOptions(options, 'select'), 'select', PICKS.row, WRITES_ROW),
+        'select', STEP_GESTURES, STEP
+    );
     return makeEdit({
-        type: 'select',
         gesture: 'click',
         pick: 'direct',
-        target: 'selection',
         ...rest,
+        type: 'select',
+        target: 'selection',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (ctx.index == null) return undefined;
             // Under `multi`, the modifier decides per click.
@@ -1042,20 +1117,23 @@ export function brushSelect(options = {}) {
         clear = true,
         live = true,
         ...rest
-    } = acceptPick(options, 'brushSelect', ['brushSelect'], 'the brushSelect driver tracks the brush region', true);
+    } = acceptGesture(
+        acceptPick(editOptions(options, 'brushSelect'), 'brushSelect', ['brushSelect'], 'the brushSelect driver tracks the brush region', true),
+        'brushSelect', DRAG_GESTURES, DRAG
+    );
     checkOneOf('edit.brushSelect', 'shape', rawShape, ['rect', 'lasso', 'x', 'y'], 'Using "rect".');
     const shape = rawShape === 'lasso' || rawShape === 'x' || rawShape === 'y' ? rawShape : 'rect';
     return makeEdit({
-        type: 'brushSelect',
         gesture: 'drag',
-        pick: 'brushSelect',
-        target: 'selection',
         shape,
         multi,
         exclusive,
         clear,
         live,
         ...rest,
+        type: 'brushSelect',
+        pick: 'brushSelect',
+        target: 'selection',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const st = ctx.session && /** @type {any} */ (ctx.session).brushSelect;
             if (!st) return undefined;
@@ -1077,10 +1155,13 @@ export function brushSelect(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function custom(fn, options = {}) {
+    const opts = options == null ? {}
+        : (typeof options === 'object' && !Array.isArray(options) ? options
+            : (warnInvalid('edit.custom', 'options', options, 'an options object', 'Using defaults.'), {}));
     return makeEdit({
         type: 'custom',
         gesture: 'drag',
-        ...options,
+        ...opts,
         apply: fn
     });
 }

@@ -60,14 +60,14 @@ When a row is in several states, `selected` overrides `hovered`, and `grabbed` o
 
 <Section id="multi" title="Selecting several rows">
 
-`edit.select({ multi: true })` adds a row to the selection on <kbd>Shift</kbd>+click or <kbd>Meta</kbd>+click. <kbd>Shift</kbd>+click on a selected row removes the row. A plain click still replaces the whole selection. Set `exclusive: false` to make every click add or remove a row, with no modifier.
+`edit.select()` enables multi-selection by default (`multi: true`), matching `edit.brushSelect()`. <kbd>Shift</kbd>+click or <kbd>Meta</kbd>+click adds a row to the selection or removes a selected row. A plain click replaces the whole selection. Set `multi: false` to keep single selection, or set `exclusive: false` to make every click add or remove a row without a modifier.
 
 An edit that writes the selected row writes **every** selected row, so one swatch click changes the category of the whole selection.
 
 <Example
   code={selectSeveral}
   title="Bars selected with Shift+click and recoloured from the legend"
-  blurb="edit.select({ multi: true }) builds a selection of bars. One click on a legend swatch sets group on every selected bar."
+  blurb="edit.select() builds a selection of bars with Shift+click. One click on a legend swatch sets group on every selected bar."
   try={(
     <>
       Press <b>Select values above 10</b> to select A and C. <b>Shift+click</b> a bar to add the bar or remove it, then <b>click</b> a legend swatch.

@@ -11,6 +11,11 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - An effect's `filter` draws on canvas in Safari.
 
 **Changed**
+- `edit.select()` defaults `multi` to `true`, matching `edit.brushSelect()`, so Shift+click and Meta+click add or remove rows without extra options. Pass `multi: false` to restrict selection to one row.
+- `edit.line.sweep()` matches `edit.move({ pick: 'sweep' })` and no longer forces `guide: true` by default (its catchment ring still draws automatically).
+- Driver sessions are isolated per driver name (`ui.session[featureId][driverName]`), so sibling drivers on the same mark cannot overwrite each other's session keys.
+- Any edit may return a composable multi-table write `{ rows, tables }`, validated atomically across every table. Structural pointer preconditions on `edit.line.moveSeries()` and `edit.geo.createRect()` now live on `accepts`, leaving `when` purely author-owned.
+- `chart.edits()` exposes typed `parameters` (with live set key domains) for `edit.sets.toggle()`, `edit.sets.union()`, and `edit.sets.intersect()`.
 - A thin line or path in SVG answers the pointer 4px either side, as on canvas.
 - Through a drag in SVG, the held mark's cursor shows over the whole chart, as on canvas.
 - Large diagrams respond faster. Hovering, dragging and folding recompute only the link routes and labels that something moved near, and a redraw touches only the elements that changed. A chart draws at most once a frame while it eases.

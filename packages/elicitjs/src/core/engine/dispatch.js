@@ -4,7 +4,7 @@ import { markCenter, nudgeTarget, nudgeTravel, pointerForValue, grabsNode } from
 import { addressedEdit, resolveChannels } from '../../edit/route.js';
 import { axisOf, pointerForChannel } from '../encoding.js';
 import { hitTest, hitTestTouch } from '../../edit/pick.js';
-import { drivers, driverFor, rowTargeted, keyboardDrag } from '../../edit/drivers/index.js';
+import { drivers, driverFor, rowTargeted, keyboardDrag, featureSessions } from '../../edit/drivers/index.js';
 import { elementEffectOf } from '../effects.js';
 import { drawsRows } from '../util.js';
 
@@ -73,9 +73,10 @@ export function createDispatch(chart, deps) {
         }
         for (const f of features) {
             if (f.table == null || !drawsRows(f)) continue;
-            const s = ui.session && ui.session[f.id];
-            const near = s ? (s.activeIndex != null ? s.activeIndex : s.hoverIndex) : null;
-            if (near != null) return { table: f.table, index: near };
+            for (const s of featureSessions(ui, f.id)) {
+                const near = s.activeIndex != null ? s.activeIndex : s.hoverIndex;
+                if (near != null) return { table: f.table, index: near };
+            }
         }
         return null;
     };
@@ -152,12 +153,6 @@ export function createDispatch(chart, deps) {
             }
         }
 
-        // Direct edits with a driver (e.g. relative `slide`) run their lifecycle on
-        // the touched row. They run even without a row (an axis end-handle).
-        const lifecycle = direct.filter(e => driverFor(e));
-        if (lifecycle.length && runDrivers(feature, event, lifecycle, index)) changed = true;
-
-        if (index == null) return changed;
         // `chart.control(name, index)` and a keyboard step also run a plane edit whose
         // driver only chooses a row (`targetsRow`) directly on this row.
         const addressed = event.editName || (event.nudge && event.only)
@@ -166,7 +161,17 @@ export function createDispatch(chart, deps) {
                     : event.only.some((/** @type {any} */ o) => sameEdit(o, e)))
                 && grabsNode(e, event.node))
             : [];
-        [...direct.filter(e => !driverFor(e)), ...addressed]
+        // Direct edits with a driver (e.g. relative `slide`), plus any addressed
+        // row-targeting edit whose driver still anchors at dragstart (`anchorsRow`).
+        const anchored = addressed.filter(e => {
+            const d = driverFor(e);
+            return !!(d && d.anchorsRow);
+        });
+        const lifecycle = [...direct.filter(e => driverFor(e)), ...anchored];
+        if (lifecycle.length && runDrivers(feature, event, lifecycle, index)) changed = true;
+
+        if (index == null) return changed;
+        [...direct.filter(e => !driverFor(e)), ...addressed.filter(e => !anchored.includes(e))]
             .filter(e => e.gesture === event.type)
             .forEach(edit => { if (runEdit(feature, edit, event, index)) changed = true; });
         return changed;
@@ -219,8 +224,10 @@ export function createDispatch(chart, deps) {
             ? activeEdits(feature).filter((e) => keyboardDrag(e) && grabsNode(e, node))
             : [];
         for (const edit of drags) {
-            // A direct edit with a driver (a relative drag) measures from the press.
-            const stroke = edit.pick === 'direct' && !!driverFor(edit);
+            // A direct edit with a driver (a relative drag), or an anchoring row-targeting
+            // driver (`slide`), measures from the press.
+            const d = driverFor(edit);
+            const stroke = !!d && (edit.pick === 'direct' || !!d.anchorsRow);
             const resolved = resolveChannels(edit.channels, channels, ks, feature);
             if (edit.valuePoint && resolved.length === 1) {
                 const value = datum[resolved[0].field];
@@ -365,22 +372,21 @@ export function createDispatch(chart, deps) {
         for (const driver of drivers) {
             const matching = groups.get(driver);
             if (!matching) continue;
-            // The session is shared by every driver on the mark, so `clear` nulls
-            // only this driver's `sessionKeys`.
-            const own = driver.sessionKeys || [];
+            // Each driver owns its own isolated bag under `ui.session[fid][driver.name]`,
+            // so sibling drivers on one mark can never clobber each other's keys.
+            const dname = driver.name;
             const session = {
-                get: () => (ui.session && ui.session[fid]) || null,
+                get: () => (ui.session && ui.session[fid] && ui.session[fid][dname]) || null,
                 /** @param {any} patch */
                 set: (patch) => {
                     ui.session = ui.session || {};
-                    ui.session[fid] = { ...(ui.session[fid] || {}), ...patch };
+                    const bag = ui.session[fid] || (ui.session[fid] = {});
+                    bag[dname] = { ...(bag[dname] || {}), ...patch };
                 },
                 clear: () => {
-                    if (!ui.session || !ui.session[fid]) return;
-                    /** @type {Record<string, null>} */
-                    const nulls = {};
-                    for (const k of own) nulls[k] = null;
-                    ui.session[fid] = { ...ui.session[fid], ...nulls };
+                    if (!ui.session || !ui.session[fid] || !(dname in ui.session[fid])) return;
+                    delete ui.session[fid][dname];
+                    if (Object.keys(ui.session[fid]).length === 0) delete ui.session[fid];
                 }
             };
             const tableMarks = feature.table != null
@@ -770,11 +776,11 @@ export function createDispatch(chart, deps) {
                     const was = hoverLive[feature.id] || [];
                     const declined = was.filter(e => !accepted.includes(e));
                     // A gated edit coming or going changes the plane's cursor.
-                    if (declined.some(e => e.when) || accepted.some(e => e.when && !was.includes(e))) shouldRender = true;
+                    if (declined.some(e => e.when || e.accepts) || accepted.some(e => (e.when || e.accepts) && !was.includes(e))) shouldRender = true;
                     hoverLive[feature.id] = accepted;
                     if (declined.length && runDrivers(feature, { ...event, type: 'hoverout' }, declined, null)) shouldRender = true;
                 } else if (event.type === 'hoverout') {
-                    if ((hoverLive[feature.id] || []).some(e => e.when)) shouldRender = true;
+                    if ((hoverLive[feature.id] || []).some(e => e.when || e.accepts)) shouldRender = true;
                     delete hoverLive[feature.id];
                 }
                 if (dispatchPlaneEdits(feature, event, live)) shouldRender = true;
@@ -851,13 +857,7 @@ export function createDispatch(chart, deps) {
         strokeLive = {};
         ui.preview = null;
         ui.grab = null;
-        for (const fid of Object.keys(ui.session || {})) {
-            if (!ui.session[fid]) continue;
-            /** @type {Record<string, null>} */
-            const nulls = {};
-            for (const d of drivers) for (const k of d.sessionKeys || []) nulls[k] = null;
-            ui.session[fid] = { ...ui.session[fid], ...nulls };
-        }
+        ui.session = {};
         if (keepRows) return;
         chart.stroking = false;
         chart.strokeTable = null;

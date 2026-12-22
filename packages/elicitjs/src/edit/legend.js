@@ -6,7 +6,7 @@
 //   elements.legend({ channel: 'fill', edit: edit.legend.category() })
 //   elements.legend({ channel: 'fill', edit: edit.legend.value() })
 
-import { makeEdit, acceptPick, lerpOnScale } from './shared.js';
+import { makeEdit, acceptPick, acceptGesture, editOptions, STEP_GESTURES, DRAG_GESTURES, lerpOnScale } from './shared.js';
 import { clamp } from '../core/util.js';
 
 const ELEMENT = 'a legend edit acts on the swatch or handle you press';
@@ -37,12 +37,16 @@ function writeCategory(ctx, field, value) {
  * @returns {import('../types').Edit}
  */
 export function category(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'legend.category'), 'legend.category', ['direct'], ELEMENT, true),
+        'legend.category', STEP_GESTURES, 'one gesture is one step, and a drag would run it on every tick'
+    );
     return makeEdit({
-        type: 'legend.category',
         gesture: 'click',
+        ...rest,
+        type: 'legend.category',
         pick: 'direct',
         scope: 'legend',
-        ...acceptPick(options, 'legend.category', ['direct'], ELEMENT, true),
         grabs: (/** @type {any} */ node) => node.category !== undefined,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             // The column the legend's own encoding uses.
@@ -62,12 +66,16 @@ export function category(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function value(options = {}) {
+    const rest = acceptGesture(
+        acceptPick(editOptions(options, 'legend.value'), 'legend.value', ['direct'], ELEMENT, true),
+        'legend.value', DRAG_GESTURES, 'it follows pointer travel across a drag (or "commit" for external control)'
+    );
     return makeEdit({
-        type: 'legend.value',
         gesture: 'drag',
+        ...rest,
+        type: 'legend.value',
         pick: 'direct',
         scope: 'legend',
-        ...acceptPick(options, 'legend.value', ['direct'], ELEMENT, true),
         grabs: (/** @type {any} */ node) => node.rampStart != null && node.rampEnd != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const node = ctx.node;

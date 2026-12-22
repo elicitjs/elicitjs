@@ -6,6 +6,7 @@ import { treeOf } from '../../hierarchy.js';
 import { setsOf } from '../../sets.js';
 import { blendStyle } from '../fade.js';
 import { drawsRows } from '../../util.js';
+import { allSessions, featureSessions } from '../../../edit/drivers/index.js';
 
 /** @typedef {import('../render.js').PassContext} PassContext */
 
@@ -76,9 +77,10 @@ export function statePass(ctx) {
     if (hoverWide()) {
         for (const f of features) {
             if (f.table == null || !drawsRows(f)) continue;
-            const s = ui.session && ui.session[f.id];
-            const near = s ? (s.activeIndex != null ? s.activeIndex : s.hoverIndex) : null;
-            if (near != null) addRow(hoveredByTable, f.table, near);
+            for (const s of featureSessions(ui, f.id)) {
+                const near = s.activeIndex != null ? s.activeIndex : s.hoverIndex;
+                if (near != null) addRow(hoveredByTable, f.table, near);
+            }
             if (ui.hover && ui.hover.featureId === f.id && ui.hover.index != null) addRow(hoveredByTable, f.table, ui.hover.index);
         }
         // A hierarchy node's contents are part of it: they light with it, so a
@@ -112,8 +114,8 @@ export function statePass(ctx) {
     // (`session.targets`), across features.
     /** @type {Set<string> | null} */
     let dropTargets = null;
-    for (const s of Object.values(ui.session || {})) {
-        if (s && Array.isArray(s.targets)) {
+    for (const s of allSessions(ui)) {
+        if (Array.isArray(s.targets)) {
             dropTargets = dropTargets || new Set();
             for (const k of s.targets) dropTargets.add(k);
         }
@@ -179,11 +181,18 @@ export function statePass(ctx) {
 
         /** @type {Set<number>} */
         const hovered = new Set();
-        const session = ui.session && ui.session[feature.id];
-        const viaProximity = session
-            ? (session.activeIndex != null ? session.activeIndex : session.hoverIndex)
-            : null;
-        if (viaProximity != null) hovered.add(viaProximity);
+        const sessions = featureSessions(ui, feature.id);
+        let proxSession = null;
+        /** @type {number | null} */
+        let viaProximity = null;
+        for (const s of sessions) {
+            const idx = s.activeIndex != null ? s.activeIndex : s.hoverIndex;
+            if (idx != null) {
+                hovered.add(idx);
+                if (viaProximity == null) { viaProximity = idx; proxSession = s; }
+            }
+        }
+        const connectSession = sessions.find((s) => s.fromIndex != null) || null;
         if (ui.hover && ui.hover.featureId === feature.id && ui.hover.index != null) {
             hovered.add(ui.hover.index);
         }
@@ -221,8 +230,8 @@ export function statePass(ctx) {
         const hoverRef = ui.hover && ui.hover.featureId === feature.id && ui.hover.node
             && ui.hover.node.channel != null
             ? ui.hover.node
-            : (viaProximity != null && session && session.channel != null
-                ? { index: viaProximity, channel: session.channel }
+            : (viaProximity != null && proxSession && proxSession.channel != null
+                ? { index: viaProximity, channel: proxSession.channel }
                 : null);
         const hoverHandle = hoverRef
             ? marks.find((m) => m && !m.ghost && handleKey(m) === handleKey(hoverRef)) || null
@@ -268,7 +277,7 @@ export function statePass(ctx) {
             }
             if (node.portRole) {
                 if (dropTargets) {
-                    const source = !!session && session.fromIndex === i && session.fromSide === node.side;
+                    const source = !!connectSession && connectSession.fromIndex === i && connectSession.fromSide === node.side;
                     on = source || dropTargets.has(portKey(feature.table, i, node.side));
                 } else if (draggingOther) {
                     on = false;

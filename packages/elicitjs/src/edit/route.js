@@ -28,16 +28,37 @@ export function collectEdits(feature) {
     /** @type {import('../types').Edit[]} */
     const edits = [];
     const channels = feature.channels || {};
+    const fid = feature.id || feature.type || '?';
     for (const [name, chSpec] of Object.entries(channels)) {
         if (chSpec && chSpec.edit) {
             // A derived channel (`{ fn }`) is read-only; drop its edit.
             if (typeof chSpec.fn === 'function' && chSpec.field == null) continue;
             const e = chSpec.edit;
+            if (!e || typeof e !== 'object' || typeof e.apply !== 'function') {
+                warn(
+                    'invalid-value', `collect:${fid}:ch:${name}`,
+                    `mark "${fid}" has an invalid edit on channels.${name}. Pass an edit from edit.* (e.g. edit.move()).`,
+                    { path: joinPath(feature.specPath, `channels.${name}.edit`) }
+                );
+                continue;
+            }
             // Inject the placement channel when the edit didn't name its own.
             edits.push(e.channels ? e : { ...e, channels: [name] });
         }
     }
-    for (const e of (feature.edits || [])) {
+    // Flatten nested arrays (e.g. edit.scale.categories()) and skip falsy entries
+    // from conditional expressions (`cond && edit.remove()`), matching elementEdits/viewFeature.
+    const rawEdits = feature.edits == null ? [] : [feature.edits].flat(Infinity);
+    for (const e of rawEdits) {
+        if (!e) continue;
+        if (typeof e !== 'object' || typeof e.apply !== 'function') {
+            warn(
+                'invalid-value', `collect:${fid}:edits:${typeof e}`,
+                `mark "${fid}" has a non-edit entry in \`edits\`, which is ignored. Pass edits from edit.*.`,
+                { path: joinPath(feature.specPath, 'edits') }
+            );
+            continue;
+        }
         // A `spans` edit with no channels takes the mark's span pair.
         if (!e.channels && /** @type {any} */ (e).spans) {
             const pair = channels.x1 && channels.x2 ? ['x1', 'x2']

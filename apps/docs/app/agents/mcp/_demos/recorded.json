@@ -198,7 +198,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-xnVpeX/elicitjs-out."
+          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-FZpJT3/elicitjs-out."
         }
       ],
       "modes": [
@@ -240,7 +240,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-xnVpeX/elicitjs-out."
+          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-FZpJT3/elicitjs-out."
         },
         {
           "name": "title",
@@ -4683,7 +4683,7 @@
             "specId": "s2",
             "file": "priorities"
           },
-          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1299370,\n  \"library\": \"elicitjs 0.7.0-alpha.3, embedded in the page\"\n}"
+          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1309290,\n  \"library\": \"elicitjs 0.7.0-alpha.3, embedded in the page\"\n}"
         },
         {
           "hidden": false,

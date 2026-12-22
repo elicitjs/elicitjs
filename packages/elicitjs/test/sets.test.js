@@ -593,4 +593,61 @@ describe('sets edits: when arbitration, dissolve, toggle, union, intersect', () 
         await tick();
         expect(chart.getData().memberships).toEqual([{ set: 'A', member: 'i1' }]);
     });
+
+    it('warns on missing or invalid commit payloads for toggle, union, and intersect', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+        const lines = captureWarnings(() => {
+            chart.control('toggleSet', 2).set({ set: 'NOPE' });
+            chart.control('toggleSet', 2).set({ set: 'A', action: 'bogus' });
+            chart.control('unionSets', 0).set({ with: 'MISSING' });
+            chart.control('intersectSets', 0).set({ with: 'MISSING' });
+        });
+        expect(lines.some((l) => l.includes('edit.sets.toggle()') && l.includes('NOPE'))).toBe(true);
+        expect(lines.some((l) => l.includes('edit.sets.toggle({ action })'))).toBe(true);
+        expect(lines.some((l) => l.includes('edit.sets.union()'))).toBe(true);
+        expect(lines.some((l) => l.includes('edit.sets.intersect()'))).toBe(true);
+    });
+
+    it('exposes typed payload parameters with live set domains via chart.edits() and supports custom multi-table writes', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+        const toggleInfo = chart.edits({ index: 2 }).find((e) => e.type === 'sets.toggle');
+        expect(toggleInfo?.parameters).toEqual([
+            { name: 'set', channel: null, field: 'set', type: 'categorical', domain: ['A', 'B'], required: true },
+            { name: 'action', channel: null, field: 'action', type: 'categorical', domain: ['toggle', 'add', 'remove'], required: false },
+        ]);
+        const unionInfo = chart.edits({ index: 0 }).find((e) => e.type === 'sets.union');
+        expect(unionInfo?.parameters).toEqual([
+            { name: 'with', channel: null, field: 'set', type: 'categorical', domain: ['B'], required: true },
+        ]);
+        const intersectInfo = chart.edits({ index: 0 }).find((e) => e.type === 'sets.intersect');
+        expect(intersectInfo?.parameters).toEqual([
+            { name: 'with', channel: null, field: 'set', type: 'categorical', domain: ['B'], required: true },
+        ]);
+
+        // Any edit (including edit.custom) may return `{ rows, tables }` for atomic multi-table commits.
+        const customChart = mount(rectChartSpec({
+            marks: [
+                plot.rect({
+                    id: 'sets',
+                    where: (d) => d.kind === 'set',
+                    edits: [
+                        edit.custom((ctx) => ({
+                            rows: ctx.data.map((r, i) => (i === ctx.index ? { ...r, label: 'Renamed' } : r)),
+                            tables: { memberships: ctx.tables.memberships.filter((m) => m.set !== 'B') },
+                        }), { name: 'customMulti', gesture: 'commit' }),
+                    ],
+                    channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+                }),
+            ],
+        }));
+        await tick();
+        customChart.control('customMulti', 0).set(true);
+        expect(customChart.getData().nodes[0].label).toBe('Renamed');
+        expect(customChart.getData().memberships.every((m) => m.set === 'A')).toBe(true);
+        customChart.undo();
+        expect(customChart.getData().nodes[0].label).toBe('Alpha');
+        expect(customChart.getData().memberships.some((m) => m.set === 'B')).toBe(true);
+    });
 });

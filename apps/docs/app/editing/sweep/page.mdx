@@ -24,7 +24,7 @@ export default function Layout({ children }) {
 
 <Section id="sweep" title="Sweeping a line">
 
-`edit.line.sweep()` sets each point's value as the pointer crosses the point's column, as in a you-draw-it chart. The `x` positions stay fixed, and the curve follows the drag. `edit.line.sweep()` builds `move({ pick: "sweep", guide: true })` and limits the edit to marks that group points into series. The first two examples write the `move` form.
+`edit.line.sweep()` sets each point's value as the pointer crosses the point's column, as in a you-draw-it chart. The `x` positions stay fixed, and the curve follows the drag. `edit.line.sweep()` builds `move({ pick: "sweep" })` and limits the edit to marks that group points into series. The first two examples write the `move` form.
 
 <Example
   code={drawACurve}

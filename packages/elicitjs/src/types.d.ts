@@ -644,6 +644,17 @@ export interface Edit {
   gesture: string;
   channels: string[] | null;
   when: ((ctx: EditContext) => boolean) | null;
+  // Structural precondition owned by the edit factory, kept separate from author `when`.
+  accepts?: ((ctx: EditContext) => boolean) | null;
+  // Optional structured payload parameter descriptor for commit edits (`sets.toggle/union/intersect`).
+  describeParameters?: (ctx: {
+    schemaSpec: SchemaSpec;
+    tables: Record<string, any[]>;
+    table: string | null;
+    index: number | null;
+    datum: any;
+    setsContains: ((row: any, i: number, rows: any[]) => boolean) | null;
+  }) => EditParameter[];
   pick: 'direct' | 'nearest' | 'plane' | 'sweep' | 'draw' | 'brush' | 'brushRect' | 'moveSeries'
     | 'probe' | 'axisDrag' | 'slide' | 'pan' | (string & {});
   // null = universal (any mark). Otherwise the mark FAMILY this edit needs, which
@@ -882,7 +893,7 @@ export interface SlideOptions extends EditOptions {
   // Which pointer coordinate drives the value (default 'x').
   axis?: 'x' | 'y';
   // The direction that RAISES the value: 'left'|'right' for axis:'x',
-  // 'up'|'down' for axis:'y' (default 'left'/'up').
+  // 'up'|'down' for axis:'y' (default 'right'/'up').
   increase?: 'left' | 'right' | 'up' | 'down';
   // Pixel span that traverses the full domain. Defaults to the glyph radius for a
   // channel resolved in a composite's local frame, else 120.
@@ -959,8 +970,7 @@ export interface SelectEditOptions extends EditOptions {
   // only fires when the row is the sole selection. false never deselects.
   toggle?: boolean;
   // Shift- or meta-click adds to the selection, a plain click replaces it
-  // (default false). The modifier idiom rather than a mode, so switching it on
-  // never changes what an existing gesture does.
+  // (default true, matching `brushSelect`). Set false to keep single selection.
   multi?: boolean;
 }
 
@@ -3827,11 +3837,23 @@ export interface ChartSemantics {
   diagnostics: string[];
 }
 
+export interface EditParameter {
+  // Channel name for channel-bound edits, or null for structured commit payloads (`sets.*`).
+  channel: string | null;
+  // Written column or payload property name.
+  field: string;
+  type: MeasureType | null;
+  domain: any[] | null;
+  // Payload key name when `channel` is null (e.g. `'set'`, `'with'`, `'action'`).
+  name?: string;
+  required?: boolean;
+}
+
 export interface EditInfo {
   // Stable within one chart. Bind the returned descriptor with chart.control(info).
   id: string;
   operation: 'set' | 'fire' | 'perform' | 'emit';
-  parameters: { channel: string; field: string; type: MeasureType | null; domain: any[] | null }[];
+  parameters: EditParameter[];
   name: string | null;
   // The keyword that built it ('move', 'remove', 'network.connect', …).
   type: string;

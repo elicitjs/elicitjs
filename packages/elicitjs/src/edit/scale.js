@@ -3,7 +3,8 @@
 // (scope 'scale'). They carry `target: 'domain'` and return
 // { domains, data?, tables?, resize? } for the engine's domain commit.
 
-import { makeEdit, acceptPick, checkOneOf } from './shared.js';
+import { makeEdit, acceptPick, editOptions, checkOneOf } from './shared.js';
+import { warn } from '../core/dev.js';
 import { axisOf } from '../core/encoding.js';
 import { DEFAULT_MARGINS } from '../core/scene.js';
 
@@ -115,8 +116,15 @@ const withAction = (action, edit) => ({ ...edit, action });
  */
 export function categories(options = {}) {
     // An element's edit is direct: it acts on the "+", label or "×" pressed.
-    const { field, mode = 'rescale', ...rest } = acceptPick(options, 'scale.categories', ['direct'],
+    const { field, mode = 'rescale', gesture, ...rest } = acceptPick(editOptions(options, 'scale.categories'), 'scale.categories', ['direct'],
         'it acts on the element node you press', true);
+    if (gesture !== undefined) {
+        warn(
+            'ignored-option', `gesture:scale.categories:${gesture}`,
+            `edit.scale.categories() owns its gestures ("commit" for add/rename, "click" for remove). ` +
+            `{ gesture: "${gesture}" } is ignored.`, { at: 'gesture' }
+        );
+    }
     checkOneOf('edit.scale.categories', 'mode', mode, ['rescale', 'grow'], 'Using "rescale".');
     const grow = mode === 'grow';
 
@@ -135,12 +143,12 @@ export function categories(options = {}) {
     const tablesOf = (ctx) => /** @type {any} */ (ctx).tables || { [/** @type {any} */ (ctx).table]: ctx.data };
 
     const add = withAction('add', makeEdit({
+        ...rest,
         type: 'scale.categories',
         gesture: 'commit',
         pick: 'direct',
         scope: 'scale',
         target: 'domain',
-        ...rest,
         grabs: (/** @type {any} */ node) => !!node.addCategory,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (!ctx.node || !ctx.node.addCategory) return undefined;
@@ -161,12 +169,12 @@ export function categories(options = {}) {
     }));
 
     const rename = withAction('rename', makeEdit({
+        ...rest,
         type: 'scale.categories',
         gesture: 'commit',
         pick: 'direct',
         scope: 'scale',
         target: 'domain',
-        ...rest,
         grabs: (/** @type {any} */ node) => node.category != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const from = ctx.node && ctx.node.category;
@@ -188,12 +196,12 @@ export function categories(options = {}) {
     }));
 
     const remove = withAction('remove', makeEdit({
+        ...rest,
         type: 'scale.categories',
         gesture: 'click',
         pick: 'direct',
         scope: 'scale',
         target: 'domain',
-        ...rest,
         grabs: (/** @type {any} */ node) => node.removeCategory != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const cat = ctx.node && ctx.node.removeCategory;

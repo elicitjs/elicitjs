@@ -547,4 +547,39 @@ describe('chart.view programmatic zoom, pan, reset and get', () => {
         expect(seen).toContain('invalid-value');
         expect(seen).toContain('bad-call');
     });
+
+    it('pointer edit.view.zoom and edit.view.pan respect declared domain limits on non-primary tables', async () => {
+        const el = Elicit({
+            width: 300, height: 200, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: {
+                structure: 'table',
+                tables: {
+                    meta: { role: 'data', fields: { id: { type: 'categorical', key: true } } },
+                    series: {
+                        fields: {
+                            x: { type: 'quantitative', domain: [0, 100] },
+                            y: { type: 'quantitative', domain: [0, 50] },
+                        },
+                    },
+                },
+            },
+            data: { meta: [{ id: 'a' }], series: [{ x: 20, y: 10 }, { x: 80, y: 40 }] },
+            view: { edits: [edit.view.zoom({ limit: 'declared' }), edit.view.pan({ limit: 'declared' })] },
+            marks: [plot.point({ table: 'series', channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+        });
+        attach(el);
+        await tick();
+        // Attempting to zoom OUT past the declared domain on non-primary `series` clamps to [0, 100].
+        el.emit({ type: 'wheel', x: 150, y: 100, deltaY: 200, rawEvent: {} });
+        expect(el.getSchema().tables.series.x.domain).toEqual([0, 100]);
+        expect(el.getSchema().tables.series.y.domain).toEqual([0, 50]);
+        // Zoom IN, then try to pan past the declared left limit 0: clamps at 0.
+        el.emit({ type: 'wheel', x: 150, y: 100, deltaY: -200, rawEvent: {} });
+        const zoomed = el.getSchema().tables.series.x.domain;
+        expect(zoomed[1] - zoomed[0]).toBeLessThan(100);
+        el.emit({ type: 'dragstart', x: 0, y: 100, rawEvent: {} });
+        el.emit({ type: 'drag', x: 500, y: 100, rawEvent: {} });
+        el.emit({ type: 'dragend', x: 500, y: 100, rawEvent: {} });
+        expect(el.getSchema().tables.series.x.domain[0]).toBeCloseTo(0, 5);
+    });
 });
