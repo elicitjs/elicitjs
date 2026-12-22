@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, layout, D3Renderer, setWarnings } from '../src/index.js';
 import { createMotion, easeRows, easeNodes, resolveMotion } from '../src/core/motion.js';
 import { attach } from './helpers.js';
 
@@ -504,5 +504,44 @@ describe('a track with motion', () => {
         expect(bar(el).reach).toBeCloseTo(450, 1);
         el.emit({ type: 'dragend', node, x: 150, y: 90 });
         el.destroy();
+    });
+});
+
+describe('frames while the drawing eases', () => {
+    it('an event that drew in a frame is that frame\'s only drawing', () => {
+        setWarnings(false);
+        /** @type {((time: number) => void)[]} */
+        let queue = [];
+        vi.stubGlobal('requestAnimationFrame', (cb) => queue.push(cb));
+        /** One browser frame: it starts, an event may come, then its callbacks run. */
+        const frame = (event) => {
+            vi.advanceTimersByTime(15);
+            const start = performance.now();
+            vi.advanceTimersByTime(1);
+            if (event) event();
+            const due = queue;
+            queue = [];
+            due.forEach((cb) => cb(start));
+        };
+        try {
+            const renderer = new D3Renderer();
+            const draw = renderer.render.bind(renderer);
+            let draws = 0;
+            renderer.render = (ctx) => { draws++; draw(ctx); };
+            const el = attach(Elicit({
+                width: 300, height: 100, axes: false, renderer, motion: { duration: 400 },
+                effects: { hovered: { fill: 'red', others: { opacity: 0.2 } } },
+                schema: { x: { type: 'quantitative', domain: [0, 10] } },
+                data: [{ x: 2 }, { x: 8 }],
+                marks: [plot.point({ channels: { x: { field: 'x', edit: edit.move() } } })],
+            }));
+            for (let k = 0; k < 3; k++) frame();
+            const [a, b] = [...el.dom().querySelectorAll('circle.mark')].map((c) => c.__data__);
+            const over = (node) => () => el.emit({ type: 'pointerover', node });
+            const count = (run) => { draws = 0; run(); return draws; };
+            expect(count(() => frame(over(a)))).toBe(1);
+            expect(count(() => frame(over(b)))).toBe(1); // not one for the event and one for the easing
+            expect(count(() => { frame(); frame(); })).toBe(2); // and the easing goes on
+        } finally { vi.unstubAllGlobals(); }
     });
 });

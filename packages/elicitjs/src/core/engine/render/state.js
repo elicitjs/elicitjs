@@ -163,6 +163,12 @@ export function statePass(ctx) {
     // Non-connect gesture in flight: ports cannot be pressed mid-move, so skip probing them.
     const draggingOther = !dropTargets && !!(ui.grab || chart.stroking);
 
+    // Outlines that paint right after the part they trace, spliced in once at the end.
+    /** @type {Map<any, any[]>} */
+    const placed = new Map();
+    /** @type {Set<any> | null} */
+    let inScene = null;
+
     for (const feature of features) {
         if (!drawsRows(feature)) continue;
         const selected = selectedByTable[feature.table]
@@ -283,17 +289,35 @@ export function statePass(ctx) {
                 if (!state || state.enabled === false) return;
                 for (const i of indices) on.add(`${s}:${i}`);
             });
-            for (const node of marks) {
-                if (!node || node.ghost || node.index == null || unmuted(node.index)) continue;
-                byState.forEach((_, s) => { if (muting[s]) on.add(`${s}~:${node.index}`); });
+            if (muting.some(Boolean)) {
+                /** @type {Set<number>} */
+                const seen = new Set();
+                for (const node of marks) {
+                    if (!node || node.ghost || node.index == null || seen.has(node.index)) continue;
+                    seen.add(node.index);
+                    if (unmuted(node.index)) continue;
+                    for (let s = 0; s < byState.length; s++) if (muting[s]) on.add(`${s}~:${node.index}`);
+                }
             }
             for (const node of marks) {
                 if (node && !node.ghost && node.onHover && node.index != null && showsNow(node)) on.add(`show:${handleKey(node)}`);
             }
             weights = fade.step(feature.id, on, rowCount);
         }
-        /** How far `node`'s row is into a state (`s:i`) or a mute (`s~:i`). */
-        const weightOf = (/** @type {string} */ key) => (weights ? weights.get(key) || 0 : 0);
+        // How far each row is into each state (`s:i`) and each mute (`s~:i`), by row.
+        /** @type {Map<number, number>[]} */
+        const into = byState.map(() => new Map());
+        /** @type {Map<number, number>[]} */
+        const muted = byState.map(() => new Map());
+        if (weights) {
+            for (const [key, w] of weights) {
+                const at = key.indexOf(':');
+                const s = key.charCodeAt(0) - 48;
+                if (at === 1) into[s].set(Number(key.slice(2)), w);
+                else if (at === 2 && key[1] === '~') muted[s].set(Number(key.slice(3)), w);
+            }
+        }
+        const restyles = byState.map(([, state]) => elementEffectOf(state));
 
         // Hoist the combined mute style once per feature instead of per node.
         /** @type {Record<string, any> | null} */
@@ -311,20 +335,21 @@ export function statePass(ctx) {
             // A sibling of the hovered handle is not hovered.
             if (states && isOtherHandle(node)) states = states.filter((s) => s !== effects.hovered);
             if (weights) {
-                /** @type {{ props: Record<string, any>, w: number }[]} */
-                const layers = [];
-                byState.forEach((_, s) => {
-                    const w = weightOf(`${s}~:${node.index}`);
-                    if (w && othersBy[s]) layers.push({ props: /** @type {any} */ (othersBy[s]), w });
-                });
-                byState.forEach(([, state], s) => {
-                    if (s === 0 && isOtherHandle(node)) return;
-                    const props = elementEffectOf(state);
-                    const w = weightOf(`${s}:${node.index}`);
-                    if (w && props) layers.push({ props, w });
-                });
+                /** @type {{ props: Record<string, any>, w: number }[] | null} */
+                let layers = null;
+                for (let s = 0; s < byState.length; s++) {
+                    const w = othersBy[s] && muted[s].size ? muted[s].get(node.index) : 0;
+                    if (w) (layers || (layers = [])).push({ props: /** @type {any} */ (othersBy[s]), w });
+                }
+                for (let s = 0; s < byState.length; s++) {
+                    const w = restyles[s] && into[s].size ? into[s].get(node.index) : 0;
+                    if (!w || (s === 0 && isOtherHandle(node))) continue;
+                    (layers || (layers = [])).push({ props: /** @type {any} */ (restyles[s]), w });
+                }
+                // In no state and no mute: its own paint.
+                if (!layers && !(states && states.length)) continue;
                 const now = states && states.length ? effectStyleFor(states) : null;
-                const style = blendStyle(node, layers, now && now.cursor);
+                const style = blendStyle(node, layers || [], now && now.cursor);
                 if (style) node.effectStyle = style;
                 continue;
             }
@@ -344,7 +369,7 @@ export function statePass(ctx) {
             if (!node || node.ghost || !node.onHover || node.index == null) continue;
             chart.sceneHasOnHover = true;
             const on = showsNow(node);
-            const w = weights ? weightOf(`show:${handleKey(node)}`) : (on ? 1 : 0);
+            const w = weights ? weights.get(`show:${handleKey(node)}`) || 0 : (on ? 1 : 0);
             if (w < 1) {
                 const base = node.effectStyle && node.effectStyle.opacity != null
                     ? node.effectStyle.opacity : (node.opacity != null ? node.opacity : 1);
@@ -358,33 +383,37 @@ export function statePass(ctx) {
         // A glyph part's outline paints in place, right after the part, so the
         // parts drawn after it cover it as they cover the part.
         const inPlace = !!feature.glyph;
-        /** @type {Map<any, any>} the last outline placed after each part */
-        const placedAfter = new Map();
         /** @param {any} source @param {any} node */
         const place = (source, node) => {
-            const at = source ? scene.children.indexOf(placedAfter.get(source) || source) : -1;
-            if (at < 0) { scene.add(node); return; }
+            if (!inScene) inScene = new Set(scene.children);
+            if (!source || !inScene.has(source)) { scene.add(node); return; }
             node.inPlace = true;
             if (source.atop) node.atop = true;
-            scene.children.splice(at + 1, 0, node);
-            placedAfter.set(source, node);
+            const list = placed.get(source);
+            if (list) list.push(node); else placed.set(source, [node]);
         };
-        byState.forEach(([indices, state], s) => {
-            /** @type {Set<number>} */
-            let rows = indices;
-            if (weights) {
-                rows = new Set();
-                for (const key of weights.keys()) {
-                    const m = /^(\d+):(-?\d+)$/.exec(key);
-                    if (m && Number(m[1]) === s) rows.add(Number(m[2]));
+        // The feature's nodes by row, once some row needs an outline.
+        /** @type {Map<number, any[]> | null} */
+        let byRow = null;
+        const nodesOf = (/** @type {number} */ i) => {
+            if (!byRow) {
+                byRow = new Map();
+                for (const m of marks) {
+                    if (!m || m.index == null) continue;
+                    const list = byRow.get(m.index);
+                    if (list) list.push(m); else byRow.set(m.index, [m]);
                 }
             }
-            if (!rows.size) return;
+            return byRow.get(i) || [];
+        };
+        byState.forEach(([indices, state], s) => {
+            const rows = weights ? new Set(into[s].keys()) : indices;
+            if (!rows.size || !state || state.enabled === false || !state.outline) return;
             for (const i of rows) {
                 const handle = state === effects.hovered && hoverHandle && hoverHandle.index === i ? hoverHandle : null;
-                const overlays = handle ? outlineNodes(handle, state) : stateEffectNodes(marks, [i], state);
-                const w = weights ? weightOf(`${s}:${i}`) : 1;
-                const source = inPlace ? handle || marks.find((m) => m && m.index === i && !m.ghost) : null;
+                const overlays = handle ? outlineNodes(handle, state) : stateEffectNodes(nodesOf(i), [i], state);
+                const w = weights ? into[s].get(i) || 0 : 1;
+                const source = inPlace ? handle || nodesOf(i).find((m) => !m.ghost) : null;
                 overlays.forEach((/** @type {any} */ node) => {
                     if (w < 1) node.opacity = (node.opacity != null ? node.opacity : 1) * w;
                     node.guide = true;
@@ -393,5 +422,14 @@ export function statePass(ctx) {
                 });
             }
         });
+    }
+    if (placed.size) {
+        const children = scene.children;
+        scene.children = [];
+        for (const node of children) {
+            scene.children.push(node);
+            const after = placed.get(node);
+            if (after) for (const outline of after) scene.children.push(outline);
+        }
     }
 }

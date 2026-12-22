@@ -165,4 +165,23 @@ describe('cursors drivers declare', () => {
         el.emit({ type: 'dragend', node, x: node.cx ?? 110, y: node.cy ?? 110 });
         expect(handle().style.cursor).toBe('grab');
     });
+
+    it('through a mark drag, the held mark\'s cursor shows over the whole chart', async () => {
+        const el = await mount([plot.point({ channels: { x: { field: 'x', edit: edit.move() }, y: { field: 'y' } } })]);
+        const svg = el.dom().querySelector('svg');
+        const dot = circle(el);
+        const send = (target, type) => {
+            const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 100, clientY: 50, buttons: 1 });
+            Object.defineProperty(e, 'view', { value: window }); // d3-drag reads it
+            target.dispatchEvent(e);
+        };
+        send(dot, 'mousedown');
+        send(window, 'mousemove');
+        await tick();
+        expect(svg.querySelector('style').textContent).toContain('ew-resize');
+        send(window, 'mouseup');
+        await tick();
+        expect(svg.querySelector('style')).toBe(null);
+        expect(svg.hasAttribute('data-held')).toBe(false);
+    });
 });

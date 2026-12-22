@@ -6,7 +6,8 @@ import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import * as d3 from 'd3';
 import { Elicit, plot, edit, D3Renderer, setWarnings } from '../src/index.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
-import { tick, attach } from './helpers.js';
+import { hitTest } from '../src/edit/pick.js';
+import { tick, attach, mount } from './helpers.js';
 
 setWarnings(false);
 afterEach(() => setWarnings(false));
@@ -90,5 +91,79 @@ describe('what a press can hit', () => {
         expect(el.style.pointerEvents).toBe('visible');
         chart.destroy();
         chart.dom().remove();
+    });
+
+    it('a thin line answers 4px either side in SVG, as on canvas', async () => {
+        const chart = mount({
+            width: 200, height: 200, axes: false, schema: { y: { type: 'quantitative', domain: [0, 10] } }, data: [{ y: 5 }],
+            marks: [plot.ruleY({ strokeWidth: 2, channels: { y: { field: 'y', edit: edit.move() } } })],
+        });
+        await tick();
+        const target = chart.dom().querySelector('line.mark-hit');
+        expect(target.style.strokeWidth).toBe('10');
+        expect(target.style.pointerEvents).toBe('stroke');
+        expect(target.nextElementSibling.classList.contains('mark')).toBe(true);
+        const { y1 } = chart.dom().querySelector('line.mark').__data__;
+        const hit = (d) => hitTest([target.__data__], 100, y1 + d);
+        expect([0, 4.5, 6].map((d) => !!hit(d))).toEqual([true, true, false]);
+    });
+
+    it('a path that gives only its string is hit where it is drawn', () => {
+        // jsdom measures no path: this one is a straight line of 100px.
+        const proto = /** @type {any} */ (SVGElement.prototype);
+        proto.getTotalLength = () => 100;
+        proto.getPointAtLength = (/** @type {number} */ l) => ({ x: l, y: 20 });
+        try {
+            const wave = { type: 'path', d: 'M0,20L100,20', editable: true, strokeWidth: 2, fill: 'none' };
+            expect(hitTest([wave], 50, 22)).toBe(wave);
+            expect(hitTest([wave], 50, 40)).toBe(null);
+        } finally {
+            delete proto.getTotalLength;
+            delete proto.getPointAtLength;
+        }
+    });
+});
+
+describe('an effect filter on canvas', () => {
+    /** Paint nodes under a filter; the area of each filtered image, in backing-store px. */
+    const filtered = async (nodes) => {
+        const was = globalThis.CanvasRenderingContext2D;
+        vi.stubGlobal('CanvasRenderingContext2D', class { get filter() { return ''; } });
+        const spare = recorder().ctx;
+        const make = document.createElement.bind(document);
+        const spy = vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+            const el = make(tag);
+            if (tag === 'canvas') el.getContext = () => spare;
+            return el;
+        });
+        try {
+            // The module asks once whether a 2D context takes a filter: this copy asks here.
+            const draw = await import('../src/renderers/canvas/draw.js?filter');
+            const { ctx, calls } = recorder({ canvas: { width: 2000, height: 1600 }, getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 20, f: 20 }) });
+            draw.paintScene(ctx, nodes, io);
+            return calls.filter((c) => c.op === 'drawImage').map((c) => c.args.slice(5));
+        } finally {
+            spy.mockRestore();
+            vi.stubGlobal('CanvasRenderingContext2D', was);
+        }
+    };
+    const card = { type: 'rect', x: 100, y: 50, width: 80, height: 30, strokeWidth: 1 };
+
+    it('goes over the area of the marks, not the whole chart', async () => {
+        const [[x, y, w, h]] = await filtered([{ ...card, effectStyle: { filter: 'brightness(0.8)' } }]);
+        // The card is at (220, 120) and 160 x 60 px there.
+        expect(x).toBeLessThan(220);
+        expect(y).toBeLessThan(120);
+        expect(x + w).toBeGreaterThan(380);
+        expect(y + h).toBeGreaterThan(180);
+        expect(w * h).toBeLessThan(200 * 100);
+    });
+
+    it('leaves room for a blur, and takes the whole canvas when it cannot tell', async () => {
+        const [[x]] = await filtered([{ ...card, effectStyle: { filter: 'blur(10px)' } }]);
+        expect(x).toBeLessThanOrEqual(220 - 60);
+        const whole = [0, 0, 2000, 1600];
+        expect(await filtered([{ ...card, effectStyle: { filter: 'blur(1em)' } }])).toEqual([whole]);
+        expect(await filtered([{ type: 'path', d: 'm10 10l20 20', effectStyle: { filter: 'brightness(0.8)' } }])).toEqual([whole]);
     });
 });

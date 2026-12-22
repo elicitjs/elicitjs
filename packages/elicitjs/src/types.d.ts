@@ -3027,8 +3027,7 @@ export interface HoveredEffectStyle extends EffectStyle {
  * `outline` adds a padded overlay around it. Both halves work for every state.
  * Together they are the state's HIGHLIGHT: how rows in the state look. `others` is
  * the MUTE: how the remaining rows look meanwhile.
- * `filter` and `cursor` are SVG-only (a canvas has no element to hover and no
- * per-shape filter); everything else paints in both renderers.
+ * Every prop shows in both renderers.
  */
 export interface EffectStyle {
   filter?: string | null;
@@ -3196,7 +3195,7 @@ export interface ChartSpec {
   responsive?: 'fixed' | 'scale' | 'reflow' | boolean;
   // 'hidden' (default) clips marks to the viewport; 'visible' lets content in the
   // margin band show — needed for radial/gauge axis labels that sit just outside
-  // the plot area. Needs a renderer that supports `overflow` (SVG does).
+  // the plot area. Needs a renderer that supports `overflow` (both built-in ones do).
   overflow?: 'hidden' | 'visible';
   // Eased drawing: what the chart draws glides to where it belongs instead of
   // jumping. Today a hierarchy's layout eases (nodes making room, containers
@@ -3213,7 +3212,7 @@ export interface ChartSpec {
   // and sizes back through the channels' scales on commit / release (with live drag
   // previews and `motion` easing).
   layout?: LayoutSpec[];
-  // SVG keyboard focus uses the hover outline and falls back to the browser
+  // Keyboard focus uses the hover outline and falls back to the browser
   // indicator. On by default. Set false only when providing a replacement.
   focusOutline?: boolean;
   // The drawing backend: 'svg' (the default, a new `D3Renderer`), 'canvas' (a new

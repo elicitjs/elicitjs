@@ -425,3 +425,49 @@ describe('routeLinks separation', () => {
         expect(ms).toBeLessThan(200);
     });
 });
+
+/** The same numbers on every run. */
+const seeded = (s) => () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+describe('a routing memo', () => {
+    it('gives the routes a fresh search gives, while boxes move, come and go', () => {
+        const rand = seeded(3);
+        const sides = Object.keys(N);
+        for (let trial = 0; trial < 8; trial++) {
+            let boxes = [];
+            for (let i = 0; i < 24; i++) boxes.push(box(i, rand() * 900, rand() * 700, 20 + rand() * 30, 12 + rand() * 15));
+            boxes.push({ ...box(24, 450, 350, 160, 120), holds: true });
+            const links = Array.from({ length: 24 }, () => [Math.floor(rand() * 16), Math.floor(rand() * 16), sides[Math.floor(rand() * 4)], sides[Math.floor(rand() * 4)]])
+                .filter(([a, b]) => a !== b);
+            const of = (id) => boxes.find((b) => b.id === id);
+            const requests = () => links.map(([a, b, sa, sb], i) => link(of(a), sa, of(b), sb, { key: String(i) }));
+            const memo = {};
+            for (let step = 0; step < 12; step++) {
+                const opts = { gap: 10, bounds: trial % 2 ? { x0: 0, y0: 0, x1: 900, y1: 700 } : null };
+                const kept = routeLinks(requests(), boxes, opts, memo);
+                expect(kept).toEqual(routeLinks(requests(), boxes, opts));
+                if (step === 4) boxes = boxes.filter((b) => b.id !== 20);
+                else if (step === 7) boxes = [...boxes, box(30, rand() * 900, rand() * 700, 40, 20)];
+                else {
+                    const k = Math.floor(rand() * boxes.length);
+                    boxes = boxes.map((b, i) => (i === k ? { ...b, cx: b.cx + rand() * 80 - 40, cy: b.cy + rand() * 80 - 40 } : b));
+                }
+            }
+        }
+    });
+
+    it('hands back the same route object for a link nothing moved near', () => {
+        const [a, b, c, d] = [box(1, 0, 0, 20, 10), box(2, 200, 60, 20, 10), box(3, 0, 600, 20, 10), box(4, 200, 660, 20, 10)];
+        const memo = {};
+        const run = (far) => routeLinks([link(a, 'right', b, 'left'), link(c, 'right', far, 'left')], [a, b, c, far], { gap: 10 }, memo);
+        const first = run(d);
+        const second = run({ ...d, cy: d.cy + 30 });
+        expect(second[0]).toBe(first[0]);
+        expect(second[1]).not.toEqual(first[1]);
+    });
+});

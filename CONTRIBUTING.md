@@ -256,6 +256,8 @@ npm run bench -w elicitjs -- --against=before    # print the change since it
 npm run bench -w elicitjs -- --profile --only=scatter   # the functions that took most
 npm run bench -w elicitjs -- --layout            # count the browser's style and layout too
 npm run bench -w elicitjs -- --jsdom             # in node, no browser
+npm run bench -w elicitjs -- --diagrams          # five large diagrams and hierarchies, by gesture
+npm run bench -w elicitjs -- --diagrams --renderer=canvas --size=3   # on canvas, three times the elements
 ```
 
 Times move a few percent between runs, so compare runs made on a quiet machine. A scenario

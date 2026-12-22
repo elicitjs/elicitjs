@@ -422,6 +422,16 @@ export function link(options = {}) {
     // The key of this mark's "no mark draws the nodes" warning, so each link mark says it once.
     const nodesKey = `link:nodes:${++linkMarks}`;
 
+    // What the last build found, so the next one searches, places and shapes only the
+    // links whose own geometry or surroundings changed. A ghost build keeps its own.
+    const newMemo = () => ({
+        /** @type {import('./linkRoutes.js').RouteMemo} */ routes: {},
+        /** @type {import('./linkLabels.js').LabelMemo} */ labels: {},
+        /** @type {{ from: any[], shape: import('./linkGeometry.js').LinkShape | null }[]} */ shapes: [],
+    });
+    const drawnMemo = newMemo();
+    const ghostMemo = newMemo();
+
     return {
         ...markCommon(opts),
         type: 'link',
@@ -451,6 +461,7 @@ export function link(options = {}) {
         build: (currentData, scales, width, height, context) => {
             // Several links tables and none named: the engine has said so.
             if (context && context.schema && context.table == null) return [];
+            const memo = context && context.ghost ? ghostMemo : drawnMemo;
             const join = resolveJoin(context, context ? context.table : '');
             if (!join) {
                 warn(
@@ -641,7 +652,7 @@ export function link(options = {}) {
                 const found = routeLinks(requests, obstacles, {
                     gap: spacing, stub: Math.max(STUB, Math.ceil(reach) + STUB_CLEAR),
                     bounds: width > 0 && height > 0 ? { x0: 0, y0: 0, x1: width, y1: height } : null,
-                });
+                }, memo.routes);
                 found.forEach((route, k) => {
                     if (!route) return;
                     if (route.capped) {
@@ -698,7 +709,7 @@ export function link(options = {}) {
                     const box = spaceOf(i);
                     if (box) avoid.push(box);
                 });
-                const placed = placeLabels(paths, sizes, avoid);
+                const placed = placeLabels(paths, sizes, avoid, {}, memo.labels);
                 pending.forEach(({ index, node, cx, cy, ox, oy }, k) => {
                     const at = placed[k] || /** @type {any} */ (shapes[index]).shape.mid;
                     node.x = at.x - cx + ox;
@@ -901,6 +912,7 @@ export function link(options = {}) {
             // ── (d) The shapes, from the resolved anchors and routes.
             /** @type {import('./linkRoutes.js').RouteBox[]} */
             const markerBoxes = [];
+            if (memo.shapes.length > reads.length) memo.shapes.length = reads.length;
             const shapes = reads.map((r, index) => {
                 if (!r) return null;
                 const { d, selfLoop, entry, x1, y1, x2, y2, sourceBox, startGap, endGap } = r;
@@ -979,17 +991,28 @@ export function link(options = {}) {
                 }
 
                 const chordSeg = /** @type {{ x1: number, y1: number, x2: number, y2: number }} */ (seg);
-                let shape = entry.build(chordSeg, bow, shapeOpts);
-                // A chord kind backs off each outline by its gap along its own direction
-                // there, so a marker's tip lands on the node.
-                if (shape && !selfLoop && !entry.routed && (startGap || endGap)) {
-                    const tIn = shape.tangentIn;
-                    const tOut = shape.tangentOut;
-                    shape = entry.build({
+                const make = () => {
+                    const first = entry.build(chordSeg, bow, shapeOpts);
+                    // A chord kind backs off each outline by its gap along its own direction
+                    // there, so a marker's tip lands on the node.
+                    if (!first || selfLoop || entry.routed || !(startGap || endGap)) return first;
+                    const tIn = first.tangentIn;
+                    const tOut = first.tangentOut;
+                    return entry.build({
                         x1: chordSeg.x1 + tIn.x * startGap, y1: chordSeg.y1 + tIn.y * startGap,
                         x2: chordSeg.x2 - tOut.x * endGap, y2: chordSeg.y2 - tOut.y * endGap,
                     }, bow, shapeOpts);
-                }
+                };
+                // The same shape object while everything it is made from is the same. A loop
+                // docks through a function of its node's outline, so it is always made.
+                const { sourceNormal: nA, targetNormal: nB } = shapeOpts;
+                const made = selfLoop ? null : [
+                    r.kind, bow, chordSeg.x1, chordSeg.y1, chordSeg.x2, chordSeg.y2, startGap, endGap,
+                    nA && nA.x, nA && nA.y, nB && nB.x, nB && nB.y, shapeOpts.route,
+                ];
+                const kept = made && memo.shapes[index];
+                const shape = kept && kept.from.every((v, k) => v === /** @type {any[]} */ (made)[k]) ? kept.shape : make();
+                if (made) memo.shapes[index] = { from: made, shape };
                 // A shape may decline the row (e.g. two concentric boxes).
                 if (!shape) return null;
 

@@ -1,6 +1,6 @@
 // Shared by the unit tests. `test/setup.js` runs `cleanup` after every test.
 import { vi } from 'vitest';
-import { Elicit, setWarnings } from '../src/index.js';
+import { Elicit, CanvasRenderer, setWarnings } from '../src/index.js';
 import { warningsEnabled } from '../src/core/dev.js';
 
 // Read before any test can fake it.
@@ -65,4 +65,53 @@ export function captureWarnings(fn) {
 export function cleanup() {
     for (const chart of charts.splice(0)) chart.destroy();
     if (typeof document !== 'undefined') document.body.replaceChildren();
+}
+
+/**
+ * Make a chart on canvas and put it on the page. jsdom has no 2D context, so it draws
+ * on a recorder: `painted()` is what the last paint of a canvas called. jsdom lays
+ * nothing out either, so a client pixel is a chart pixel, margins included.
+ * @param {any} spec
+ */
+export function mountCanvas(spec) {
+    /** @type {Map<any, any[]>} */
+    const calls = new Map();
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(/** @this {HTMLCanvasElement} */ function () {
+        const canvas = this;
+        if (!calls.has(canvas)) calls.set(canvas, []);
+        const log = /** @type {any[]} */ (calls.get(canvas));
+        return /** @type {any} */ (new Proxy({ canvas }, {
+            get: (t, k) => {
+                if (k in t) return t[k];
+                if (k === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+                if (k === 'measureText') return (/** @type {string} */ s) => ({ width: String(s).length * 6 });
+                return (/** @type {any[]} */ ...args) => {
+                    // A frame starts by clearing the whole canvas.
+                    if (k === 'clearRect' && args[2] >= canvas.width && args[3] >= canvas.height) log.length = 0;
+                    log.push([k, ...args]);
+                };
+            },
+            set: (t, k, v) => { t[k] = v; return true; },
+        }));
+    });
+    const renderer = new CanvasRenderer();
+    /** @type {any} */
+    let ctx = null;
+    const render = renderer.render.bind(renderer);
+    renderer.render = (c) => { ctx = c; render(c); };
+    const chart = mount({ ...spec, renderer });
+    const canvas = () => /** @type {HTMLCanvasElement} */ (chart.dom().querySelector('canvas'));
+    return {
+        chart,
+        canvas,
+        nodes: () => ctx.scene.children,
+        /** The keyboard stops, in Tab order. */
+        stops: () => /** @type {HTMLElement[]} */ ([...canvas().children]),
+        painted: (el = canvas()) => calls.get(el) || [],
+        /** Send a pointer or mouse event at a point of the plot. */
+        point: (type, x, y, more = {}) => canvas().dispatchEvent(Object.assign(
+            new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x + ctx.margins.left, clientY: y + ctx.margins.top, ...more }),
+            type.startsWith('pointer') ? { pointerId: 1, pointerType: 'mouse' } : {})),
+        restore: () => spy.mockRestore(),
+    };
 }

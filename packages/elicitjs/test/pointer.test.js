@@ -275,4 +275,83 @@ describe('the canvas pointer binding', () => {
         expect(events[1].rawEvent.altKey).toBe(true);
         unbind();
     });
+
+    /** A bound canvas over these nodes, its events, and a way to redraw. */
+    const bound = (children) => {
+        const canvas = document.createElement('canvas');
+        canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200 });
+        const events = [];
+        const ctx = { scene: { children }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, onEvent: (e) => events.push(e) };
+        const { refresh, unbind } = bindPointerEvents(canvas, () => ctx);
+        const fire = (type, x, y, buttons = 0) => canvas.dispatchEvent(Object.assign(
+            new MouseEvent(type, { clientX: x, clientY: y, buttons }), { pointerType: 'mouse', pointerId: 1 }));
+        const seen = () => events.map((e) => (e.node ? `${e.type} ${e.node.featureId}` : e.type));
+        return { canvas, ctx, events, fire, seen, refresh, unbind };
+    };
+    const dot = (featureId, cx, cy, r, extra = {}) => ({ type: 'circle', cx, cy, r, featureId, index: 0, editable: true, ...extra });
+
+    it('takes the mark under the pointer before one it only comes near', () => {
+        // The dot is above the box, and first 3 px from the pointer, then under it.
+        const box = { type: 'rect', x: 20, y: 20, width: 100, height: 60, featureId: 'box', index: 0, editable: true };
+        const near = dot('near', 70, 40, 10);
+        const { fire, seen } = bound([box, near]);
+        fire('pointermove', 83, 40);
+        fire('pointermove', 78, 40);
+        fire('pointermove', 123, 50);
+        expect(seen()).toEqual(['pointerover box', 'pointerover near', 'pointerover box']);
+    });
+
+    it("takes a port's target over the node it sits on", () => {
+        const box = { type: 'rect', x: 20, y: 20, width: 100, height: 60, featureId: 'box', index: 0, editable: true };
+        const port = dot('port', 120, 50, 4, { atop: true, portRole: 'out', side: 'right' });
+        const { fire, seen } = bound([port, box]);
+        fire('pointermove', 114, 50);
+        fire('pointermove', 108, 50);
+        expect(seen()).toEqual(['pointerover port', 'pointerover box']);
+    });
+
+    it('tells two handles of one row apart', () => {
+        const { fire, events } = bound([dot('span', 50, 50, 6, { channel: 'x1' }), dot('span', 60, 50, 6, { channel: 'x2' })]);
+        fire('pointermove', 47, 50);
+        fire('pointermove', 63, 50);
+        expect(events.map((e) => e.node.channel)).toEqual(['x1', 'x2']);
+    });
+
+    it('reports hover for what a drag passes over', () => {
+        const { fire, seen } = bound([dot('b', 120, 50, 10), dot('a', 50, 50, 10)]);
+        fire('pointermove', 50, 50);
+        fire('pointerdown', 50, 50, 1);
+        fire('pointermove', 120, 50, 1);
+        expect(seen()).toEqual(['pointerover a', 'dragstart a', 'pointerover b', 'drag a']);
+    });
+
+    it('shows the cursor of the mark under the pointer after a release', () => {
+        const { canvas, fire, refresh } = bound([dot('b', 120, 50, 10, { cursor: 'pointer' }), dot('a', 50, 50, 10, { cursor: 'grab' })]);
+        fire('pointerdown', 50, 50, 1);
+        fire('pointermove', 120, 50, 1);
+        refresh();
+        expect(canvas.style.cursor).toBe('grab');
+        fire('pointerup', 120, 50);
+        expect(canvas.style.cursor).toBe('pointer');
+    });
+
+    it('hovers what a redraw puts under a still pointer, and never flickers between two', async () => {
+        vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] });
+        try {
+            const a = dot('a', 50, 50, 10);
+            const b = dot('b', 50, 50, 10);
+            const { ctx, fire, seen, refresh, unbind } = bound([a]);
+            fire('pointermove', 50, 50);
+            ctx.scene = { children: [b] };
+            refresh();
+            vi.advanceTimersByTime(40);
+            expect(seen()).toEqual(['pointerover a', 'pointerover b']);
+            // The first one back in its place: the pointer has not moved, so it stops here.
+            ctx.scene = { children: [a] };
+            refresh();
+            vi.advanceTimersByTime(40);
+            expect(seen()).toEqual(['pointerover a', 'pointerover b']);
+            unbind();
+        } finally { vi.useRealTimers(); }
+    });
 });

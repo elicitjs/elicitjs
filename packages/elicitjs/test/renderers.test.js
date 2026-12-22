@@ -59,7 +59,7 @@ async function warningsOf(spec) {
 describe('renderer capabilities', () => {
     it('the built-in renderers declare theirs', () => {
         expect(new D3Renderer().supports).toEqual({ keyboard: true, textEditor: true, filter: true, overflow: true, shaders: false });
-        expect(new CanvasRenderer().supports).toMatchObject({ keyboard: false, textEditor: false, overflow: false });
+        expect(new CanvasRenderer().supports).toMatchObject({ keyboard: true, textEditor: true, overflow: true });
     });
 
     it('the SVG renderer warns about none of them', async () => {

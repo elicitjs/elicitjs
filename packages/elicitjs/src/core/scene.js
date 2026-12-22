@@ -21,18 +21,14 @@ export class SceneGraph {
     }
 }
 
-/**
- * Where a node sits in its glyph's paint order. Hit nodes first (bottom), then
- * rows in dataset order; a node with no row (a series path) sits under them all.
- * @param {any} node
- * @returns {[number, number]}
- */
-const glyphKey = (node) => [
-    // A composite's hit box is a fallback grab target: it paints beneath every
-    // drawn node, or row 2's box would eat row 1's handles.
-    node.hit ? 0 : 1,
-    typeof node.index === 'number' ? node.index : -1,
-];
+// Where a node sits in its glyph's paint order. Hit nodes first (bottom): a
+// composite's hit box is a fallback grab target, and above the drawn nodes row 2's
+// box would eat row 1's handles. Then rows in dataset order; a node with no row (a
+// series path) sits under them all.
+/** @param {any} node */
+const glyphRank = (node) => (node.hit ? 0 : 1);
+/** @param {any} node */
+const rowOf = (node) => (typeof node.index === 'number' ? node.index : -1);
 
 /**
  * Paint order for one chart's built features. Array order is z-order. A glyph's
@@ -50,7 +46,7 @@ export function paintOrder(built) {
     for (let i = 0; i < built.length; i++) {
         const glyph = built[i].glyph;
         if (!glyph) {
-            out.push(...built[i].nodes);
+            for (const n of built[i].nodes) out.push(n);
             continue;
         }
         // A composite's features are contiguous (Elicit flattens the array it
@@ -59,17 +55,13 @@ export function paintOrder(built) {
         const group = [];
         let j = i;
         while (j < built.length && built[j].glyph === glyph) {
-            group.push(...built[j].nodes);
+            for (const n of built[j].nodes) group.push(n);
             j++;
         }
         i = j - 1;
         // Stable, so within one row the parts keep their declared order.
-        group.sort((a, b) => {
-            const [ha, ra] = glyphKey(a);
-            const [hb, rb] = glyphKey(b);
-            return ha !== hb ? ha - hb : ra - rb;
-        });
-        out.push(...group);
+        group.sort((a, b) => glyphRank(a) - glyphRank(b) || rowOf(a) - rowOf(b));
+        for (const n of group) out.push(n);
     }
     // Hierarchy nodes (stamped `stack`) reorder among their own slots: row by row in
     // tree order, so a node's shape and label paint together and a container paints
@@ -87,8 +79,10 @@ export function paintOrder(built) {
     // so neither a raised node nor an outline covers it. Among those, a raised one
     // (a link's handle or marker at a port) goes above a port's dot.
     if (!out.some((n) => n && (n.raise || n.atop))) return out;
-    const level = (/** @type {any} */ n) => (!n ? 0 : (n.atop ? 2 : 0) + (n.raise ? 1 : 0));
-    return [0, 1, 2, 3].flatMap((k) => out.filter((n) => level(n) === k));
+    /** @type {any[][]} */
+    const levels = [[], [], [], []];
+    for (const n of out) levels[!n ? 0 : (n.atop ? 2 : 0) + (n.raise ? 1 : 0)].push(n);
+    return levels[0].concat(levels[1], levels[2], levels[3]);
 }
 
 const CLIP_SIDES = ['top', 'right', 'bottom', 'left'];

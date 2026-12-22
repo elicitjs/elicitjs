@@ -2,6 +2,25 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Added**
+- The canvas renderer takes the keyboard. Each mark that has a Tab stop in SVG has one on canvas, with the same role and name for a screen reader, the same keys and the same focus outline.
+- `edit.editText()` types on canvas, in the same text field as SVG.
+- `overflow: 'visible'` draws past the chart's edge on canvas, and a mark out there can be dragged.
+- An effect's `filter` draws on canvas in Safari.
+
+**Changed**
+- A thin line or path in SVG answers the pointer 4px either side, as on canvas.
+- Through a drag in SVG, the held mark's cursor shows over the whole chart, as on canvas.
+- Large diagrams respond faster. Hovering, dragging and folding recompute only the link routes and labels that something moved near, and a redraw touches only the elements that changed. A chart draws at most once a frame while it eases.
+- On a large canvas chart, a press or a drag no longer filters the whole canvas to darken one mark.
+
+**Fixed**
+- On canvas, the pointer finds the mark directly under it before one it only comes near, a port or a link's end handle before the node it sits on, and each handle of a row by itself.
+- On canvas, hover follows a drag, and a mark that appears, moves or eases away under a still pointer updates the hover and the cursor. After a release the cursor is the one of the mark under the pointer.
+- On canvas, a custom mark whose path gives only `d` can be pressed.
+
 ## 0.7.0-alpha.3
 
 **Added**

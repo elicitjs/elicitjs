@@ -56,6 +56,7 @@ export function distanceToMark(mark, px, py) {
     // A pie/donut slice: 0 inside, else to its nearest side.
     if (mark.sector) return sectorDistance(mark.sector, px, py);
     if (mark.type === 'path') {
+        if (!mark.points && mark.d) return drawnDistance(mark, p.x, p.y);
         // A filled shape: inside its outline polygon is distance 0.
         if (mark.polygon && pointInPolygon(mark.points || [], p.x, p.y)) return 0;
         // Min distance over the polyline's segments. Paths bake rotation into points.
@@ -73,6 +74,59 @@ export function distanceToMark(mark, px, py) {
         return best;
     }
     return Infinity;
+}
+
+/** The most path strings kept sampled: a dragged mark writes a new one each frame. */
+const SAMPLED_PATHS = 200;
+/** @type {Map<string, [number, number][][]>} */
+const sampledPaths = new Map();
+
+/**
+ * A path string as polylines, one for each `M`, about 3 px a step. The browser
+ * measures it, so outside one there are none.
+ * @param {string} d
+ * @returns {[number, number][][]}
+ */
+function sampledPath(d) {
+    const kept = sampledPaths.get(d);
+    if (kept) return kept;
+    /** @type {[number, number][][]} */
+    const runs = [];
+    // A relative `m` starts where the last piece ended, so such a path stays whole.
+    for (const piece of /m/.test(d) ? [d] : d.split(/(?=M)/)) {
+        const el = typeof document === 'undefined' ? null : /** @type {any} */ (document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+        if (!el || typeof el.getTotalLength !== 'function') break;
+        el.setAttribute('d', piece);
+        const length = el.getTotalLength();
+        if (!(length > 0)) continue;
+        const steps = Math.min(400, Math.max(8, Math.ceil(length / 3)));
+        runs.push(Array.from({ length: steps + 1 }, (_, i) => {
+            const at = el.getPointAtLength(length * i / steps);
+            return /** @type {[number, number]} */ ([at.x, at.y]);
+        }));
+    }
+    if (sampledPaths.size >= SAMPLED_PATHS) sampledPaths.delete(/** @type {string} */ (sampledPaths.keys().next().value));
+    sampledPaths.set(d, runs);
+    return runs;
+}
+
+/**
+ * Distance to a path that states only its string `d` (a mark of the author's own),
+ * where the pointer can take it: 0 inside a filled one, as the browser hits it.
+ * @param {any} mark @param {number} px @param {number} py
+ * @returns {number}
+ */
+function drawnDistance(mark, px, py) {
+    if (!mark.editable && !mark.hoverable) return Infinity;
+    const runs = sampledPath(mark.d);
+    if (mark.fill && mark.fill !== 'none' && runs.filter((run) => pointInPolygon(run, px, py)).length % 2) return 0;
+    let best = Infinity;
+    for (const run of runs) {
+        for (let i = 1; i < run.length; i++) {
+            best = Math.min(best, segDist(px, py, run[i - 1][0], run[i - 1][1], run[i][0], run[i][1]));
+        }
+    }
+    return best;
 }
 
 /**
@@ -366,7 +420,8 @@ export function rectHitBox(mark, min = MIN_GRAB) {
 /**
  * The topmost editable mark containing the pointer, or null. The geometric
  * hit test for renderers without DOM hit-testing (canvas). Walks the scene
- * back to front, and skips nodes that are not `editable` (or `hoverable` on
+ * back to front: the mark under the pointer wins, as in the DOM, and one the
+ * pointer only comes near (`HIT_TOLERANCE`) is the fallback. Skips nodes that are not `editable` (or `hoverable` on
  * hover), locked, guides, backgrounds, or `pointerEvents: 'none'`.
  * @param {any[]} marks
  * @param {number} px
@@ -376,11 +431,16 @@ export function rectHitBox(mark, min = MIN_GRAB) {
  */
 export function hitTest(marks, px, py, hover = false) {
     const list = marks || [];
+    // The first mark within the tolerance, in case the pointer is on none exactly.
+    /** @type {any} */
+    let near = null;
     for (let i = list.length - 1; i >= 0; i--) {
         const mark = list[i];
-        if (pickable(mark, hover) && containsPoint(mark, px, py)) return mark;
+        if (!pickable(mark, hover) || !containsPoint(mark, px, py)) continue;
+        if (containsPoint(mark, px, py, 0)) return mark;
+        if (!near) near = mark;
     }
-    return null;
+    return near;
 }
 
 /**
@@ -398,8 +458,9 @@ function pickable(mark, hover) {
 /**
  * `hitTest` for a finger (or scaled-down port dot under a mouse). The mark under
  * the pointer wins; else the nearest small mark whose target (`reach`, or
- * `portReach` for ports, in scene px) holds the pointer. The SVG renderer draws
- * the same targets as invisible shapes (`_drawTouchTargets`).
+ * `portReach` for ports, in scene px) holds the pointer. The target of an `atop`
+ * mark covers the marks below its layer. The SVG renderer draws the same targets
+ * as invisible shapes (`_drawTouchTargets`), each beneath its own layer's marks.
  * @param {any[]} marks
  * @param {number} px @param {number} py
  * @param {number} reach
@@ -409,20 +470,21 @@ function pickable(mark, hover) {
  */
 export function hitTestTouch(marks, px, py, reach, hover = false, portReach = 0) {
     const exact = hitTest(marks, px, py, hover);
-    if (exact || !(reach > 0 || portReach > 0)) return exact;
+    if (!(reach > 0 || portReach > 0) || (exact && exact.atop)) return exact;
     const list = marks || [];
     /** @type {any} */
     let best = null;
     let bestGap = Infinity;
     for (let i = list.length - 1; i >= 0; i--) {
         const mark = list[i];
-        if (!pickable(mark, hover)) continue;
+        // Over a mark, only the targets of the layer above it (ports, end handles).
+        if ((exact && !(mark && mark.atop)) || !pickable(mark, hover)) continue;
         const r = mark.portRole ? Math.max(reach, portReach) : reach;
         if (!(r > 0)) continue;
         const gap = touchGap(mark, px, py, r);
         if (gap < bestGap) { best = mark; bestGap = gap; }
     }
-    return best;
+    return best || exact;
 }
 
 /**
@@ -493,32 +555,51 @@ export function hitTestAny(marks, px, py) {
 }
 
 /**
- * @param {any} mark @param {number} px @param {number} py @returns {boolean}
+ * The topmost node a double click types into under a raised plane, which takes the
+ * marks' own pointer events: `editText` nodes by their drawn shape, or null. Not a
+ * path: typing there opens over its label, and a press on a line is the plane's.
+ * @param {any[]} marks @param {number} px @param {number} py
+ * @returns {any | null}
  */
-function containsPoint(mark, px, py) {
+export function typableAt(marks, px, py) {
+    const list = marks || [];
+    for (let i = list.length - 1; i >= 0; i--) {
+        const n = list[i];
+        if (!n || !n.editText || n.locked || n.type === 'path' || n.background || n.guide) continue;
+        if (containsPoint(n, px, py, 0)) return n;
+    }
+    return null;
+}
+
+/**
+ * @param {any} mark @param {number} px @param {number} py
+ * @param {number} [slack] how far outside the outline still counts; 0 tests the drawn shape
+ * @returns {boolean}
+ */
+function containsPoint(mark, px, py, slack = HIT_TOLERANCE) {
     if (mark.type === 'circle') {
         const r = mark.r != null ? mark.r : 5;
-        return distanceToMark(mark, px, py) <= r + HIT_TOLERANCE;
+        return distanceToMark(mark, px, py) <= r + slack;
     }
     if (mark.type === 'ellipse') {
         // Normalized elliptical test, with the tolerance added to each radius.
         const c = unrotate(mark, px, py);
-        const rx = Math.max(1e-6, (mark.rx != null ? mark.rx : 5) + HIT_TOLERANCE);
-        const ry = Math.max(1e-6, (mark.ry != null ? mark.ry : 5) + HIT_TOLERANCE);
+        const rx = Math.max(1e-6, (mark.rx != null ? mark.rx : 5) + slack);
+        const ry = Math.max(1e-6, (mark.ry != null ? mark.ry : 5) + slack);
         return Math.hypot((c.x - mark.cx) / rx, (c.y - mark.cy) / ry) <= 1;
     }
     if (mark.type === 'rect') {
         // Floor to MIN_GRAB, then add the tolerance; test in the unrotated frame.
-        const box = rectHitBox(mark);
+        const box = rectHitBox(mark, slack ? MIN_GRAB : 0);
         const p = unrotate(mark, px, py);
-        return p.x >= box.x - HIT_TOLERANCE && p.x <= box.x + box.w + HIT_TOLERANCE
-            && p.y >= box.y - HIT_TOLERANCE && p.y <= box.y + box.h + HIT_TOLERANCE;
+        return p.x >= box.x - slack && p.x <= box.x + box.w + slack
+            && p.y >= box.y - slack && p.y <= box.y + box.h + slack;
     }
     // An annular sector (pie/donut slice), stamped by the mark; it has no `points`.
     if (mark.sector) {
         const { cx, cy, r0, r1, a0, a1 } = mark.sector;
         const d = Math.hypot(px - cx, py - cy);
-        if (d < Math.max(0, r0) - HIT_TOLERANCE || d > r1 + HIT_TOLERANCE) return false;
+        if (d < Math.max(0, r0) - slack || d > r1 + slack) return false;
         // Measure the pointer's angle from a0 in the sweep's direction, so a slice
         // crossing ±180° stays one piece.
         const sweep = a1 - a0;
@@ -529,18 +610,19 @@ function containsPoint(mark, px, py) {
     }
     if (mark.type === 'path' && mark.polygon) {
         // A filled shape: anywhere inside its outline, or within the tolerance of it.
-        return distanceToMark(mark, px, py) <= HIT_TOLERANCE;
+        return distanceToMark(mark, px, py) <= slack;
     }
     if (mark.type === 'line' || mark.type === 'path') {
         const half = (mark.strokeWidth || 1) / 2;
-        return distanceToMark(mark, px, py) <= half + HIT_TOLERANCE;
+        // A `hit` line is drawn as wide as its mark answers: it takes no tolerance more.
+        return distanceToMark(mark, px, py) <= half + (mark.hit ? 0 : slack);
     }
     if (mark.type === 'text') {
         // The measured box of its lines, in the unrotated frame (it turns about its anchor).
         const box = textBox(mark);
         const p = unrotate(mark, px, py);
-        return p.x >= box.x - HIT_TOLERANCE && p.x <= box.x + box.width + HIT_TOLERANCE
-            && p.y >= box.y - HIT_TOLERANCE && p.y <= box.y + box.height + HIT_TOLERANCE;
+        return p.x >= box.x - slack && p.x <= box.x + box.width + slack
+            && p.y >= box.y - slack && p.y <= box.y + box.height + slack;
     }
     return false;
 }

@@ -7,6 +7,9 @@
 //   npm run bench -w elicitjs -- --against=before print the change since that run
 //   npm run bench -w elicitjs -- --only=network --events=200 --rounds=10
 //   npm run bench -w elicitjs -- --layout         add the browser's style and layout after each event
+//   npm run bench -w elicitjs -- --diagrams       large diagrams and hierarchies instead (bench-diagrams.mjs)
+//   npm run bench -w elicitjs -- --diagrams --renderer=canvas
+//   npm run bench -w elicitjs -- --diagrams --size=3   three times the elements
 //
 // Each scenario is mounted, then dragged out and back `rounds` times with `events`
 // drag events per stroke (default 5 x 100). The number that matters is the mean
@@ -29,7 +32,10 @@ const opts = {
     rounds: Number(arg('rounds')) || 5,
     only: arg('only'),
     layout: process.argv.includes('--layout'),
+    renderer: arg('renderer'),
+    size: Number(arg('size')) || 1,
 };
+const DIAGRAMS = process.argv.includes('--diagrams');
 const JSDOM_MODE = process.argv.includes('--jsdom');
 const PROFILE = process.argv.includes('--profile');
 const TOP = Number(arg('top')) || 30;
@@ -45,8 +51,9 @@ async function inJsdom() {
     const E = await import('../src/index.js');
     const d3 = await import('d3');
     const { run } = await import('./bench-scenarios.mjs');
+    const { runDiagrams } = await import('./bench-diagrams.mjs');
     E.setWarnings(false);
-    const results = await run(E, d3, opts);
+    const results = await (DIAGRAMS ? runDiagrams(E, opts) : run(E, d3, opts));
     dom.window.close();
     return results;
 }
@@ -60,8 +67,9 @@ async function inChromium() {
                 import * as E from '../src/index.js';
                 import * as d3 from 'd3';
                 import { run } from './bench-scenarios.mjs';
+                import { runDiagrams } from './bench-diagrams.mjs';
                 E.setWarnings(false);
-                window.__bench = (opts) => run(E, d3, opts);`,
+                window.__bench = (opts) => ${DIAGRAMS ? 'runDiagrams(E, opts)' : 'run(E, d3, opts)'};`,
             resolveDir: here,
         },
         bundle: true, format: 'iife', write: false, logLevel: 'error',
@@ -119,20 +127,33 @@ function printProfile(profile) {
 const results = await (JSDOM_MODE ? inJsdom() : inChromium());
 
 const dir = path.join(root, '.bench');
-const file = (name) => path.join(dir, `${name}${JSDOM_MODE ? '.jsdom' : ''}${opts.layout ? '.layout' : ''}.json`);
+const file = (name) => path.join(dir, `${name}${DIAGRAMS ? '.diagrams' : ''}${opts.renderer ? `.${opts.renderer}` : ''}${opts.size !== 1 ? `.x${opts.size}` : ''}${JSDOM_MODE ? '.jsdom' : ''}${opts.layout ? '.layout' : ''}.json`);
 const against = arg('against');
 const base = against && fs.existsSync(file(against)) ? JSON.parse(fs.readFileSync(file(against), 'utf8')) : null;
 if (against && !base) console.log(`No saved run "${against}" for this mode (${file(against)}).`);
 
 const ms = (n) => (n < 10 ? n.toFixed(2) : n.toFixed(1)).padStart(7);
 console.log(`\n${JSDOM_MODE ? 'jsdom' : 'Chromium'}, ${opts.rounds} strokes of ${opts.events} drag events${opts.layout ? ', with style and layout' : ''}\n`);
-console.log(`${'scenario'.padEnd(38)} ${'mount'.padStart(7)} ${'event'.padStart(7)} ${'p95'.padStart(7)}  renders${base ? '   event vs ' + against : ''}`);
-for (const r of results) {
-    const was = base?.find((b) => b.name === r.name);
-    const delta = was ? `   ${(r.eventMs / was.eventMs * 100 - 100 >= 0 ? '+' : '')}${(r.eventMs / was.eventMs * 100 - 100).toFixed(0)}% (was ${was.eventMs.toFixed(2)})` : '';
-    console.log(`${r.name.padEnd(38)} ${ms(r.mountMs)} ${ms(r.eventMs)} ${ms(r.p95Ms)}  ${r.rendersPerEvent.toFixed(1).padStart(7)}${delta}${r.changed ? '' : '   ✗ the drag changed nothing'}`);
+if (DIAGRAMS) {
+    for (const r of results) {
+        console.log(`${r.name}${r.changed ? '' : '   ✗ the drag changed nothing'}`);
+        const was = base?.find((b) => b.name === r.name);
+        for (const [phase, t] of Object.entries(r.phases)) {
+            const old = was?.phases[phase];
+            const change = old ? `   ${t.mean >= old.mean ? '+' : ''}${(t.mean / old.mean * 100 - 100).toFixed(0)}% (was ${ms(old.mean).trim()})` : '';
+            console.log(`  ${phase.padEnd(12)} ${ms(t.mean)} ${ms(t.p95)}  x${String(t.n).padEnd(4)}${change}`);
+        }
+    }
+    console.log('\nms, mean and p95 of one event or one eased frame.');
+} else {
+    console.log(`${'scenario'.padEnd(38)} ${'mount'.padStart(7)} ${'event'.padStart(7)} ${'p95'.padStart(7)}  renders${base ? '   event vs ' + against : ''}`);
+    for (const r of results) {
+        const was = base?.find((b) => b.name === r.name);
+        const delta = was ? `   ${(r.eventMs / was.eventMs * 100 - 100 >= 0 ? '+' : '')}${(r.eventMs / was.eventMs * 100 - 100).toFixed(0)}% (was ${was.eventMs.toFixed(2)})` : '';
+        console.log(`${r.name.padEnd(38)} ${ms(r.mountMs)} ${ms(r.eventMs)} ${ms(r.p95Ms)}  ${r.rendersPerEvent.toFixed(1).padStart(7)}${delta}${r.changed ? '' : '   ✗ the drag changed nothing'}`);
+    }
+    console.log('\nms; "event" is the mean time of one drag event, "renders" how many charts redrew per event.');
 }
-console.log('\nms; "event" is the mean time of one drag event, "renders" how many charts redrew per event.');
 
 const save = arg('save');
 if (save) {

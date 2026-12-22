@@ -204,7 +204,7 @@ export const api: ApiEntry[] = [
         default: "true",
         desc: (
           <>
-            Highlights the focused SVG mark with the hover outline. Set <code className="inline">false</code> if you supply a focus indicator. Tab and the arrow keys still work. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
+            Highlights the focused mark with the hover outline. Set <code className="inline">false</code> if you supply a focus indicator. Tab and the arrow keys still work. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
           </>
         ),
       },

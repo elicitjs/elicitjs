@@ -1,10 +1,15 @@
 // @ts-check
 // CanvasRenderer: the renderer contract (`render(context)`, events via
 // `context.onEvent`) drawn on a canvas. Each render is a full clear-and-repaint.
-// What it cannot do is declared in `supports`; the engine warns when a spec asks.
+// Beside the canvas: the marks' keyboard stops (focus.js), HTML laid over it
+// (overlay.js), and what is drawn past its edge (spill.js).
 import { paintScene, canFilter } from './draw.js';
 import { shade, canShade } from './gl.js';
+import { CanvasOverlay } from './overlay.js';
+import { CanvasFocus } from './focus.js';
+import { CanvasSpill } from './spill.js';
 import { bindPointerEvents } from '../pointer.js';
+import { TextEditor } from '../editor.js';
 
 // Longest backing-store side, in device px, however far a 'scale' chart is stretched.
 const MAX_SIDE = 8192;
@@ -21,8 +26,20 @@ export class CanvasRenderer {
         // href -> { img, ready }: raster tiles cached across renders.
         /** @type {Map<string, any>} */
         this._images = new Map();
-        /** @type {{ refresh: () => void, unbind: () => void } | null} */
+        /** @type {ReturnType<typeof bindPointerEvents> | null} */
         this._pointer = null;
+        // HTML in front of the canvas, the marks' keyboard stops, and what is drawn
+        // past its edge. Made with the canvas.
+        /** @type {CanvasOverlay | null} */
+        this._overlay = null;
+        /** @type {CanvasFocus | null} */
+        this._focus = null;
+        /** @type {CanvasSpill | null} */
+        this._spill = null;
+        /** @type {any[]} the text nodes under the open editor, not drawn */
+        this._typed = [];
+        this._drawing = false;
+        this._editor = new TextEditor(this._editorHost());
         // 'scale' mode: the width the canvas is shown at, in CSS px, and its observer.
         this._shown = 0;
         /** @type {ResizeObserver | null} */
@@ -40,12 +57,12 @@ export class CanvasRenderer {
     }
 
     /**
-     * No keyboard focus, no inline text editor, and nothing drawn outside the
-     * canvas. `filter` depends on the browser's 2D context, `shaders` on WebGL.
+     * All that SVG does, and shaders where the browser has WebGL. `filter` needs a
+     * 2D context.
      * @returns {import('../../types').RendererSupports}
      */
     get supports() {
-        return { keyboard: false, textEditor: false, filter: canFilter(), overflow: false, shaders: canShade() };
+        return { keyboard: true, textEditor: true, filter: canFilter(), overflow: true, shaders: canShade() };
     }
 
     /**
@@ -79,8 +96,78 @@ export class CanvasRenderer {
             ? null
             : getComputedStyle(canvas).fontFamily || null;
 
+        if (this._focus) this._focus.sync();
+        // An open editor follows its box, and says which text not to draw.
+        this._drawing = true;
+        this._editor.refresh();
+        this._drawing = false;
         this._repaint();
         if (this._pointer) this._pointer.refresh();
+    }
+
+    /**
+     * What the text editor needs of this renderer: it lives in the overlay, over
+     * text that is left out of the drawing.
+     * @returns {import('../editor.js').EditorHost}
+     */
+    _editorHost() {
+        const font = () => (this._ctx && this._ctx.theme && this._ctx.theme.font) || {};
+        return {
+            container: () => (this._canvas && this._ctx ? this._canvas.parentNode : null),
+            theme: () => this._ctx && this._ctx.theme,
+            fontSize: () => font().size || 10,
+            span: () => {
+                const { margins, width } = this._ctx;
+                return { x0: -margins.left, x1: width - margins.left };
+            },
+            nodes: () => (this._ctx ? this._ctx.scene.children : []),
+            hide: (labels) => {
+                this._typed = labels;
+                if (!this._drawing) this._repaint();
+            },
+            type: (label) => ({
+                fontFamily: (label && label.fontFamily) || font().family || this._hostFont,
+                fontStyle: label && label.fontStyle,
+                letterSpacing: 'normal',
+            }),
+            mount: (doc) => {
+                const overlay = /** @type {CanvasOverlay} */ (this._overlay);
+                const element = doc.createElement('div');
+                element.className = 'text-editor';
+                element.style.pointerEvents = 'auto';
+                const root = doc.createElement('div');
+                element.appendChild(root);
+                overlay.add(element);
+                return {
+                    element,
+                    root,
+                    place: (box, turn) => {
+                        const { margins } = this._ctx;
+                        const s = element.style;
+                        s.left = `${box.x + margins.left}px`;
+                        s.top = `${box.y + margins.top}px`;
+                        s.width = `${box.width}px`;
+                        s.height = `${box.height}px`;
+                        s.transformOrigin = turn ? `${turn.cx - box.x}px ${turn.cy - box.y}px` : '';
+                        s.transform = turn ? `rotate(${-turn.angle}deg)` : '';
+                    },
+                    remove: () => overlay.drop(element),
+                };
+            },
+            emit: (e) => { if (this._ctx) this._ctx.onEvent(e); },
+        };
+    }
+
+    /** Let go of the canvas's listeners and all that lies around it. */
+    _release() {
+        // An open editor goes without a commit.
+        this._editor.dispose();
+        this._typed = [];
+        if (this._pointer) this._pointer.unbind();
+        if (this._focus) this._focus.destroy();
+        if (this._spill) this._spill.clear();
+        if (this._overlay) this._overlay.remove();
+        this._pointer = this._focus = this._spill = this._overlay = null;
     }
 
     /**
@@ -88,13 +175,14 @@ export class CanvasRenderer {
      * The last frame stays on the canvas.
      */
     destroy() {
-        if (this._pointer) this._pointer.unbind();
-        this._pointer = null;
+        // An open editor goes without a commit, and its text is drawn again.
+        this._editor.dispose();
+        this._ctx = null;
+        this._release();
         this._watchSize(false);
         this._watchRatio(false);
         this._images.clear();
         this._layer = null;
-        this._ctx = null;
     }
 
     /**
@@ -106,8 +194,7 @@ export class CanvasRenderer {
     _ensure(container) {
         const same = !!this._canvas && this._canvas.parentNode === container;
         if (same && this._pointer) return;
-        if (this._pointer) this._pointer.unbind();
-        this._pointer = null;
+        this._release();
         if (!same) {
             this._watchSize(false);
             if (this._canvas && this._canvas.parentNode) this._canvas.parentNode.removeChild(this._canvas);
@@ -117,7 +204,18 @@ export class CanvasRenderer {
             this._canvas = canvas;
             this._2d = canvas.getContext('2d');
         }
-        this._pointer = bindPointerEvents(/** @type {HTMLCanvasElement} */ (this._canvas), () => this._ctx);
+        const canvas = /** @type {HTMLCanvasElement} */ (this._canvas);
+        const getCtx = () => this._ctx;
+        const overlay = this._overlay = new CanvasOverlay(canvas, getCtx);
+        const focus = this._focus = new CanvasFocus(canvas, getCtx, {
+            repaint: () => this._repaint(),
+            reveal: (box) => overlay.reveal(box),
+        });
+        const pointer = this._pointer = bindPointerEvents(canvas, getCtx, {
+            press: (node) => focus.press(node),
+            type: (event, node) => this._editor.open(event, node),
+        });
+        this._spill = new CanvasSpill(overlay, (el) => pointer.adopt(el));
     }
 
     /**
@@ -173,33 +271,60 @@ export class CanvasRenderer {
     }
 
     /**
-     * Paint the last render context; also called when a raster tile loads or the
-     * shown size changes.
+     * Paint the last render context; also called when a raster tile loads, the
+     * shown size changes, or the focus or the text editor moves.
      */
     _repaint() {
         const context = this._ctx;
         const ctx = this._2d;
         const canvas = this._canvas;
         if (!context || !ctx || !canvas) return;
-        const { scene, width, height, margins } = context;
+        const { scene, width, height } = context;
+        // The text the editor covers is not drawn; the focused mark's outline is.
+        const trace = this._focus ? this._focus.trace() : [];
+        let children = scene.children;
+        if (this._typed.length) children = children.filter((/** @type {any} */ n) => !this._typed.includes(n));
+        if (trace.length) children = [...children, ...trace];
+
+        this._paint(canvas, ctx, children, { x: 0, y: 0, width, height });
+        if (this._focus) this._focus.ring(ctx, trace.length > 0);
+        if (this._spill && context.overflow === 'visible') {
+            this._spill.draw(context, children, (el, view) => {
+                const c = el.getContext('2d');
+                if (c) this._paint(el, c, children, view);
+            });
+        } else if (this._spill) this._spill.clear();
+        if (this._overlay) this._overlay.align();
+    }
+
+    /**
+     * Paint a view of the chart on a canvas, sized to it, looks included.
+     * @param {HTMLCanvasElement} canvas
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {any[]} children scene nodes
+     * @param {{ x: number, y: number, width: number, height: number }} view in chart px
+     */
+    _paint(canvas, ctx, children, view) {
+        const context = this._ctx;
+        const { width, height, margins } = context;
 
         // Device pixels per chart px: the DPR, times the CSS stretch in 'scale' mode.
         const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
         const stretch = this._shown && width ? this._shown / width : 1;
-        const ratio = Math.min(dpr * stretch, MAX_SIDE / Math.max(width, height, 1));
-        const bw = Math.max(1, Math.round(width * ratio));
-        const bh = Math.max(1, Math.round(height * ratio));
+        const ratio = Math.min(dpr * stretch, MAX_SIDE / Math.max(view.width, view.height, 1));
+        const bw = Math.max(1, Math.round(view.width * ratio));
+        const bh = Math.max(1, Math.round(view.height * ratio));
         if (canvas.width !== bw || canvas.height !== bh) {
             canvas.width = bw;
             canvas.height = bh;
         }
 
-        // Inner scene space: the pixel ratio, then the margins.
+        // Inner scene space: the pixel ratio, then the view's corner and the margins.
         /** @param {CanvasRenderingContext2D} c */
         const enter = (c) => {
-            c.setTransform(bw / width, 0, 0, bh / height, 0, 0);
-            c.clearRect(0, 0, width, height);
-            c.translate(margins.left, margins.top);
+            c.setTransform(bw / view.width, 0, 0, bh / view.height, 0, 0);
+            c.clearRect(0, 0, view.width, view.height);
+            c.translate(margins.left - view.x, margins.top - view.y);
         };
         const io = {
             images: this._images,
@@ -223,18 +348,18 @@ export class CanvasRenderer {
         const shaders = (context.looks || []).filter((/** @type {any} */ look) => look.kind === 'shader');
         const overMarks = shaders.filter((/** @type {any} */ look) => look.scope !== 'frame');
         const overFrame = shaders.filter((/** @type {any} */ look) => look.scope === 'frame');
-        const frame = { pixelRatio: bw / width };
+        const frame = { pixelRatio: bw / view.width };
 
         const layer = overMarks.length ? this._layerFor(bw, bh) : null;
         if (layer) {
             // The marks alone go through their looks, between what sits below and above.
-            paintScene(ctx, scene.children, { ...io, only: 'below' });
+            paintScene(ctx, children, { ...io, only: 'below' });
             enter(layer);
-            paintScene(layer, scene.children, { ...io, only: 'marks' });
+            paintScene(layer, children, { ...io, only: 'marks' });
             stamp(shade(layer.canvas, overMarks, frame) || layer.canvas);
-            paintScene(ctx, scene.children, { ...io, only: 'above' });
+            paintScene(ctx, children, { ...io, only: 'above' });
         } else {
-            paintScene(ctx, scene.children, io);
+            paintScene(ctx, children, io);
         }
         if (overFrame.length) {
             const shaded = shade(canvas, overFrame, frame);

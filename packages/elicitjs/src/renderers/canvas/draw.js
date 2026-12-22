@@ -2,14 +2,18 @@
 // Paints FeatureNodes with canvas 2D calls: same node types, layers and style
 // defaults as the D3 renderer. No interaction here.
 import { markCenter } from '../../edit/shared.js';
-import { STYLE_FIELDS, LAYER_PAINT, lineGenerator, partitionScene, fillBox, imageLayout, imageTiles, warnUndrawn } from '../shared.js';
+import { STYLE_FIELDS, LAYER_PAINT, lineGenerator, partitionScene, definedPoint, fillBox, imageLayout, imageTiles, warnUndrawn } from '../shared.js';
 import { warn } from '../../core/dev.js';
+import { textBox } from '../../core/measure.js';
 import { clamp, degToRad } from '../../core/util.js';
+import { filterPixels } from './filter.js';
 
 // The font for the current paint pass (the theme's, else the host page's), set by
 // paintScene and read by text().
 /** @type {{ family: string | null, size: number } | null} */
 let activeFont = null;
+/** The x-height of each font in this paint: a font may load between two. @type {Map<string, number>} */
+const xHeights = new Map();
 // The renderer's image cache and repaint hook for the current paint pass, set by
 // paintScene and read wherever a picture is drawn.
 /** @type {{ cache: Map<string, any>, requestRepaint: () => void } | null} */
@@ -89,14 +93,18 @@ const BASELINE = {
 let filters;
 
 /**
- * Does this browser's 2D context take a CSS `filter`? Asked once.
+ * Does this browser's 2D context take a CSS `filter`? Asked once. Without it
+ * (Safari), `filterPixels` does the work.
  * @returns {boolean}
  */
-export function canFilter() {
-    if (filters === undefined) {
-        filters = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
-    }
+function nativeFilter() {
+    if (filters === undefined) filters = canFilter() && 'filter' in CanvasRenderingContext2D.prototype;
     return filters;
+}
+
+/** Is there a 2D context to filter with? @returns {boolean} */
+export function canFilter() {
+    return typeof CanvasRenderingContext2D !== 'undefined';
 }
 
 /**
@@ -310,9 +318,13 @@ function path(ctx, node, defaults) {
  * @returns {number}
  */
 function xHeight(ctx, size) {
+    const known = xHeights.get(ctx.font);
+    if (known != null) return known;
     const ink = typeof ctx.measureText === 'function' ? ctx.measureText('x') : null;
-    const h = ink && ink.actualBoundingBoxAscent;
-    return typeof h === 'number' && h > 0 ? h : size * 0.5;
+    const ascent = ink && ink.actualBoundingBoxAscent;
+    const h = typeof ascent === 'number' && ascent > 0 ? ascent : size * 0.5;
+    xHeights.set(ctx.font, h);
+    return h;
 }
 
 /**
@@ -412,36 +424,155 @@ function drawNode(ctx, n, paint) {
     }
 }
 
+/** Curves that never leave the box of their points. */
+const TIGHT_CURVE = /^(linear|step|monotone|basis)/;
+
+/**
+ * Points whose box holds a path string: its ends and control points, and an arc's
+ * ends with its diameter around them. Null for a command it does not read.
+ * @param {string} d
+ * @returns {[number, number][] | null}
+ */
+function pathExtent(d) {
+    // `e` only in an exponent; relative and shorthand commands are not read.
+    if (/[^MLHVCQAZ\d\s.,eE+-]/.test(d)) return null;
+    /** @type {[number, number][]} */
+    const out = [];
+    let x = 0, y = 0;
+    for (const [, cmd, rest] of d.matchAll(/([MLHVCQAZ])([^MLHVCQAZ]*)/g)) {
+        const v = (rest.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) || []).map(Number);
+        if (cmd === 'A') {
+            // Flags may be written with no space between them; then the count is off.
+            if (v.length % 7) return null;
+            for (let k = 0; k < v.length; k += 7) {
+                const r = 2 * Math.max(v[k], v[k + 1], Math.hypot(v[k + 5] - x, v[k + 6] - y) / 2);
+                [x, y] = [v[k + 5], v[k + 6]];
+                out.push([x - r, y - r], [x + r, y + r]);
+            }
+        } else if (cmd === 'H') for (const n of v) out.push([x = n, y]);
+        else if (cmd === 'V') for (const n of v) out.push([x, y = n]);
+        else {
+            if (v.length % 2) return null;
+            for (let k = 0; k < v.length; k += 2) out.push([x = v[k], y = v[k + 1]]);
+        }
+    }
+    return out;
+}
+
+/**
+ * A box that surely holds what a node paints, or null when only the browser knows
+ * (a path string `pathExtent` cannot read, a curve that overshoots).
+ * @param {any} n
+ * @returns {[number, number, number, number] | null} x0, y0, x1, y1
+ */
+export function paintedBox(n) {
+    /** @type {[number, number, number, number]} */
+    let b;
+    if (n.type === 'rect') b = [n.x, n.y, n.x + n.width, n.y + Math.max(0, n.height)];
+    else if (n.type === 'circle' || n.type === 'ellipse') {
+        const rx = (n.type === 'circle' ? n.r : n.rx) ?? 5;
+        const ry = (n.type === 'circle' ? n.r : n.ry) ?? 5;
+        b = [n.cx - rx, n.cy - ry, n.cx + rx, n.cy + ry];
+    } else if (n.type === 'line') b = [Math.min(n.x1, n.x2), Math.min(n.y1, n.y2), Math.max(n.x1, n.x2), Math.max(n.y1, n.y2)];
+    else if (n.type === 'text') {
+        // Either side of its anchor, with room for a font measured a little off.
+        const box = textBox(n);
+        const w = box.width * 1.3 + box.height;
+        const h = box.height + 2 * (n.fontSize || 12);
+        b = [n.x - w, n.y - h, n.x + w, n.y + h];
+    } else if (n.type === 'path') {
+        const pts = n.d ? pathExtent(n.d) : TIGHT_CURVE.test(n.curve || 'linear') ? n.points : null;
+        if (!pts) return null;
+        b = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const p of pts) {
+            if (!definedPoint(p)) continue;
+            b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]);
+            b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]);
+        }
+    } else return null;
+    if (n.angle) {
+        // Turned about its centre: the square its corners sweep.
+        const c = markCenter(n);
+        if (!c) return null;
+        const r = Math.hypot(Math.max(c.cx - b[0], b[2] - c.cx), Math.max(c.cy - b[1], b[3] - c.cy));
+        b = [c.cx - r, c.cy - r, c.cx + r, c.cy + r];
+    }
+    // A mitred corner reaches up to twice the stroke's width (the miter limit is 4).
+    const own = Number(n.effectStyle && n.effectStyle.strokeWidth);
+    const pad = 2 * Math.max(Number(n.strokeWidth) || 1, own || 0) + 2;
+    b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+    return b.every(Number.isFinite) ? b : null;
+}
+
+/**
+ * The box a focus ring goes around: what the node paints, or its glyphs.
+ * @param {any} n
+ * @returns {{ x: number, y: number, width: number, height: number } | null}
+ */
+export function focusBox(n) {
+    if (n.type === 'text' && !n.angle) {
+        const { x, y, width, height } = textBox(n);
+        return { x: x - 2, y: y - 2, width: width + 4, height: height + 4 };
+    }
+    const b = paintedBox(n);
+    if (b) return { x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1] };
+    const c = markCenter(n);
+    return c ? { x: c.cx - 10, y: c.cy - 10, width: 20, height: 20 } : null;
+}
+
 /** @type {HTMLCanvasElement | null} */
 let scratch = null;
 
 /**
- * Draw through a CSS filter. The nodes are painted on a spare canvas and that
+ * Draw nodes through a CSS filter. They are painted on a spare canvas and that
  * image is drawn back filtered, so a fill and its stroke are filtered as one
- * shape, as an SVG element is.
+ * shape, as an SVG element is. Only the part of the canvas they cover is filtered:
+ * the cost follows the nodes, not the chart.
  * @param {CanvasRenderingContext2D} ctx
  * @param {string} filter
+ * @param {any[]} nodes
  * @param {(c: CanvasRenderingContext2D) => void} draw
  */
-function throughFilter(ctx, filter, draw) {
+function throughFilter(ctx, filter, nodes, draw) {
     const target = ctx.canvas;
+    const m = ctx.getTransform();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    // A length in another unit, or a filter from elsewhere, may spread any distance.
+    const measured = !/url\(|\d[a-z]/i.test(filter.replace(/#[\da-f]+|\d(deg|rad|grad|turn|px)/gi, ' '));
+    for (const n of nodes) {
+        const b = measured ? paintedBox(n) : null;
+        if (!b) { x0 = y0 = -Infinity; x1 = y1 = Infinity; break; }
+        x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]);
+        x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]);
+    }
+    // How far a blur or a shadow spreads: three deviations and its offset at most.
+    let spread = 0;
+    for (const [, len] of filter.matchAll(/(-?\d*\.?\d+)px/g)) spread += 3 * Math.abs(Number(len));
+    // Whole backing-store px inside the canvas.
+    const left = Math.max(0, Math.floor((x0 - spread) * m.a + m.e));
+    const top = Math.max(0, Math.floor((y0 - spread) * m.d + m.f));
+    const w = Math.min(target.width, Math.ceil((x1 + spread) * m.a + m.e)) - left;
+    const h = Math.min(target.height, Math.ceil((y1 + spread) * m.d + m.f)) - top;
+    if (!(w > 0 && h > 0)) return; // all of it off the canvas
+
     if (!scratch) scratch = document.createElement('canvas');
-    if (scratch.width !== target.width || scratch.height !== target.height) {
-        scratch.width = target.width;
-        scratch.height = target.height;
+    if (scratch.width < w || scratch.height < h) {
+        scratch.width = Math.max(scratch.width, w);
+        scratch.height = Math.max(scratch.height, h);
     }
     const layer = scratch.getContext('2d');
     if (!layer) { draw(ctx); return; }
-    const m = ctx.getTransform();
     layer.setTransform(1, 0, 0, 1, 0, 0);
-    layer.clearRect(0, 0, scratch.width, scratch.height);
-    layer.setTransform(m);
+    layer.clearRect(0, 0, w, h);
+    layer.setTransform(m.a, m.b, m.c, m.d, m.e - left, m.f - top);
     draw(layer);
+    // The image is in backing-store px, so scale the filter's px lengths to match.
+    const scaled = filter.replace(/(-?\d*\.?\d+)px/g, (_, n) => `${n * m.a}px`);
+    if (!nativeFilter()) filterPixels(layer, scaled, w, h);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // The image is in backing-store px, so scale the filter's px lengths to match.
-    ctx.filter = filter.replace(/(-?\d*\.?\d+)px/g, (_, n) => `${n * m.a}px`);
-    ctx.drawImage(scratch, 0, 0);
+    if (nativeFilter()) ctx.filter = scaled;
+    ctx.drawImage(scratch, 0, 0, w, h, left, top, w, h);
     ctx.restore();
 }
 
@@ -463,7 +594,7 @@ function paintMarks(ctx, nodes) {
         const filter = filterOf(nodes[i]);
         let j = i + 1;
         while (j < nodes.length && filterOf(nodes[j]) === filter) j++;
-        if (filter) throughFilter(ctx, filter, (c) => { for (let k = i; k < j; k++) drawNode(c, nodes[k], paintOf(nodes[k])); });
+        if (filter) throughFilter(ctx, filter, nodes.slice(i, j), (c) => { for (let k = i; k < j; k++) drawNode(c, nodes[k], paintOf(nodes[k])); });
         else for (let k = i; k < j; k++) drawNode(ctx, nodes[k], paintOf(nodes[k]));
         i = j;
     }
@@ -480,6 +611,7 @@ function paintMarks(ctx, nodes) {
  */
 export function paintScene(ctx, children, io) {
     const themeFont = (io && io.theme && io.theme.font) || null;
+    xHeights.clear();
     activeFont = {
         family: (themeFont && themeFont.family) || (io && io.fontFamily) || null,
         size: (themeFont && themeFont.size) || 10,

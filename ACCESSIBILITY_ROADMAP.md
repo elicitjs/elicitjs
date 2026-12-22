@@ -37,7 +37,7 @@ They cannot tell us whether someone can complete a task with a screen reader.
   The largest chart in the second pass still had 53. The proposed single Tab stop
   for a whole chart remains open.
 
-| Task | Pointer | SVG keyboard | External control on SVG and Canvas | Semantic read |
+| Task | Pointer | Keyboard | External control on SVG and Canvas | Semantic read |
 | --- | --- | --- | --- | --- |
 | Allocate a budget | Drag a bar | Arrow keys | Set a share through the edit | Category, share, total, selection, lock |
 | Change a waffle count | Paint cells | One stop per count, arrow keys step by cell | Set a count | One row per category |
@@ -61,11 +61,12 @@ the same rows and semantic snapshot. The focused SVG group kept its ring and upd
 its accessible name. Tab reached a button after the chart. The accessibility tree
 still placed the visible question after the bars.
 
-SVG keyboard focus follows the shape of the mark using the hover outline. It leaves
+Keyboard focus follows the shape of the mark using the hover outline. It leaves
 pointer hover, linked charts and selection alone. In forced colours or when there is
 no visible trace, the browser supplies the focus indicator.
 
-The same read API serves both renderers. Canvas still needs an alternative focus surface.
+The same read API serves both renderers. On Canvas, each focusable mark has a hidden element inside
+the `<canvas>` with the Tab stop, role and name that its SVG shape has, and takes the same keys.
 The keyboard column describes implemented paths, not a test of every widget, theme or
 device. Check other themes, zoom, focus recovery after structural changes and the
 manual testing matrix below before claiming equivalent access.
@@ -89,11 +90,11 @@ that change an answer.
 | Write through edits | `chart.control()` accepts a name or a descriptor from the same chart. |
 | Follow changes | `chart.on()` reports changes to data, selection, stage and rendering. |
 | Select and undo | Linked charts share selection and undo history through the dataset. |
-| Use the keyboard | SVG provides arrow-key adjustments and keyboard activation for some interactions. |
+| Use the keyboard | Both renderers provide arrow-key adjustments and keyboard activation for some interactions. |
 | Reduce motion | [Chart motion](packages/elicitjs/src/core/motion.js) respects the system preference for reduced motion. |
 | Read names, roles and values | Some HTML controls expose accessible names and state. Chart objects need consistent semantics. |
 | Navigate with a screen reader | The library needs a consistent reading order and a way to explore meaningful objects. |
-| Use Canvas | Canvas lacks native keyboard focus and inline text editing. |
+| Use Canvas | Canvas takes keyboard focus and inline text editing as SVG does. |
 | Replace complex gestures | Some operations still require a pointer position or path. |
 
 The source review identified three initial gaps.
@@ -101,7 +102,7 @@ The source review identified three initial gaps.
 - The [SVG renderer](packages/elicitjs/src/renderers/d3-renderer/gestures.js#L584)
   now reserves the button role for click edits. Focus outlines default to on.
 - The [Canvas renderer](packages/elicitjs/src/renderers/canvas/index.js#L43)
-  needs an equivalent way to focus and edit objects.
+  now focuses and edits the objects that SVG does (`canvas/focus.js`).
 - The [external control API](packages/elicitjs/src/core/engine/api.js#L154) now accepts unnamed
   edit descriptors. Some controls still take pixel coordinates.
 
