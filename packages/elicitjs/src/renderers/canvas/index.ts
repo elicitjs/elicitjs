@@ -9,7 +9,7 @@ import { CanvasFocus } from './focus.ts';
 import { CanvasSpill } from './spill.ts';
 import { bindPointerEvents } from '../pointer.ts';
 import { TextEditor } from '../editor.ts';
-import type { RendererSupports } from '../../types.ts';
+import type { FeatureNode, Look, RenderContext, RendererSupports } from '../../types.ts';
 import type { EditorHost } from '../editor.ts';
 
 // Longest backing-store side, in device px, however far a 'scale' chart is stretched.
@@ -70,7 +70,7 @@ export class CanvasRenderer {
         return { keyboard: true, textEditor: true, filter: canFilter(), overflow: true, shaders: canShade() };
     }
 
-    render(context: any) {
+    render(context: RenderContext) {
         const { container, width, height } = context;
         const responsive = context.responsive || 'fixed';
 
@@ -114,7 +114,7 @@ export class CanvasRenderer {
     _editorHost(): EditorHost {
         const font = () => (this._ctx && this._ctx.theme && this._ctx.theme.font) || {};
         return {
-            container: () => (this._canvas && this._ctx ? this._canvas.parentNode : null),
+            container: () => (this._canvas && this._ctx ? this._canvas.parentNode as HTMLElement | null : null),
             theme: () => this._ctx && this._ctx.theme,
             fontSize: () => font().size || 10,
             span: () => {
@@ -281,7 +281,7 @@ export class CanvasRenderer {
         // The text the editor covers is not drawn; the focused mark's outline is.
         const trace = this._focus ? this._focus.trace() : [];
         let children = scene.children;
-        if (this._typed.length) children = children.filter((n: any) => !this._typed.includes(n));
+        if (this._typed.length) children = children.filter((n: FeatureNode) => !this._typed.includes(n));
         if (trace.length) children = [...children, ...trace];
 
         this._paint(canvas, ctx, children, { x: 0, y: 0, width, height });
@@ -303,7 +303,7 @@ export class CanvasRenderer {
     _paint(
         canvas: HTMLCanvasElement,
         ctx: CanvasRenderingContext2D,
-        children: any[],
+        children: FeatureNode[],
         view: { x: number, y: number, width: number, height: number },
     ) {
         const context = this._ctx;
@@ -345,9 +345,9 @@ export class CanvasRenderer {
         };
 
         enter(ctx);
-        const shaders = (context.looks || []).filter((look: any) => look.kind === 'shader');
-        const overMarks = shaders.filter((look: any) => look.scope !== 'frame');
-        const overFrame = shaders.filter((look: any) => look.scope === 'frame');
+        const shaders = (context.looks || []).filter((look: Look) => look.kind === 'shader');
+        const overMarks = shaders.filter((look: Look) => look.scope !== 'frame');
+        const overFrame = shaders.filter((look: Look) => look.scope === 'frame');
         const frame = { pixelRatio: bw / view.width };
 
         const layer = overMarks.length ? this._layerFor(bw, bh) : null;

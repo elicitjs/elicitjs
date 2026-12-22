@@ -6,7 +6,7 @@ import { makeEdit, acceptPick, editOptions, checkOneOf } from './shared.ts';
 import { warn } from '../core/dev.ts';
 import { axisOf } from '../core/encoding.ts';
 import { DEFAULT_MARGINS } from '../core/scene.ts';
-import type { DomainEditResult, Edit, EditContext } from '../types.ts';
+import type { Datum, DomainEditResult, Edit, EditContext, FeatureNode } from '../types.ts';
 
 /**
  * The (table, field) pairs a domain edit writes, from `scale.fieldRefs`. A pinned
@@ -20,7 +20,7 @@ function targetRefs(
 ): { table: string, field: string }[] {
     const refs = (scale && scale.fieldRefs) || [];
     if (field) {
-        const hits = refs.filter((r: any) => r.field === field);
+        const hits = refs.filter((r: { table: string, field: string }) => r.field === field);
         return hits.length ? hits : [{ table: fallbackTable, field }];
     }
     if (refs.length) return refs;
@@ -34,7 +34,7 @@ function targetRefs(
 function splitByTable(
     refs: { table: string, field: string }[],
     domainFor: (ref: { table: string, field: string }) => any[],
-    rowsFor: (ref: { table: string, field: string }, rows: any[]) => any[] | null,
+    rowsFor: (ref: { table: string, field: string }, rows: Datum[]) => any[] | null,
     ownTable: string,
     tables: Record<string, any[]>,
 ): DomainEditResult {
@@ -137,7 +137,7 @@ export function categories(options: any = {}): Edit[] {
         pick: 'direct',
         scope: 'scale',
         target: 'domain',
-        grabs: (node: any) => !!node.addCategory,
+        grabs: (node: FeatureNode) => !!node.addCategory,
         apply: (ctx: EditContext) => {
             if (!ctx.node || !ctx.node.addCategory) return undefined;
             const name = ctx.value != null ? String(ctx.value).trim() : '';
@@ -163,7 +163,7 @@ export function categories(options: any = {}): Edit[] {
         pick: 'direct',
         scope: 'scale',
         target: 'domain',
-        grabs: (node: any) => node.category != null,
+        grabs: (node: FeatureNode) => node.category != null,
         apply: (ctx: EditContext) => {
             const from = ctx.node && ctx.node.category;
             const to = ctx.value != null ? String(ctx.value).trim() : '';
@@ -177,7 +177,7 @@ export function categories(options: any = {}): Edit[] {
                 refs,
                 () => renamed,
                 // Relabel matching rows for this field.
-                ({ field: f }, rows) => rows.map((d: any) => (d[f] === from ? { ...d, [f]: to } : d)),
+                ({ field: f }, rows) => rows.map((d: Datum) => (d[f] === from ? { ...d, [f]: to } : d)),
                 (ctx as any).table, tablesOf(ctx)
             );
         }
@@ -190,7 +190,7 @@ export function categories(options: any = {}): Edit[] {
         pick: 'direct',
         scope: 'scale',
         target: 'domain',
-        grabs: (node: any) => node.removeCategory != null,
+        grabs: (node: FeatureNode) => node.removeCategory != null,
         apply: (ctx: EditContext) => {
             const cat = ctx.node && ctx.node.removeCategory;
             if (cat == null) return undefined;
@@ -203,7 +203,7 @@ export function categories(options: any = {}): Edit[] {
                 refs,
                 () => kept,
                 // Delete rows in the removed category.
-                ({ field: f }, rows) => rows.filter((d: any) => d[f] !== cat),
+                ({ field: f }, rows) => rows.filter((d: Datum) => d[f] !== cat),
                 (ctx as any).table, tablesOf(ctx)
             );
             if (grow) { const r = stepResize(ctx, -1); if (r) result.resize = r; }

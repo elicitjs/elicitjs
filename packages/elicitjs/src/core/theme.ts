@@ -10,7 +10,7 @@ import { DEFAULT_PALETTE, DEFAULT_RAMP, DEFAULT_DIVERGING } from './encoding.ts'
 import { DEFAULT_EFFECTS } from './effects.ts';
 import { isDark, themes } from './themes.ts';
 import { warn } from './dev.ts';
-import type { Theme, ThemeSpec } from '../types.ts';
+import type { Scale, ScaleMap, Theme, ThemeSpec } from '../types.ts';
 
 /**
  * The built-in defaults. A new default must reproduce the existing look exactly;
@@ -233,7 +233,7 @@ const uiColors = Object.fromEntries(Object.entries(DEFAULT_THEME.ui).filter(([, 
 const widgetColors = Object.fromEntries(Object.entries(DEFAULT_THEME.widget).filter(([k, v]) => k !== 'design' && typeof v === 'string'));
 
 /** The opaque surface behind a floating label on a transparent chart. */
-export function labelSurface(theme: any) {
+export function labelSurface(theme: Theme) {
     return theme?.background || theme?.ui?.surface || DEFAULT_THEME.ui.surface;
 }
 
@@ -294,7 +294,7 @@ export function resolveTheme(user?: ThemeSpec | null): Theme {
  * `continuous` override for that scale's kind, else the axis-wide token. Reads the
  * capability flag `kind`, never `scale.type`.
  */
-export function axisToken(theme: Theme, scale: any, token: string): any {
+export function axisToken(theme: Theme, scale: Scale, token: string): any {
     const axisTheme = (theme.axis as any) || {};
     const kind = scale && scale.kind === 'continuous' ? 'continuous' : 'discrete';
     const over = axisTheme[kind];
@@ -317,7 +317,7 @@ export function themeOf(scales: any): Theme {
  * @param name mark name, e.g. 'bar'
  * @param fallbacks the mark's built-in defaults (may read theme tokens)
  */
-export function markDefaults(scales: any, name: string, fallbacks: Record<string, any>): Record<string, any> {
+export function markDefaults(scales: ScaleMap, name: string, fallbacks: Record<string, any>): Record<string, any> {
     const t = themeOf(scales);
     const override = (t.marks && t.marks[name]) || {};
     return { ...fallbacks, ...override };

@@ -16,7 +16,9 @@ import { resolveTheme } from '../core/theme.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug } from './shared.ts';
 import { DIAGRAM } from './palette.ts';
-import type { Chart, DecisionTreeNode, DecisionTreeOptions, ElicitSpec, MenuEntry, UiPart } from '../types.ts';
+import type {
+    Chart, Datum, DecisionTreeNode, DecisionTreeOptions, ElicitSpec, MenuEntry, UiPart,
+} from '../types.ts';
 
 export type Kind = 'decision' | 'chance' | 'outcome';
 const KINDS = ['decision', 'chance', 'outcome'] as Kind[];
@@ -36,7 +38,7 @@ const PLATE = 4;
 /** The least room for a branch label, so a new one has space to be typed. */
 const BRANCH_ROOM = 44;
 
-const is = (kind: Kind) => (d: any) => d.kind === kind;
+const is = (kind: Kind) => (d: Datum) => d.kind === kind;
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 /** The edit names a kind's mark carries: `removeChance`, `branchChance`. */
 const named = (verb: string, kind: Kind) => `${verb}${NAMES[kind]}`;
@@ -223,7 +225,7 @@ const build: (opts?: DecisionTreeOptions) => ElicitSpec = defineWidget('decision
  * and a right-click menu on a node adds a branch, sets its kind or removes it.
  */
 function decisionTreeUi(chart: Chart): UiPart[] {
-    const data = () => (chart.getData() as { nodes: any[], links: any[] });
+    const data = () => (chart.getData() as { nodes: Datum[], links: any[] });
     const shapeOf = (index: number) => chart.scene({ table: 'nodes', index })
         .find((v) => v.channel == null && v.center && /\/shape$/.test(v.mark)) || null;
 
@@ -261,7 +263,7 @@ function decisionTreeUi(chart: Chart): UiPart[] {
         if (made && !linked && chart.canUndo()) chart.undo();
     };
 
-    const isRoot = (node: any) => !data().links.some((l) => l.target === node.id);
+    const isRoot = (node: Datum) => !data().links.some((l) => l.target === node.id);
 
     return [
         ...KINDS.map((kind) => ui.actions({

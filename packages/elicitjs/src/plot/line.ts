@@ -2,7 +2,7 @@ import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, theme
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { CLOSED_CURVES } from '../core/curves.ts';
 import { warn } from '../core/dev.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 // line: a connected path over an ordered set of points. One mark covers a
 // you-draw-it curve, a multi-series chart, a connected scatter and a drawn path:
@@ -58,7 +58,7 @@ function buildLine(options: any, defaultConnect: string = 'domain'): Mark {
         connect,
         // Capability for edit.line.*.
         supportsSeries: true,
-        build(currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
             // Decided at build time: a composite merges edits into a part after the factory runs.
             const editsNow = { edits: this && this.edits, channels: (this && this.channels) || channels };
             const { handles, rowHandle } = handleRule(handlesOpt, editsNow);

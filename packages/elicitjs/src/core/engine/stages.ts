@@ -1,6 +1,7 @@
 import { collectEdits, creatorNeverFires, isDatasetCreator } from '../../edit/route.ts';
 import { warn } from '../dev.ts';
 import type { ChartSpec, Edit } from '../../types.ts';
+import type { Feature, Interaction } from './types.ts';
 
 /**
  * Multi-stage elicitation: an edit with a numeric `stage` is active only in that
@@ -10,9 +11,9 @@ import type { ChartSpec, Edit } from '../../types.ts';
  */
 export function createStages(deps: {
   spec: ChartSpec,
-  features: any[],
-  fieldsFor: (feature: any) => Record<string, any>,
-  ui: any,
+  features: Feature[],
+  fieldsFor: (feature: Feature) => Record<string, any>,
+  ui: Interaction,
   listeners: { stage: Set<Function> },
   clearSelection: () => void,
   resetInteraction: (how: { keepRows?: boolean }) => void,
@@ -25,10 +26,10 @@ export function createStages(deps: {
     // A placement has its own identity even when two channels reuse a factory
     // result. Keep it across renders and stage changes, local to this chart.
     const placements = new Map(deps.features.map(f => [f, collectEdits(f).map(e => ({ ...e }))]));
-    const declaredEdits = (feature: any): Edit[] => placements.get(feature) || [];
+    const declaredEdits = (feature: Feature): Edit[] => placements.get(feature) || [];
     /** The stage the chart is in now. */
     const getStage = () => currentStage;
-    const activeEdits = (feature: any): Edit[] =>
+    const activeEdits = (feature: Feature): Edit[] =>
         declaredEdits(feature).filter(e => (e.stage == null || e.stage === currentStage)
             && !(isDatasetCreator(e) && creatorNeverFires(feature, e, deps.fieldsFor(feature))));
 

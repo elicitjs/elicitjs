@@ -17,7 +17,7 @@ import { scaleFor, toDate } from '../core/scales.ts';
 import { measureText } from '../core/measure.ts';
 import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.ts';
 import { numOf, clamp, degToRad } from '../core/util.ts';
-import type { ChartElement, FeatureNode, ScaleMap } from '../types.ts';
+import type { ChartElement, Datum, FeatureNode, Scale, ScaleMap } from '../types.ts';
 
 /**
  * `legend`'s option list, on top of the universal chart-element options
@@ -37,7 +37,7 @@ const isColorChannel = (ch: string) => ch === 'fill' || ch === 'stroke';
  * Whether a scale is drawn as a continuous key rather than swatches: a continuous
  * scale, or a colour ramp (`ramp: true`, stamped by core/scales.ts).
  */
-function isRampScale(scale: any): boolean {
+function isRampScale(scale: Scale): boolean {
     return scale.kind === 'continuous' || !!scale.ramp;
 }
 
@@ -52,7 +52,7 @@ function isRampScale(scale: any): boolean {
  *
  * Every form reads `scale.encode`, so it matches the scale the marks use.
  */
-function legendForm(channel: string, scale: any): 'swatches' | 'ramp' | 'graduated' | 'fan' | 'weights' {
+function legendForm(channel: string, scale: Scale): 'swatches' | 'ramp' | 'graduated' | 'fan' | 'weights' {
     if (!isRampScale(scale)) return 'swatches';
     if (channel === 'size') return 'graduated';
     if (channel === 'theta') return 'fan';
@@ -61,16 +61,16 @@ function legendForm(channel: string, scale: any): 'swatches' | 'ramp' | 'graduat
 }
 
 /** A value through a scale: `encode` when the scale has it, else the scale called directly. */
-export const encodeOn = (scale: any, v: any): any => (typeof scale.encode === 'function' ? scale.encode(v) : scale(v));
+export const encodeOn = (scale: Scale, v: any): any => (typeof scale.encode === 'function' ? scale.encode(v) : scale(v));
 
 /** The column a legend reads and writes: its pinned `field`, else the scale's first. */
-const writtenField = (field: string | undefined, scale: any): string | null => field ?? ((scale && scale.fields && scale.fields[0]) || null);
+const writtenField = (field: string | undefined, scale: Scale): string | null => field ?? ((scale && scale.fields && scale.fields[0]) || null);
 
 /**
  * The box one discrete swatch occupies: `swatchSize`, or for `size` large enough
  * to fit the biggest encoded radius (never clamped).
  */
-function swatchBox(channel: string, scale: any, domain: any[], swatchSize: number): number {
+function swatchBox(channel: string, scale: Scale, domain: any[], swatchSize: number): number {
     if (channel !== 'size') return swatchSize;
     let max = 0;
     for (const v of domain) {
@@ -84,7 +84,7 @@ function swatchBox(channel: string, scale: any, domain: any[], swatchSize: numbe
  * The caption above a legend: `title`, else the field's name (`scale.fields[0]`
  * when no field is pinned). `title: false` turns it off.
  */
-function legendTitle(title: any, field: string | undefined, scale: any): string | null {
+function legendTitle(title: any, field: string | undefined, scale: Scale): string | null {
     if (title === false || title === null) return null;
     if (title != null) return String(title);
     const f = writtenField(field, scale);
@@ -277,7 +277,7 @@ export function legend(options: any = {}): ChartElement {
          * @param width inner plot width
          * @param height inner plot height
          */
-        build(data: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
+        build(data: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
             const o = live(this);
             const { field, row, rampLength, rampThickness } = o;
             const scale = scaleOf(scales, field);
@@ -391,7 +391,7 @@ export function legend(options: any = {}): ChartElement {
  * radius (from `scale.encode`), ascending. Shared by measure() and build().
  * @param values tick values from readScale
  */
-function graduatedRadii(scale: any, values: any[]): { v: any, r: number }[] {
+function graduatedRadii(scale: Scale, values: any[]): { v: any, r: number }[] {
     const out = [];
     for (const v of values) {
         const r = Number(encodeOn(scale, v));
@@ -404,7 +404,7 @@ function graduatedRadii(scale: any, values: any[]): { v: any, r: number }[] {
 }
 
 /** A graduated size legend: labelled circles at tick values, biggest last. */
-function buildGraduated(nodes: any[], o: any) {
+function buildGraduated(nodes: FeatureNode[], o: any) {
     const { scale, values, format, cx0, cy0, vertical, gap, labelFill, fontSize, swatchStroke } = o;
     const radii = graduatedRadii(scale, values);
     if (!radii.length) return;
@@ -441,7 +441,7 @@ const SPOKE = 22;
  * `measure` and `build`.
  */
 function fanLayout(
-    scale: any,
+    scale: Scale,
     values: any[],
     labelW: number,
     fontSize: number,
@@ -467,7 +467,7 @@ function fanLayout(
 }
 
 /** An angle legend: one spoke per tick value at its encoded bearing, labelled past its tip. */
-function buildFan(nodes: any[], o: any) {
+function buildFan(nodes: FeatureNode[], o: any) {
     const { scale, values, format, cx0, cy0, labelFill, fontSize, swatchStroke, labelW } = o;
     const { spokes, ox, oy } = fanLayout(scale, values, labelW, fontSize);
     const cx = cx0 + ox, cy = cy0 + oy;
@@ -489,7 +489,7 @@ function buildFan(nodes: any[], o: any) {
  * A strokeWidth legend: one labelled segment per tick value at its encoded
  * thickness, thickest last.
  */
-function buildWeights(nodes: any[], o: any) {
+function buildWeights(nodes: FeatureNode[], o: any) {
     const { scale, values, format, cx0, cy0, gap, labelFill, fontSize, swatchStroke } = o;
     const rows = [];
     for (const v of values) {
@@ -556,7 +556,7 @@ function swatchNode({ channel, x, y, size, encoded, stroke, ink, interactive, ra
  * (edit.scale.categories); "×" and "+" remove and add categories.
  * `editText` goes on the chip, not the label, whose hit disc would eat the click.
  */
-function buildSwatches(nodes: any[], o: any) {
+function buildSwatches(nodes: FeatureNode[], o: any) {
     const { domain, cx0, cy0, vertical, swatchSize, gap, fontSize, swatchStroke, labelFill,
         editable, domainEditable, handleColor, targetRow, targetRows, scale, channel, data, field,
         currentStroke, currentWidth, swatchRadius } = o;
@@ -663,7 +663,7 @@ function buildSwatches(nodes: any[], o: any) {
  * interactive) a handle at the target row's value. The handle carries the ramp
  * geometry so edit.legend.value() can invert a drag on a non-invertible colour scale.
  */
-function buildRamp(nodes: any[], o: any) {
+function buildRamp(nodes: FeatureNode[], o: any) {
     const { scale, values, format, cx0, cy0, vertical, rampLength, rampThickness,
         fontSize, swatchStroke, labelFill, handleColor, handleSize, handleStroke,
         editable, data, targetRow, targetRows, channel, field } = o;

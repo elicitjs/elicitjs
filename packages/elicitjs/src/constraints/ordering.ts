@@ -1,7 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { warn } from '../core/dev.ts';
 import { acceptsAll, rewrap, proposedRows, movedFields } from './shared.ts';
-import type { Constraint } from '../types.ts';
+import type { Constraint, Datum } from '../types.ts';
 
 // ordering: keeps several fields of one row in order.
 //
@@ -25,7 +25,7 @@ function ordered(values: number[]): boolean {
  * @param active the proposed row
  * @param before the same row before this edit, if any
  */
-function movedIndex(order: string[], active: any, before: any): number {
+function movedIndex(order: string[], active: any, before: Datum): number {
     if (!before) return -1;
     let found = -1;
     for (let i = 0; i < order.length; i++) {
@@ -70,13 +70,13 @@ export function ordering(options: { field?: string | string[], strategy?: 'push'
         for (let i = pinned + 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
         return next;
     };
-    const written = (row: any, next: number[]) => {
+    const written = (row: Datum, next: number[]) => {
         const out = { ...row };
         order.forEach((f, i) => { out[f] = rewrap(row[f], next[i]); });
         return out;
     };
     /** @returns the values when they break the order */
-    const broken = (row: any): number[] | null => {
+    const broken = (row: Datum): number[] | null => {
         const values = order.map((f) => Number(row[f]));
         if (values.some((v) => !Number.isFinite(v)) || ordered(values)) return null;
         return values;
@@ -85,7 +85,7 @@ export function ordering(options: { field?: string | string[], strategy?: 'push'
      * A broken row repaired: unchanged when it was broken before and none of its
      * ordered fields moved, false when it cannot tell which field to hold.
      */
-    const repaired = (row: any, before: any, values: number[]): any | false | undefined => {
+    const repaired = (row: Datum, before: any, values: number[]): any | false | undefined => {
         if (before && !movedFields(order, row, before).length) return undefined;
         if (strategy === 'reject') return false;
         const pinned = movedIndex(order, row, before);

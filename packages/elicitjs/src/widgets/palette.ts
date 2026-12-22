@@ -4,7 +4,7 @@
 // legible in any theme.
 
 import { color as parseColor } from 'd3';
-import type { WidgetTokens } from '../types.ts';
+import type { Datum, WidgetTokens } from '../types.ts';
 
 /** Light-mode tints: soft fills, crisp borders, and high-contrast ink. */
 export const TINTS = {
@@ -115,7 +115,7 @@ export function colorChannels(base: { fill: string, stroke: string }, t?: Widget
  */
 export function colorPaint(base: { fill: string, stroke: string }, t?: WidgetTokens) {
     const table = tintsFor(t);
-    const of = (k: 'fill' | 'stroke') => (d: any) => {
+    const of = (k: 'fill' | 'stroke') => (d: Datum) => {
         const tint = table[((d && d.color) as keyof typeof TINTS)];
         return tint ? tint[k] : base[k];
     };
@@ -132,7 +132,7 @@ export function colorPaint(base: { fill: string, stroke: string }, t?: WidgetTok
 export function inkChannel(baseInk: string, t?: WidgetTokens, role: 'ink' | 'muted' = 'ink') {
     const table = tintsFor(t);
     return {
-        fn: (d: any) => {
+        fn: (d: Datum) => {
             const tint = table[((d && d.color) as keyof typeof TINTS)];
             return tint ? tint[role] : baseInk;
         },

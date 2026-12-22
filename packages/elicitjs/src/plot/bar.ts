@@ -3,7 +3,7 @@ import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, n
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
 import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackFieldSchema, stackOrder, orderMembers, checkStackChannel } from './stack.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, Edit, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 // bar: a rect per row. The category axis sets position and thickness; the value
 // axis sets length from the baseline.
@@ -29,7 +29,7 @@ import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
  * @param order the stack field's category order
  */
 function stackOffsets(
-    data: any[],
+    data: Datum[],
     magnitudes: any[],
     channels: Record<string, any>,
     catChannel: 'x' | 'y',
@@ -58,7 +58,7 @@ function stackOffsets(
  * bars are layered on purpose.
  */
 function warnOverlap(
-    data: any[],
+    data: Datum[],
     channels: Record<string, any>,
     catChannel: 'x' | 'y',
     valueChannel: 'x' | 'y',
@@ -132,7 +132,7 @@ export function bar(options: any = {}): Mark {
         discreteScale: 'band',
         xKey,
         yKey,
-        build(currentData: any[], scales: ScaleMap, _width?: number, _height?: number, ctx?: any): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap, _width?: number, _height?: number, ctx?: any): FeatureNode[] {
             const { x: xScale, y: yScale } = scales;
             // Read at build time: a composite merges edits into a part after the factory runs.
             const editsNow = { edits: (this && this.edits) || markEdits, channels };
@@ -140,7 +140,7 @@ export function bar(options: any = {}): Mark {
             // Boundary handles address a row pair (loIndex/hiIndex), so only stack edits use
             // them; `handles: true` draws them anyway, as ink when nothing edits the bar.
             const drawBoundaries = handlesOpt === true
-                || editsNow.edits.some((e: any) => e && e.scope === 'stack');
+                || editsNow.edits.some((e: Edit) => e && e.scope === 'stack');
 
             const orientation = orientationOf(resolveValueAxis(channels, scales, { orientation: orientationOption }));
 

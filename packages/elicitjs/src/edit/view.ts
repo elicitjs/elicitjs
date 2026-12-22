@@ -8,7 +8,9 @@
 import { makeEdit, numOf, acceptPick, acceptGesture, editOptions, DRAG_GESTURES, WHEEL_GESTURES, warnInvalid } from './shared.ts';
 import { targetFields, domainsFor, orientedDomain } from './axis.ts';
 import { warn } from '../core/dev.ts';
-import type { Edit, EditContext, SchemaSpec, ViewPanOptions, ViewState, ViewZoomOptions } from '../types.ts';
+import type {
+    Edit, EditContext, Scale, ScaleMap, SchemaSpec, ViewPanOptions, ViewState, ViewZoomOptions,
+} from '../types.ts';
 
 /** The axes a view edit can move. */
 const VIEW_CHANNELS = ['x', 'y'];
@@ -86,7 +88,7 @@ function fitWithin(lo: number, hi: number, ceiling: any[] | null): [number, numb
  * The table-qualified fields a scale writes: `scale.fieldRefs` when resolved by
  * the engine, else `scale.fields` on `defaultTable`.
  */
-function scaleFieldRefs(scale: any, defaultTable: string): { table: string, field: string }[] {
+function scaleFieldRefs(scale: Scale, defaultTable: string): { table: string, field: string }[] {
     if (scale && Array.isArray(scale.fieldRefs) && scale.fieldRefs.length) return scale.fieldRefs;
     return targetFields(scale, undefined).map((field) => ({ table: defaultTable, field }));
 }
@@ -427,7 +429,7 @@ export function viewStateOf(
 
 /** The target `{ table, field }` refs to restore on `chart.view.reset()`. */
 export function viewResetRefs(
-    scales: any,
+    scales: ScaleMap,
     schemaSpec: SchemaSpec,
     channels: string[] = VIEW_CHANNELS,
 ): { table: string, field: string }[] {

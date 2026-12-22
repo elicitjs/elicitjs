@@ -2,6 +2,7 @@
 // space), the marks' listeners and d3.drag, pointer tracking, the wheel and
 // touch. D3Renderer extends this class, so the state survives re-renders.
 import * as d3 from "d3";
+import type { D3DragEvent } from "d3";
 import { TOUCH_REACH } from "../../edit/pick.ts";
 import {
   frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD,
@@ -9,16 +10,21 @@ import {
 } from "../shared.ts";
 import { typableOf } from "../editor.ts";
 import { putAttr, putStyle, writeAttr, writeStyle } from "./dom.ts";
+import type { ClipRect, FeatureNode, GestureEvent } from '../../types.ts';
+import type { Drawn } from "./dom.ts";
 
 // Tells one renderer's held cursor from another's on the page.
 let heldIds = 0;
 
+/** What d3-drag hands a mark's drag handlers. */
+type DragEvent = D3DragEvent<Element, FeatureNode, { x: number, y: number }>;
+
 export class SvgGestures {
-    declare _sceneG: any;
-    declare _onEvent: ((e: any) => void) | null;
+    declare _sceneG: Drawn | null;
+    declare _onEvent: ((e: GestureEvent) => void) | null;
     declare _planeGesture: any;
-    declare _planeTracking: { move: (e: any) => void, end: (e: any) => void } | null;
-    declare _planePointer: ((event: any) => [number, number]) | null;
+    declare _planeTracking: { move: (e: PointerEvent) => void, end: (e: PointerEvent) => void } | null;
+    declare _planePointer: ((event: Event) => [number, number]) | null;
     declare _planeNode: any;
     declare _planeRaised: boolean;
     declare _markDragLive: boolean;
@@ -31,23 +37,23 @@ export class SvgGestures {
     declare _touchReach: number;
     declare _pressReach: number;
     declare _sceneWidth: number;
-    declare _emit: (e: any) => void;
+    declare _emit: (e: GestureEvent) => void;
     declare _hoverOn: boolean;
-    declare _drawn: { children: any[], clip: any, planeCursor: string | null } | null;
+    declare _drawn: { children: FeatureNode[], clip: ClipRect | null, planeCursor: string | null } | null;
     declare _focusOutline: boolean;
     declare _handlers: any;
-    declare _trackPointer: ((event: any) => [number, number]) | null;
-    declare _track: ((event: any) => void) & { cancel: () => void; };
-    declare _trackSvg: any;
-    declare _wheelHandler: ((event: any) => void) | null | undefined;
+    declare _trackPointer: ((event: Event) => [number, number]) | null;
+    declare _track: ((event: PointerEvent) => void) & { cancel: () => void; };
+    declare _trackSvg: Element | null;
+    declare _wheelHandler: ((event: WheelEvent) => void) | null | undefined;
     declare _wheelNode: any;
-    declare _wheelPointer: ((event: any) => [number, number]) | null | undefined;
-    declare _touchHandler: ((event: any) => void) | null | undefined;
+    declare _wheelPointer: ((event: Event) => [number, number]) | null | undefined;
+    declare _touchHandler: ((event: TouchEvent) => void) | null | undefined;
     declare _touchNode: any;
     declare _suppressClick: boolean | undefined;
-    declare _modifierHover: { px: number; py: number; onEvent: (e: any) => void; } | null | undefined;
+    declare _modifierHover: { px: number; py: number; onEvent: (e: GestureEvent) => void; } | null | undefined;
     declare _modifierKey: ((event: KeyboardEvent) => void) | null | undefined;
-    declare _pressHandler: ((event: any) => void) | undefined;
+    declare _pressHandler: ((event: PointerEvent) => void) | undefined;
 
   constructor() {
     // Set by the renderer each frame.
@@ -89,7 +95,7 @@ export class SvgGestures {
     // One pointer-tracking throttle for the renderer's life: a `pointerleave`
     // must be able to cancel a move reported before the last render.
     this._trackPointer = null;
-    this._track = frameThrottle((event: any) => {
+    this._track = frameThrottle((event: PointerEvent) => {
       if (!this._trackPointer) return;
       const [px, py] = this._trackPointer(event);
       this._emit({ type: "pointermove", x: px, y: py, rawEvent: event });
@@ -100,7 +106,7 @@ export class SvgGestures {
    * Remove every gesture listener: on the window, the svg and the drawn nodes.
    * @param g the scene group, or null before the first frame
    */
-  _unbindGestures(g: any) {
+  _unbindGestures(g: Drawn | null) {
     this._abortPlaneGesture();
     this._unwatchModifiers();
     this._unwatchMarkModifiers();
@@ -136,14 +142,14 @@ export class SvgGestures {
   }
 
   /** Open the inline text editor on `d`. The renderer provides it. */
-  _editText(_event: any, _d: any) {}
+  _editText(_event: MouseEvent, _d: FeatureNode) {}
 
   /** The topmost typable node under a press on the plane, or null. */
-  _typableAt(event: any): any {
+  _typableAt(event: MouseEvent): FeatureNode | null {
     // Only under a raised plane: otherwise a press on the plane is on empty space.
     if (!this._planeRaised || !this._sceneG || event.clientX == null) return null;
     // The plane takes the marks' pointer events, so test their boxes; the last drawn is on top.
-    let found: any = null;
+    let found: FeatureNode | null = null;
     this._sceneG.selectAll(".mark, .mark-hit, .mark-line").each(function (n: any, i: number, group: any) {
       // A path's box is not its shape.
       if (!n || !n.editText || n.locked || n.type === "path") return;
@@ -161,15 +167,15 @@ export class SvgGestures {
    *   lowered plane too, so the engine can ask it for the cursor
    */
   _bindPlaneGestures(
-      plane: any,
-      pointer: (event: any) => [number, number],
-      onEvent: (e: any) => void,
+      plane: Drawn,
+      pointer: (event: Event) => [number, number],
+      onEvent: (e: GestureEvent) => void,
       planeOnTop: boolean,
       planeGated: boolean = false,
   ) {
     this._planeRaised = planeOnTop;
     plane
-      .on("click", (event: any) => {
+      .on("click", (event: MouseEvent) => {
         // Swallow the native click that follows a plane drag.
         if (this._suppressClick) {
           this._suppressClick = false;
@@ -178,7 +184,7 @@ export class SvgGestures {
         const [px, py] = pointer(event);
         onEvent({ type: "click", x: px, y: py, reach: this._pressReach, rawEvent: event });
       })
-      .on("dblclick", (event: any) => {
+      .on("dblclick", (event: MouseEvent) => {
         // A raised plane covers the marks: a typable one beneath still types.
         const typed = this._typableAt(event);
         if (typed) {
@@ -196,12 +202,12 @@ export class SvgGestures {
       if (planeGated) {
         // Hover only: a lowered plane's press is the native click.
         plane
-          .on("pointermove", (event: any) => {
+          .on("pointermove", (event: PointerEvent) => {
             const [px, py] = pointer(event);
             this._watchModifiers(px, py, onEvent);
             onEvent({ type: "hover", x: px, y: py, rawEvent: event });
           })
-          .on("pointerleave", (event: any) => {
+          .on("pointerleave", (event: PointerEvent) => {
             this._unwatchModifiers();
             onEvent({ type: "hoverout", rawEvent: event });
           });
@@ -217,7 +223,7 @@ export class SvgGestures {
     this._planeNode = plane.node();
 
     plane
-      .on("pointerdown", (event: any) => {
+      .on("pointerdown", (event: PointerEvent) => {
         // Only the primary button starts a gesture; a right-press is the page's.
         if (event.pointerType === "mouse" && event.button !== 0) return;
         const [px, py] = pointer(event);
@@ -233,14 +239,14 @@ export class SvgGestures {
         // listeners track the gesture instead.
         this._trackPlaneGesture();
       })
-      .on("pointermove", (event: any) => {
+      .on("pointermove", (event: PointerEvent) => {
         // During a gesture the window handler owns movement.
         if (this._planeGesture) return;
         const [px, py] = pointer(event);
         this._watchModifiers(px, py, onEvent);
         onEvent({ type: "hover", x: px, y: py, rawEvent: event });
       })
-      .on("pointerleave", (event: any) => {
+      .on("pointerleave", (event: PointerEvent) => {
         this._unwatchModifiers();
         if (!this._planeGesture) onEvent({ type: "hoverout", rawEvent: event });
       });
@@ -250,7 +256,7 @@ export class SvgGestures {
    * Re-report the plane hover when a modifier key changes under a still pointer,
    * so `when`-gated edits re-arbitrate. Bound only while over the plane.
    */
-  _watchModifiers(px: number, py: number, onEvent: (e: any) => void) {
+  _watchModifiers(px: number, py: number, onEvent: (e: GestureEvent) => void) {
     this._modifierHover = { px, py, onEvent };
     if (this._modifierKey || typeof window === "undefined") return;
     this._modifierKey = (event: KeyboardEvent) => {
@@ -266,7 +272,7 @@ export class SvgGestures {
    * Over a `gated` node, re-report its hover when a modifier key changes, so
    * the engine asks its edits' `when` again (Alt over a mark → `copy`).
    */
-  _watchMarkModifiers(node: any, onEvent: (e: any) => void) {
+  _watchMarkModifiers(node: FeatureNode, onEvent: (e: GestureEvent) => void) {
     this._markModifierNode = node;
     if (this._markModifierKey || typeof window === "undefined") return;
     this._markModifierKey = (event: KeyboardEvent) => {
@@ -298,9 +304,9 @@ export class SvgGestures {
    * that follow it. Bound only when `tracksPointer`; not a gesture.
    */
   _bindPointerTracking(
-      svg: any,
-      pointer: (event: any) => [number, number],
-      onEvent: (e: any) => void,
+      svg: Drawn,
+      pointer: (event: Event) => [number, number],
+      onEvent: (e: GestureEvent) => void,
       tracks: boolean,
   ) {
     const node = svg.node();
@@ -322,9 +328,9 @@ export class SvgGestures {
     const report = this._track;
     // A press reports too: a finger has no hover, so a tap shows what is under it.
     svg
-      .on("pointermove.track", (event: any) => report(event))
-      .on("pointerdown.track", (event: any) => report(event))
-      .on("pointerleave.track", (event: any) => {
+      .on("pointermove.track", (event: PointerEvent) => report(event))
+      .on("pointerdown.track", (event: PointerEvent) => report(event))
+      .on("pointerleave.track", (event: PointerEvent) => {
         // A lifted finger leaves at once; a move still waiting for its frame must not bring the guide back.
         report.cancel();
         this._emit({ type: "pointerleave", rawEvent: event });
@@ -335,7 +341,7 @@ export class SvgGestures {
    * Report the wheel as a `wheel` gesture, deltas in pixels. Bound (and page
    * scroll prevented) only when an active edit listens.
    */
-  _bindWheel(svg: any, pointer: (event: any) => [number, number], onEvent: (e: any) => void, wants: boolean) {
+  _bindWheel(svg: Drawn, pointer: (event: Event) => [number, number], onEvent: (e: GestureEvent) => void, wants: boolean) {
     const node = svg.node();
     if (!node) return;
     if (!wants) {
@@ -352,7 +358,7 @@ export class SvgGestures {
     if (this._wheelHandler && this._wheelNode) {
       this._wheelNode.removeEventListener("wheel", this._wheelHandler);
     }
-    this._wheelHandler = (event: any) => {
+    this._wheelHandler = (event: WheelEvent) => {
       if (!this._wheelPointer) return;
       event.preventDefault();
       const [px, py] = this._wheelPointer(event);
@@ -382,13 +388,13 @@ export class SvgGestures {
    *   the chart still scrolls.
    * - Note each press's reach (a finger's, or 0), read by the plane events.
    */
-  _bindTouch(svg: any) {
+  _bindTouch(svg: Drawn) {
     const node = svg.node();
     if (!node || this._touchNode === node) return;
-    this._touchHandler = (event: any) => {
+    this._touchHandler = (event: TouchEvent) => {
       if (this._planeGesture && event.cancelable) event.preventDefault();
     };
-    this._pressHandler = (event: any) => {
+    this._pressHandler = (event: PointerEvent) => {
       this._pressReach = event.pointerType === "touch" ? this._measureReach() : 0;
     };
     this._touchNode = node;
@@ -402,8 +408,8 @@ export class SvgGestures {
    */
   _trackPlaneGesture() {
     if (this._planeTracking || typeof window === "undefined") return;
-    const move = (event: any) => this._planeMoved(event);
-    const end = (event: any) => this._planeReleased(event);
+    const move = (event: PointerEvent) => this._planeMoved(event);
+    const end = (event: PointerEvent) => this._planeReleased(event);
     this._planeTracking = { move, end };
     // Capture phase, so this sees the release before anything else on the page.
     window.addEventListener("pointermove", move, true);
@@ -426,7 +432,7 @@ export class SvgGestures {
     this._planeGesture = null;
   }
 
-  _planeMoved(event: any) {
+  _planeMoved(event: PointerEvent) {
     const gesture = this._planeGesture;
     if (!gesture || !this._planePointer || !this._onEvent) return;
     if (gesture.pointerId != null && event.pointerId !== gesture.pointerId) return;
@@ -454,7 +460,7 @@ export class SvgGestures {
     }
   }
 
-  _planeReleased(event: any) {
+  _planeReleased(event: PointerEvent) {
     const gesture = this._planeGesture;
     if (!gesture) return this._releasePlaneTracking();
     if (gesture.pointerId != null && event.pointerId !== gesture.pointerId) return;
@@ -475,7 +481,7 @@ export class SvgGestures {
     }
   }
 
-  _pointerOverPlane(event: any): boolean {
+  _pointerOverPlane(event: PointerEvent): boolean {
     const node = this._planeNode;
     if (!node || typeof node.getBoundingClientRect !== "function") return false;
     const r = node.getBoundingClientRect();
@@ -497,18 +503,18 @@ export class SvgGestures {
    * - enter and leave report hover. They do not paint: the engine resolves the
    *   `hovered` effect and returns it as `node.effectStyle`.
    */
-  _makeHandlers(onEvent: (e: any) => void) {
-    const pointer = (event: any) => d3.pointer(event, this._sceneG.node());
+  _makeHandlers(onEvent: (e: GestureEvent) => void) {
+    const pointer = (event: Event) => d3.pointer(event, this._sceneG!.node());
     // A `gated` node (an edit with a `when`) reports hover even with the
     // `hovered` effect off: its cursor follows the keys held over it.
-    const hovers = (d: any) => !!d && ((this._hoverOn && (d.editable || d.hoverable)) || !!d.gated);
+    const hovers = (d: FeatureNode) => !!d && ((this._hoverOn && (d.editable || d.hoverable)) || !!d.gated);
     return {
       // d3.drag suppresses the click after a real drag.
-      click: (event: any, d: any) => {
+      click: (event: MouseEvent, d: FeatureNode) => {
         const [px, py] = pointer(event);
         onEvent({ type: "click", x: px, y: py, node: d, rawEvent: event });
       },
-      dblclick: (event: any, d: any) => {
+      dblclick: (event: MouseEvent, d: FeatureNode) => {
         // Also keeps dblclick from racing a dragstart on the same mark.
         event.preventDefault();
         event.stopPropagation();
@@ -521,26 +527,26 @@ export class SvgGestures {
         const [px, py] = pointer(event);
         onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
       },
-      keydown: (event: any, d: any) => {
+      keydown: (event: KeyboardEvent, d: FeatureNode) => {
         const gesture = keyGesture(event, d);
         if (gesture) onEvent(gesture);
       },
-      enter: (event: any, d: any) => {
+      enter: (event: PointerEvent, d: FeatureNode) => {
         if (!hovers(d)) return;
         if (d.gated) this._watchMarkModifiers(d, onEvent);
         onEvent({ type: "pointerover", node: d, rawEvent: event });
       },
       // Over a node that only answers hover, the cursor shows what a press reaches.
-      move: (event: any, d: any) => {
+      move: (event: PointerEvent, d: FeatureNode) => {
         const scene = this._drawn;
         if (!d || d.editable || !d.hoverable || !scene || !this._sceneG) return;
         if (d.effectStyle && d.effectStyle.cursor != null) return;
         const [x, y] = pointer(event);
-        const el = event.currentTarget;
+        const el = event.currentTarget as Element & { __beneath?: string };
         el.__beneath = cursorBeneath(scene.children, scene.clip, x, y, scene.planeCursor);
         writeStyle(el, "cursor", el.__beneath);
       },
-      leave: (event: any, d: any) => {
+      leave: (event: PointerEvent, d: FeatureNode) => {
         this._unwatchMarkModifiers();
         if (hovers(d)) onEvent({ type: "pointerout", node: d, rawEvent: event });
       },
@@ -554,8 +560,8 @@ export class SvgGestures {
    * The focus attributes follow the datum, so they are written each frame.
    * @returns sel
    */
-  _wire(sel: any, keys: boolean = true): any {
-    const fresh = sel.filter((_d: any, i: number, nodes: any) => nodes[i].__wired !== this);
+  _wire(sel: Drawn, keys: boolean = true): any {
+    const fresh = sel.filter((_d: FeatureNode, i: number, nodes: any) => nodes[i].__wired !== this);
     if (!fresh.empty()) {
       const h = this._handlers;
       fresh
@@ -571,7 +577,7 @@ export class SvgGestures {
     }
     if (keys) {
       const outline = this._focusOutline ? null : "none";
-      sel.each((d: any, i: number, nodes: any) => {
+      sel.each((d: FeatureNode, i: number, nodes: any) => {
         const el = nodes[i];
         const { tabindex, role, label } = focusAttrs(d);
         writeAttr(el, "tabindex", tabindex);
@@ -589,15 +595,15 @@ export class SvgGestures {
    * stroke so undo steps back a whole drag. Grab feedback is the engine's
    * `grabbed` effect, not painted here. clickDistance lets a small move still click.
    */
-  _makeDrag(onEvent: (e: any) => void): any {
+  _makeDrag(onEvent: (e: GestureEvent) => void): any {
     return d3
-      .drag()
+      .drag<Element, FeatureNode>()
       // A finger wobbles more than a mouse, so a tap may move further and stay a click.
       .clickDistance(hasTouch() ? TOUCH_TAP_DISTANCE : CLICK_DISTANCE)
       // Subject is the pointer, not the datum: the default subject offsets a rect
       // drag by its top-left. `event.x/y` is the pointer in scene coordinates.
-      .subject((event: any) => ({ x: event.x, y: event.y }))
-      .on("start", (event: any, d: any) => {
+      .subject((event: DragEvent) => ({ x: event.x, y: event.y }))
+      .on("start", (event: DragEvent, d: FeatureNode) => {
         this._markDragLive = true;
         this._held = d;
         onEvent({
@@ -609,7 +615,7 @@ export class SvgGestures {
         });
         this._showHeld();
       })
-      .on("drag", (event: any, d: any) => {
+      .on("drag", (event: DragEvent, d: FeatureNode) => {
         // No button held: the release was missed (let go outside the window).
         // End the stroke here; d3's own `end` is then a no-op.
         const src = event.sourceEvent;
@@ -627,7 +633,7 @@ export class SvgGestures {
           rawEvent: event.sourceEvent,
         });
       })
-      .on("end", (event: any, d: any) => {
+      .on("end", (event: DragEvent, d: FeatureNode) => {
         this._endMarkDrag(onEvent, event, d);
       });
   }
@@ -659,7 +665,7 @@ export class SvgGestures {
   }
 
   /** Close a mark drag exactly once (real release or missed release). */
-  _endMarkDrag(onEvent: (e: any) => void, event: any, d: any) {
+  _endMarkDrag(onEvent: (e: GestureEvent) => void, event: DragEvent, d: FeatureNode) {
     if (!this._markDragLive) return;
     this._markDragLive = false;
     this._showHeld();

@@ -10,7 +10,7 @@
 import { warn, warnUnknownKeys } from './dev.ts';
 import { LOOK_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
 import { warnOptionValues } from './optionValues.ts';
-import type { Look } from '../types.ts';
+import type { FeatureNode, Look } from '../types.ts';
 
 const LOOK_SCOPES = ['marks', 'frame'];
 
@@ -87,7 +87,7 @@ export function resolveLooks(looks: any): Look[] {
  * everything but the background (axes, grids, legends, titles), guides and
  * effect overlays.
  */
-export function inScope(node: any, scope: 'marks' | 'frame'): boolean {
+export function inScope(node: FeatureNode, scope: 'marks' | 'frame'): boolean {
     if (scope === 'frame') return true;
     return !node.background && !node.guide && !node.effect;
 }

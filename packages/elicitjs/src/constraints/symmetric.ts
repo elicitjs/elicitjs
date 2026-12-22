@@ -1,6 +1,6 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { acceptsAll, movedFields, numOf, shifted, proposedRows } from './shared.ts';
-import type { Constraint } from '../types.ts';
+import type { Constraint, Datum } from '../types.ts';
 
 // symmetric: when exactly one of a pair moves, sets the other to its mirror
 // about the centre column (`2·about − moved`). Does nothing if the centre moved.
@@ -21,7 +21,7 @@ export function symmetric(options: { field?: string[], about?: string, table?: s
     const [a, b] = pair;
 
     /** The mirrored partner when exactly one of the pair moved between `before` and `row`. */
-    const mirrored = (row: any, before: any): Record<string, any> | undefined => {
+    const mirrored = (row: Datum, before: Datum): Record<string, any> | undefined => {
         const moved = movedFields([a, b, about], row, before);
         if (moved.includes(about)) return undefined;
         const movedA = moved.includes(a), movedB = moved.includes(b);

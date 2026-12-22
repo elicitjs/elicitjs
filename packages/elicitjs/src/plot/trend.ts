@@ -29,7 +29,7 @@ import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, position
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, editReaches, lineSegment, segmentEnds, linePath, pathEnds, bends, valueAt, handleAt, edgeOf, dataX, GRIPS } from './trendGeometry.ts';
 import { checkOneOf } from '../edit/shared.ts';
-import type { FeatureNode, Mark, ScaleMap, TrendOptions } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap, TrendOptions } from '../types.ts';
 
 export function trend(options: TrendOptions = {}): Mark {
     const opts = normalizeMarkOptions(options, {
@@ -63,7 +63,7 @@ export function trend(options: TrendOptions = {}): Mark {
         ...positionalKeys(channels),
         // build() bails to [] without both continuous axes; this says why.
         requires: trendRequires(),
-        build(currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
             if (!scales.x || !scales.y) return [];
             // Unset: grips draw where an edit reaches the row. Read at build time,
             // since a composite merges edits into a part after the factory runs.
@@ -79,7 +79,7 @@ export function trend(options: TrendOptions = {}): Mark {
             const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor },
                 { fill: trendDefaults.fill });
 
-            currentData.forEach((d: any, i: number) => {
+            currentData.forEach((d: Datum, i: number) => {
                 // No intercept or slope: draw nothing.
                 if (missingValue(channels, 'intercept', d) || missingValue(channels, 'slope', d)) return;
                 const params = readParams(d, channels, scales, i, currentData);

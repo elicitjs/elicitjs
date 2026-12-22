@@ -4,6 +4,7 @@
 import { clamp } from "../core/util.ts";
 import { measureText, wrapText } from "../core/measure.ts";
 import { markCenter } from "../edit/shared.ts";
+import type { FeatureNode, GestureEvent, Theme } from '../types.ts';
 
 // Room around the frame for its focus ring, which a foreignObject would clip.
 const RING = 3;
@@ -21,26 +22,26 @@ const PRESS_EVENTS = [
 /** What the editor needs of the renderer it types over. */
 export type EditorHost = {
     /** the chart's container, or null before the first frame */
-    container: () => any;
-    theme: () => any;
+    container: () => HTMLElement | null;
+    theme: () => Theme | null | undefined;
     /** the size of a text node that names none */
     fontSize: () => number;
     /** the drawing's own width, in scene px */
     span: () => { x0: number, x1: number } | null;
     /** the scene's nodes, as last drawn */
-    nodes: () => any[];
+    nodes: () => FeatureNode[];
     /** hide these text nodes and show the ones hidden before */
-    hide: (labels: any[]) => void;
+    hide: (labels: FeatureNode[]) => void;
     /** the typography a text node is drawn in, or with null what text inherits */
-    type: (label: any | null) => { fontFamily?: string | null, fontStyle?: string | null, letterSpacing?: string | null };
+    type: (label: FeatureNode | null) => { fontFamily?: string | null, fontStyle?: string | null, letterSpacing?: string | null };
     /** make the element the editor lives in */
     mount: (doc: Document) => EditorMount;
-    emit: (event: any) => void;
+    emit: (event: GestureEvent) => void;
 };
 
 export type EditorMount = {
     /** holds the editor; its events never reach the chart */
-    element: any;
+    element: Element;
     /** what the field goes in */
     root: HTMLElement;
     /** put the element over a box in scene px, turned by math degrees about a point */
@@ -49,7 +50,7 @@ export type EditorMount = {
 };
 
 /** @param n is it drawn with the marks, where a press can reach it? */
-const isMark = (n: any) => !!n && !n.background && !n.guide && !n.effect;
+const isMark = (n: FeatureNode) => !!n && !n.background && !n.guide && !n.effect;
 
 /**
  * The text nodes drawn for `d`, which the editor covers while it is open: a
@@ -57,7 +58,7 @@ const isMark = (n: any) => !!n && !n.background && !n.guide && !n.effect;
  * glyph (a sticker's text over its box, a link's label).
  * @param nodes the scene's nodes
  */
-function labelsOf(nodes: any[], d: any): any[] {
+function labelsOf(nodes: FeatureNode[], d: FeatureNode): FeatureNode[] {
   const all = nodes.filter((n) => {
     if (!n || n.type !== "text") return false;
     // A text node is its own label. `category` tells an axis's labels apart.
@@ -81,7 +82,7 @@ function labelsOf(nodes: any[], d: any): any[] {
  * replaces the node, so the editor follows the box as it resizes.
  * @param nodes the scene's nodes
  */
-function drawnNow(nodes: any[], d: any): any {
+function drawnNow(nodes: FeatureNode[], d: FeatureNode): FeatureNode {
   if (nodes.includes(d)) return d;
   return nodes.find((n) => isMark(n) && n.editText
     && n.featureId === d.featureId && n.index === d.index && n.type === d.type
@@ -94,7 +95,7 @@ function drawnNow(nodes: any[], d: any): any {
  * in the same glyph.
  * @param nodes the scene's nodes
  */
-export function typableOf(nodes: any[], d: any): any | null {
+export function typableOf(nodes: FeatureNode[], d: FeatureNode): FeatureNode | null {
   if (!d) return null;
   if (d.editText) return d;
   if (d.editable || !d.hoverable || !d.glyph || d.index == null) return null;
@@ -121,7 +122,7 @@ export class TextEditor {
   }
 
   /** Open on a node with `editText`. */
-  open(event: any, d: any) {
+  open(event: MouseEvent, d: FeatureNode) {
     openField(this, event, d);
   }
 
@@ -149,7 +150,7 @@ export class TextEditor {
  *   The press outside does nothing else. Esc cancels and drops the draft.
  * @param d the node
  */
-function openField(editing: TextEditor, event: any, d: any) {
+function openField(editing: TextEditor, event: MouseEvent, d: FeatureNode) {
   if (!d || !d.editText) return;
   const { host } = editing;
   const container = host.container();
@@ -159,14 +160,14 @@ function openField(editing: TextEditor, event: any, d: any) {
   // Only one editor at a time.
   if (editing.live) editing.live.dispose();
 
-  const theme = host.theme() || {};
+  const theme: Partial<Theme> = host.theme() || {};
   const accent = theme.accent || "#2563eb";
   const doc = container.ownerDocument;
 
   // The node and its label as drawn now. Both change while typing.
   let node = d;
   let labels = labelsOf(host.nodes(), d);
-  const textOf = () => labels[0] || (node.type === "text" ? node : {});
+  const textOf = (): Partial<FeatureNode> => labels[0] || (node.type === "text" ? node : {});
   const t = textOf();
 
   // The typography comes from the text being replaced, as the browser drew it.
@@ -181,10 +182,10 @@ function openField(editing: TextEditor, event: any, d: any) {
   const scroll = d.editOverflow === "scroll";
 
   // Box: `editBox`, else a rect's own box. Neither: the text itself.
-  const boxOf = (n: any) =>
+  const boxOf = (n: FeatureNode) =>
     n.editBox ||
     (n.type === "rect" && n.width != null
-      ? { x: n.x, y: n.y, width: n.width, height: Math.max(0, n.height) }
+      ? { x: n.x!, y: n.y!, width: n.width, height: Math.max(0, n.height!) }
       : null);
   // A rect is the box its text lives in; `editBox` only says where to type.
   const inRect = !d.editBox && d.type === "rect" && d.width != null;
@@ -193,7 +194,7 @@ function openField(editing: TextEditor, event: any, d: any) {
   // Anything else grows along its line.
   const wrapAt = (): number | null => {
     const tw = textOf().wrapWidth;
-    if (Number.isFinite(tw) && tw > 0) return tw;
+    if (Number.isFinite(tw) && tw! > 0) return tw!;
     const box = boxOf(node);
     if (inRect && box) return Math.max(size, box.width - 2 * padOf(box));
     return null;
@@ -210,7 +211,7 @@ function openField(editing: TextEditor, event: any, d: any) {
     : "transparent";
 
   const mount = host.mount(doc);
-  const style = (el: any, css: Record<string, string | null>) => {
+  const style = (el: HTMLElement, css: Record<string, string | null>) => {
     for (const [name, v] of Object.entries(css)) if (v != null) el.style.setProperty(name, v);
     return el;
   };
@@ -297,10 +298,10 @@ function openField(editing: TextEditor, event: any, d: any) {
     const labelled = tt && tt.x != null && tt.y != null
       && (!box || (tt.x >= box.x - size && tt.x <= box.x + box.width + size
         && tt.y >= box.y - size && tt.y <= box.y + box.height + size));
-    const ax = labelled ? tt.x
+    const ax = labelled ? tt.x!
       : box ? (anchor === "start" ? box.x + 3 : anchor === "end" ? box.x + box.width - 3 : box.x + box.width / 2)
-        : node.x;
-    const ay = labelled ? tt.y : box ? box.y + box.height / 2 : node.y;
+        : node.x!;
+    const ay = labelled ? tt.y! : box ? box.y + box.height / 2 : node.y!;
     const lineAnchor = labelled ? tt.lineAnchor || (tt.dominantBaseline ? "middle" : null) : "middle";
     // Scroll keeps the field inside the box: as many lines as the box holds.
     let h = full;
@@ -350,7 +351,7 @@ function openField(editing: TextEditor, event: any, d: any) {
     const pivot = node.angle && node.type !== "path" ? markCenter(node) : null;
     mount.place(
       { x: x0 - RING, y: y0 - RING, width: x1 - x0 + 2 * RING, height: y1 - y0 + 2 * RING },
-      pivot ? { angle: node.angle, cx: pivot.cx, cy: pivot.cy } : null,
+      pivot ? { angle: node.angle!, cx: pivot.cx, cy: pivot.cy } : null,
     );
     style(root, { width: x1 - x0 + "px", height: y1 - y0 + "px" });
     style(frame, {
@@ -435,7 +436,7 @@ function openField(editing: TextEditor, event: any, d: any) {
     onEvent({ type: "draft", node: d, value: field.value });
     if (!done) layout();
   });
-  field.addEventListener("keydown", (e: any) => {
+  (field as HTMLElement).addEventListener("keydown", (e: KeyboardEvent) => {
     e.stopPropagation();
     // Enter that picks an IME candidate is not a commit.
     if (e.isComposing) return;
@@ -476,14 +477,14 @@ function openField(editing: TextEditor, event: any, d: any) {
  * @param host the chart's container
  * @returns release
  */
-function guardPresses(editing: TextEditor, host: any, editorNode: any, commit: () => void): () => void {
+function guardPresses(editing: TextEditor, host: HTMLElement, editorNode: Element, commit: () => void): () => void {
   const win = host && host.ownerDocument && host.ownerDocument.defaultView;
   if (!win) return () => {};
   let swallowing = false;
   let pressed = false;
   let at: { x: number, y: number } | null = null;
   let lastUp = 0;
-  let timer: any = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const now = () => Date.now();
   const release = () => {
     for (const type of PRESS_EVENTS) win.removeEventListener(type, onPress, true);
@@ -539,13 +540,13 @@ function guardPresses(editing: TextEditor, host: any, editorNode: any, commit: (
  * keystroke. A scroll that follows within a moment is the caret's reveal, and
  * is put back.
  */
-function holdScroll(host: any) {
+function holdScroll(host: HTMLElement) {
   const win = host && host.ownerDocument && host.ownerDocument.defaultView;
-  let noted: [any, number, number][] = [];
+  let noted: [Element | Window, number, number][] = [];
   let until = 0;
   const put = () => {
     for (const [el, x, y] of noted) {
-      const at = el === win ? [win.scrollX, win.scrollY] : [el.scrollLeft, el.scrollTop];
+      const at = el === win ? [win.scrollX, win.scrollY] : [(el as Element).scrollLeft, (el as Element).scrollTop];
       if (at[0] !== x || at[1] !== y) el.scrollTo({ left: x, top: y, behavior: "instant" });
     }
   };

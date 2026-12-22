@@ -5,7 +5,7 @@ import { move } from '../edit/index.ts';
 import { clamp, snap } from '../constraints/index.ts';
 import { defineWidget } from './shared.ts';
 import { barWidget } from './bar.ts';
-import type { ElicitSpec, ThermometerOptions } from '../types.ts';
+import type { Constraint, ElicitSpec, ThermometerOptions } from '../types.ts';
 
 export const thermometer: (opts?: ThermometerOptions) => ElicitSpec = defineWidget('thermometer', (opts, look) => {
     const {
@@ -19,7 +19,7 @@ export const thermometer: (opts?: ThermometerOptions) => ElicitSpec = defineWidg
         stage
     } = opts;
 
-    const constraints: any[] = [clamp({ min: domain[0], max: domain[1], field: 'value' })];
+    const constraints: Constraint[] = [clamp({ min: domain[0], max: domain[1], field: 'value' })];
     if (step) constraints.push(snap({ field: 'value', step, origin: domain[0] }));
 
     return barWidget({

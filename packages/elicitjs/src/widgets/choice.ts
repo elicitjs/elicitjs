@@ -6,7 +6,7 @@ import { unique, count } from '../constraints/index.ts';
 import { options as optionsGuide, prompt } from './theme.ts';
 import { defineWidget, tileLayout } from './shared.ts';
 import { answerMark } from './parts.ts';
-import type { ElicitSpec, MultipleChoiceOptions, ScaleSpec } from '../types.ts';
+import type { Constraint, ElicitSpec, MultipleChoiceOptions, ScaleSpec } from '../types.ts';
 
 export const multipleChoice: (opts?: MultipleChoiceOptions) => ElicitSpec = defineWidget('multipleChoice', (opts, look) => {
     const {
@@ -21,7 +21,7 @@ export const multipleChoice: (opts?: MultipleChoiceOptions) => ElicitSpec = defi
     } = opts;
     const { t, design } = look;
 
-    const constraints: any[] = [unique({ field: 'choice', strategy: 'reject' })];
+    const constraints: Constraint[] = [unique({ field: 'choice', strategy: 'reject' })];
     if (maxChoices !== Infinity) constraints.push(count({ max: maxChoices, strategy: 'reject' }));
 
     // The design says whether the options stack as a list or run in a row.

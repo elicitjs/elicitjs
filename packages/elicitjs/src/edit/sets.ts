@@ -14,8 +14,8 @@ import { fieldsOf, tableNamed } from '../core/schema.ts';
 import { warn } from '../core/dev.ts';
 import type { SetsSpec } from '../core/sets.ts';
 import type {
-    Edit, EditContext, NodeBoxRule, SetsDropEditOptions, SetsIntersectEditOptions, SetsLeaveEditOptions,
-    SetsToggleEditOptions, SetsUnionEditOptions,
+    Datum, Edit, EditContext, NodeBoxRule, Schema, SetsDropEditOptions, SetsIntersectEditOptions,
+    SetsLeaveEditOptions, SetsToggleEditOptions, SetsUnionEditOptions,
 } from '../types.ts';
 
 /**
@@ -26,9 +26,9 @@ import type {
  */
 export function containersAt(
     point: { x: number, y: number },
-    rows: any[],
+    rows: Datum[],
     nodeBox: NodeBoxRule,
-    setsContains: ((row: any, i: number, rows: any[]) => boolean) | null | undefined,
+    setsContains: ((row: Datum, i: number, rows: Datum[]) => boolean) | null | undefined,
     off: Set<number> = new Set(),
 ): number[] {
     const out: number[] = [];
@@ -50,7 +50,7 @@ export function containersAt(
  * preserving existing rows for kept sets and minting new ones for added sets.
  */
 export function setMembershipRows(
-    ctx: { data: any[], schema?: any, channels?: any[], pointer?: any },
+    ctx: { data: Datum[], schema?: Schema, channels?: any[], pointer?: any },
     specM: SetsSpec,
     memberId: any,
     nextSetKeys: any[],
@@ -166,7 +166,7 @@ export function leave(options: SetsLeaveEditOptions = {}): Edit {
 }
 
 /** Resolve a set row index from either a set key or row index on an event. */
-function resolveNodeIndex(nodeRows: any[], specM: SetsSpec, keyVal: any, idxVal: any): number {
+function resolveNodeIndex(nodeRows: Datum[], specM: SetsSpec, keyVal: any, idxVal: any): number {
     if (typeof idxVal === 'number' && idxVal >= 0 && idxVal < nodeRows.length) return idxVal;
     if (keyVal !== undefined && keyVal !== null) {
         return nodeRows.findIndex((r) => r && r[specM.key] === keyVal);
@@ -188,7 +188,7 @@ function setKeysFor(
     if (!specM) return null;
     const nodeRows = (ctx.tables || {})[specM.nodes] || [];
     const keys: any[] = [];
-    nodeRows.forEach((row: any, i: number) => {
+    nodeRows.forEach((row: Datum, i: number) => {
         if (!row || i === excludeIdx) return;
         if (ctx.setsContains && !ctx.setsContains(row, i, nodeRows)) return;
         const k = row[specM.key];

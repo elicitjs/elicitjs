@@ -5,9 +5,10 @@ import { setsProblems } from '../sets.ts';
 import { applyConstraint } from '../../constraints/define.ts';
 import { constraintLabel, describe } from '../guards.ts';
 import { warn, joinPath } from '../dev.ts';
-import type { Actor, Constraint, Edit, SchemaSpec } from '../../types.ts';
+import type { Actor, Constraint, Datum, Edit, ScaleMap, SchemaSpec } from '../../types.ts';
 import type { DataState, DatasetSpec } from '../dataset.ts';
 import type { NestingSpec } from '../hierarchy.ts';
+import type { Feature } from './types.ts';
 
 /**
  * The dataset's accessors: which table a feature draws and an edit writes,
@@ -25,14 +26,14 @@ export function createTables(
     const { spec, schemaSpec, seedSchemaSpec } = deps;
 
     // The one table a feature draws.
-    const tableOf = (feature: any): any[] => state.tables[feature.table] || [];
+    const tableOf = (feature: Feature): any[] => state.tables[feature.table] || [];
     // A table as an edit's or a constraint's `table` gives it (`tableNamed` in
     // core/schema.ts). Undefined when it names none.
     const tableNamed = (named: any): string | undefined => namedTable(schemaSpec, named).table;
     const declaredTables = (named: any) => namedTable(schemaSpec, named).why.replace(/\.$/, '');
     // The table an edit writes: its `table` (a role or a name), else its mark's
     // table. The one resolver, so computeEdit and runEdit can't disagree.
-    const targetTableOf = (feature: any, edit: Edit): string => {
+    const targetTableOf = (feature: Feature, edit: Edit): string => {
         if (!edit || edit.table == null) return feature.table;
         const found = tableNamed(edit.table);
         if (found) return found;
@@ -71,7 +72,7 @@ export function createTables(
             );
         }
     };
-    const isContextRow = (name: string, d: any): boolean =>
+    const isContextRow = (name: string, d: Datum): boolean =>
         !!(state.contextRows[name] && d && typeof d === 'object' && state.contextRows[name].has(d));
     // A table's rows minus context rows. The index-addressed API uses these
     // indices, so `getData()[i]` and `select(i)` name the same row.
@@ -116,9 +117,9 @@ export function createTables(
         seedCounts = {};
         for (const name of Object.keys(state.tables)) seedCounts[name] = state.tables[name].length;
     };
-    const lockPredicates: Record<string, ((d: any, i: number) => boolean) | null> = {};
+    const lockPredicates: Record<string, ((d: Datum, i: number) => boolean) | null> = {};
     const lockConstraints: Record<string, Constraint | null> = {};
-    const isLockedIn = (name: string, actor: Actor = 'person'): ((d: any, i: number) => boolean) | null => {
+    const isLockedIn = (name: string, actor: Actor = 'person'): ((d: Datum, i: number) => boolean) | null => {
         const key = `${name}\0${actor}`;
         if (!(key in lockPredicates)) {
             // Context rows are locked too. `contextRows` is read live; setData and undo rebuild it.
@@ -200,8 +201,8 @@ export function createTables(
      */
     const checkRows = (
         table: string,
-        rows: any[],
-        context: { activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]>, actor?: Actor } = {},
+        rows: Datum[],
+        context: { activeIndex?: number | null, field?: string, fields?: string[], scales?: ScaleMap, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]>, actor?: Actor } = {},
         extra: Constraint[] = [],
     ): any[] | null => {
         const actor = context.actor || 'person';
@@ -241,7 +242,7 @@ export function createTables(
             seedSchema: seedSchemaSpec ? fieldsOf(seedSchemaSpec, table) : undefined,
             schemaSpec,
             locked: isLockedIn(table, actor),
-            isContext: (d: any) => isContextRow(table, d),
+            isContext: (d: Datum) => isContextRow(table, d),
         };
         let out = rows;
         const before = state.tables[table] || [];

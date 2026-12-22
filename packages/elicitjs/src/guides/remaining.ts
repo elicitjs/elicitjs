@@ -10,13 +10,13 @@ import { resolveGuideOptions, warnUnknownGuideOptions, guideLabelSize } from './
 import { resolveFormat } from '../core/format.ts';
 import { warn } from '../core/dev.ts';
 import { collectEdits, resolveChannels } from '../edit/route.ts';
-import type { Guide } from '../types.ts';
+import type { Constraint, Guide } from '../types.ts';
 
 /**
  * The `maintainSum` constraint a guide reads its total from: the first with a
  * numeric `total` that names `field`, or names none. With no `field`, the first.
  */
-function sumConstraint(constraints: any[], field: string | undefined): any | null {
+function sumConstraint(constraints: Constraint[], field: string | undefined): any | null {
     for (const c of constraints || []) {
         // A constraint descriptor carries `type`, `options` and `field`.
         const spec = c as any;

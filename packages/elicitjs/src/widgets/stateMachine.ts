@@ -17,10 +17,10 @@ import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { placeFitting, toData } from './place.ts';
 import { COLORS, DIAGRAM, colorName, colorChannels, colorPaint, inkChannel } from './palette.ts';
-import type { Chart, ElicitSpec, StateMachineOptions, UiPart } from '../types.ts';
+import type { Chart, Datum, ElicitSpec, StateMachineOptions, UiPart } from '../types.ts';
 
 const KINDS = ['state', 'composite', 'initial', 'final', 'choice'];
-const is = (kind: string) => (d: any) => d.kind === kind;
+const is = (kind: string) => (d: Datum) => d.kind === kind;
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** A state's box, its text and its corners, in px. */
@@ -220,8 +220,8 @@ const build: (opts?: StateMachineOptions) => ElicitSpec = defineWidget('stateMac
                         fontSize: 12,
                         fontWeight: 600,
                         textAnchor: 'start',
-                        dx: (d: any) => -d.w / 2 + 14,
-                        dy: (d: any) => -d.h / 2 + 18,
+                        dx: (d: Datum) => -d.w / 2 + 14,
+                        dy: (d: Datum) => -d.h / 2 + 18,
                         edits: [drag, editText()],
                         channels: { text: { field: 'label' }, fill: titleInk },
                     }),

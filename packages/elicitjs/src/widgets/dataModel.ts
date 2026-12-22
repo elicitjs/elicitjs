@@ -13,10 +13,10 @@ import { measureText } from '../core/measure.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { DIAGRAM } from './palette.ts';
-import type { Chart, DataModelOptions, ElicitSpec, UiPart } from '../types.ts';
+import type { Chart, DataModelOptions, Datum, ElicitSpec, UiPart } from '../types.ts';
 
-const isTable = (d: any) => d.kind === 'table';
-const isField = (d: any) => d.kind === 'field';
+const isTable = (d: Datum) => d.kind === 'table';
+const isField = (d: Datum) => d.kind === 'field';
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** A table's name row and a field row, in px. */
@@ -145,7 +145,7 @@ const build: (opts?: DataModelOptions) => ElicitSpec = defineWidget('dataModel',
                         fontSize: 12,
                         fontWeight: 600,
                         fill: t.question,
-                        dy: (d: any) => -d.h / 2 + 16,
+                        dy: (d: Datum) => -d.h / 2 + 16,
                         edits: [drag, editText()],
                         channels: { text: { field: 'name' } },
                     }),
@@ -182,18 +182,18 @@ const build: (opts?: DataModelOptions) => ElicitSpec = defineWidget('dataModel',
                     text({
                         fontSize: 9, fontWeight: 700, textAnchor: 'middle',
                         fill: t.accent,
-                        dx: (d: any) => -d.w / 2 + 16,
+                        dx: (d: Datum) => -d.w / 2 + 16,
                         channels: { text: { field: 'key' } },
                     }),
                     text({
                         fontSize: 11, fill: t.question, textAnchor: 'start',
-                        dx: (d: any) => -d.w / 2 + 32,
+                        dx: (d: Datum) => -d.w / 2 + 32,
                         edits: [editText()],
                         channels: { text: { field: 'name' } },
                     }),
                     text({
                         fontSize: 10, fill: t.label, textAnchor: 'end',
-                        dx: (d: any) => d.w / 2 - 8,
+                        dx: (d: Datum) => d.w / 2 - 8,
                         edits: [editText()],
                         channels: { text: { field: 'type' } },
                     }),

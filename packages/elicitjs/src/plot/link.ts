@@ -44,7 +44,7 @@ import { isDirected, linksIn } from '../core/schema.ts';
 import { resolveFormat } from '../core/format.ts';
 import { warn } from '../core/dev.ts';
 import { clamp } from '../core/util.ts';
-import type { FeatureNode, Mark, MarkBuildContext, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, MarkBuildContext, ScaleMap, Theme } from '../types.ts';
 import type { EndAnchor, LinkEnds, LinkInput } from './linkEnds.ts';
 import type { LinkShape, LinkShapeOptions } from './linkGeometry.ts';
 import type { LabelMemo } from './linkLabels.ts';
@@ -91,7 +91,7 @@ const LABEL_BACKGROUND = '#ffffff';
  * sets it to its page on a transparent chart), else white. A plate and a hollow
  * marker are filled with it.
  */
-const backdropOf = (theme: any) => theme.background || theme.handleStroke || LABEL_BACKGROUND;
+const backdropOf = (theme: Theme) => theme.background || theme.handleStroke || LABEL_BACKGROUND;
 const LABEL_PADDING = 3;
 const LABEL_RADIUS = 3;
 const LABEL_OPACITY = 0.9;
@@ -273,7 +273,7 @@ function boundsOf(m: Marker, id: number, dir: { x: number, y: number }): RouteBo
  * @returns one signed bow per row, aligned by index
  */
 function separationBows(
-    rows: any[],
+    rows: Datum[],
     sourceField: string,
     targetField: string,
     directed: boolean | undefined,
@@ -282,7 +282,7 @@ function separationBows(
     const pairs: Map<string, number[]> = new Map();
     const seen: Map<string, number> = new Map();
 
-    const pairKey = (d: any) => {
+    const pairKey = (d: Datum) => {
         const a = String(d[sourceField]);
         const b = String(d[targetField]);
         return a < b ? `${a}\0${b}` : `${b}\0${a}`;
@@ -322,7 +322,7 @@ function separationBows(
  * Each self-loop's rank among the loops on its node (0, 1, …), or -1 for a non-loop,
  * so several loops on one node take different edges, then nest.
  */
-function loopRanks(rows: any[], sourceField: string, targetField: string): number[] {
+function loopRanks(rows: Datum[], sourceField: string, targetField: string): number[] {
     const count: Map<string, number> = new Map();
     return rows.map((d) => {
         if (!d || d[sourceField] == null || d[sourceField] !== d[targetField]) return -1;
@@ -426,7 +426,7 @@ export function link(options: any = {}): Mark {
         discreteScale: undefined,
 
         build: (
-            currentData: any[],
+            currentData: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
@@ -489,8 +489,8 @@ export function link(options: any = {}): Mark {
                 : null;
 
             // Identity -> node row, once per build rather than once per link.
-            const byKey: Map<any, { row: any, index: number }> = new Map();
-            join.rows.forEach((row: any, i: number) => {
+            const byKey: Map<any, { row: Datum, index: number }> = new Map();
+            join.rows.forEach((row: Datum, i: number) => {
                 const k = row ? row[join.keyField] : undefined;
                 if (k !== undefined && k !== null && !byKey.has(k)) byKey.set(k, { row, index: i });
             });
@@ -500,7 +500,7 @@ export function link(options: any = {}): Mark {
             let boxes: (LinkBox | null)[] | null = null;
             const declared: boolean[] = [];
             const recording = rule
-                ? (row: any, i: number, rows: any[]) => {
+                ? (row: Datum, i: number, rows: Datum[]) => {
                     const box = rule(row, i, rows);
                     declared[i] = !!box && [box.cx, box.cy, box.hw, box.hh].every(Number.isFinite);
                     return box;
@@ -518,7 +518,7 @@ export function link(options: any = {}): Mark {
 
             // No node mark and no position for any node: every end would fall at the
             // plot's middle. Say what is missing instead of drawing on one point.
-            const unplaced = !rule && join.rows.length > 0 && !join.rows.some((row: any, i: number) => row && (
+            const unplaced = !rule && join.rows.length > 0 && !join.rows.some((row: Datum, i: number) => row && (
                 Number.isFinite(encodeChannel(scales, nodeChannels, 'x', row, NaN, i, join.rows))
                 || Number.isFinite(encodeChannel(scales, nodeChannels, 'y', row, NaN, i, join.rows))));
             if (unplaced) {
@@ -543,7 +543,7 @@ export function link(options: any = {}): Mark {
                 : null;
 
             // The sides an end may use on a node with ports (port.ts decides), or null.
-            const portSides = (node: { row: any, index: number } | undefined, end: 'source' | 'target') => {
+            const portSides = (node: { row: Datum, index: number } | undefined, end: 'source' | 'target') => {
                 const sides = portsRule && node ? portSidesFor(portsRule(node.row, node.index, join.rows), end) : null;
                 return sides && sides.length ? sides : null;
             };
@@ -631,11 +631,11 @@ export function link(options: any = {}): Mark {
              * can, the other links' lines. A label with no room clear sits at its link's middle.
              */
             const placeTable = (shapes: ({ shape: LinkShape } | null)[], markers: RouteBox[]) => {
-                const labels: ({ node: any, plate: any, at: { x: number, y: number } | null } | null)[] = shapes.map(() => null);
+                const labels: ({ node: FeatureNode, plate: any, at: { x: number, y: number } | null } | null)[] = shapes.map(() => null);
                 if (!labelChannels) return labels;
                 const paths: [number, number][][] = [];
                 const sizes: { w: number, h: number }[] = [];
-                const pending: { index: number, node: any, cx: number, cy: number, ox: number, oy: number }[] = [];
+                const pending: { index: number, node: FeatureNode, cx: number, cy: number, ox: number, oy: number }[] = [];
                 shapes.forEach((built, index) => {
                     if (!built) return;
                     const { shape } = built;

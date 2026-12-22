@@ -1,7 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { nestingOf, treeOf } from '../core/hierarchy.ts';
 import { warnInvalid } from './shared.ts';
-import type { Constraint, ContainConstraintOptions } from '../types.ts';
+import type { Constraint, ContainConstraintOptions, Datum } from '../types.ts';
 
 // contain: pure-data invariant over a hierarchy's `nesting` table.
 //
@@ -33,7 +33,7 @@ export function contain(options: ContainConstraintOptions = {}): Constraint {
     const problems = (
         schemaSpec: any,
         tables: Record<string, any[]>,
-        nestRows: any[],
+        nestRows: Datum[],
         name?: string,
     ): { row: number, key: string }[] => {
         const nesting = schemaSpec ? nestingOf(schemaSpec, name) : null;

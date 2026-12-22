@@ -20,7 +20,7 @@ import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { placeFitting, toData } from './place.ts';
 import { COLORS, DIAGRAM, colorName, colorChannels, colorPaint, inkChannel, swatchOf } from './palette.ts';
-import type { Chart, ClassDiagramOptions, ElicitSpec, UiPart } from '../types.ts';
+import type { Chart, ClassDiagramOptions, Datum, ElicitSpec, UiPart } from '../types.ts';
 
 const STEREOTYPES = ['', 'interface', 'abstract', 'enum'];
 const KINDS = ['association', 'inheritance', 'realization', 'composition', 'aggregation', 'dependency'];
@@ -69,7 +69,7 @@ const linesOf = (v: any) => (Array.isArray(v) ? v.map(String).join('\n') : v == 
  * compartment's path ends with two bare points at the box's corners, so every
  * part is centred and scaled as the box is.
  */
-function geometry(d: any) {
+function geometry(d: Datum) {
     const stereo = d.stereotype ? `«${d.stereotype}»` : '';
     const label = String(d.label ?? '');
     const attrs = String(d.attributes ?? '');
@@ -116,7 +116,7 @@ function geometry(d: any) {
 
 /** Each row's geometry, measured once for each text it holds. */
 const cache: Map<string, ReturnType<typeof geometry>> = new Map();
-function geo(d: any) {
+function geo(d: Datum) {
     const key = `${d.stereotype}\u0000${d.label}\u0000${d.attributes}\u0000${d.methods}`;
     let g = cache.get(key);
     if (!g) {
@@ -198,7 +198,7 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
 
     const given = classes.map((c) => (typeof c === 'string' ? { label: c } : (c || {})));
     const ids = uniqueIds(given.map((c, i) => (c.id != null ? String(c.id) : slug(String(c.label ?? '')) || `class-${i + 1}`)));
-    const rows: any[] = given.map((c, i) => ({
+    const rows: Datum[] = given.map((c, i) => ({
         id: ids[i],
         label: String(c.label ?? ''),
         stereotype: STEREOTYPES.includes(c.stereotype as any) ? c.stereotype : '',
@@ -260,11 +260,11 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
         typing: any,
     ) => shape({
         id: `class/${part}`,
-        symbol: (d: any) => geo(d)[part],
+        symbol: (d: Datum) => geo(d)[part],
         strokeWidth: DIAGRAM.hairlineWidth,
         edits: [drag, typing],
         channels: {
-            size: { fn: (d: any) => geo(d).size, scale: null },
+            size: { fn: (d: Datum) => geo(d).size, scale: null },
             text: { field },
             ...paint,
         },
@@ -273,9 +273,9 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
         ...MEMBER,
         textAnchor: 'start',
         lineAnchor: 'top',
-        wrap: (d: any) => geo(d).inner,
-        dx: (d: any) => geo(d).left,
-        dy: (d: any) => geo(d)[top],
+        wrap: (d: Datum) => geo(d).inner,
+        dx: (d: Datum) => geo(d).left,
+        dy: (d: Datum) => geo(d)[top],
         channels: { text: { field }, fill: primaryInk },
     });
     /** A new class of each stereotype. */
@@ -283,7 +283,7 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
         name, gesture: 'commit',
         defaults: { label, stereotype, attributes: stereotype === 'interface' ? '' : '+ name: string', methods: '+ method(): void', color: 'none' },
     });
-    const draw = (d: any) => DRAW[(d.kind as keyof typeof DRAW)] || DRAW.association;
+    const draw = (d: Datum) => DRAW[(d.kind as keyof typeof DRAW)] || DRAW.association;
 
     return {
         width: W0,
@@ -348,13 +348,13 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
                 labelOpacity: 1,
                 channels: {
                     text: { field: 'label' },
-                    arrow: { fn: (d: any) => {
+                    arrow: { fn: (d: Datum) => {
                         const k = draw(d);
                         return k.source && k.target ? 'both' : k.source ? 'source' : k.target ? 'target' : 'none';
                     } },
-                    sourceArrow: { fn: (d: any) => draw(d).source || 'triangle' },
-                    targetArrow: { fn: (d: any) => draw(d).target || 'triangle' },
-                    strokeDash: { fn: (d: any) => (draw(d).dashed ? '5 4' : null), scale: null },
+                    sourceArrow: { fn: (d: Datum) => draw(d).source || 'triangle' },
+                    targetArrow: { fn: (d: Datum) => draw(d).target || 'triangle' },
+                    strokeDash: { fn: (d: Datum) => (draw(d).dashed ? '5 4' : null), scale: null },
                 },
                 edits: [
                     network.rewire({ name: 'rewire' }),
@@ -370,7 +370,7 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
                 parts: [
                     shape({
                         id: 'class/box',
-                        symbol: (d: any) => geo(d).box,
+                        symbol: (d: Datum) => geo(d).box,
                         strokeWidth: DIAGRAM.borderWidth,
                         edits: [
                             drag,
@@ -383,7 +383,7 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
                         ],
                         channels: {
                             ...body,
-                            size: { fn: (d: any) => geo(d).size, scale: null },
+                            size: { fn: (d: Datum) => geo(d).size, scale: null },
                             ports: { value: true, edit: network.connect({ name: 'link', table: 'relations', defaults: { kind: 'association', label: '', sourceMultiplicity: '', targetMultiplicity: '' } }) },
                         },
                     }),
@@ -392,18 +392,18 @@ const build: (opts?: ClassDiagramOptions) => ElicitSpec = defineWidget('classDia
                     compartment('meths', 'methods', plain, editText({ name: 'editMethods', multiline: true })),
                     text({
                         ...STEREO,
-                        dy: (d: any) => geo(d).stereoY,
-                        channels: { text: { fn: (d: any) => geo(d).stereo }, fill: secondaryInk },
+                        dy: (d: Datum) => geo(d).stereoY,
+                        channels: { text: { fn: (d: Datum) => geo(d).stereo }, fill: secondaryInk },
                     }),
                     text({
                         ...NAME,
                         lineAnchor: 'top',
-                        wrap: (d: any) => geo(d).inner,
-                        dy: (d: any) => geo(d).nameTop,
+                        wrap: (d: Datum) => geo(d).inner,
+                        dy: (d: Datum) => geo(d).nameTop,
                         channels: {
                             text: { field: 'label' },
                             fill: primaryInk,
-                            fontStyle: { fn: (d: any) => (d.stereotype === 'abstract' ? 'italic' : 'normal'), scale: null },
+                            fontStyle: { fn: (d: Datum) => (d.stereotype === 'abstract' ? 'italic' : 'normal'), scale: null },
                         },
                     }),
                     member('attributes', 'attrTop'),

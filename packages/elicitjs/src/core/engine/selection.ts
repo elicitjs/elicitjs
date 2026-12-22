@@ -2,12 +2,12 @@ import { fieldsOf } from '../schema.ts';
 import { sameValue } from '../../edit/shared.ts';
 import { warn } from '../dev.ts';
 import { rowKey } from '../util.ts';
-import type { RowRef, SchemaSpec } from '../../types.ts';
+import type { Datum, RowRef, SchemaSpec } from '../../types.ts';
 import type { DataState } from '../dataset.ts';
 
 // A unique scalar key follows a rewritten row even across surviving neighbours.
 // Ambiguous or structured keys need the span and sameValue rules below.
-function uniqueKeys(rows: any[], key: string) {
+function uniqueKeys(rows: Datum[], key: string) {
     const index: Map<any, number> = new Map();
     for (let i = 0; i < rows.length; i++) {
         const value = rows[i]?.[key];
@@ -20,7 +20,7 @@ function uniqueKeys(rows: any[], key: string) {
 
 // For ordinary flat records, sorted entries give the same equality as
 // sameValue. Leave values that JSON would erase or conflate to rowAfter.
-function flatKey(row: any) {
+function flatKey(row: Datum) {
     if (!row || typeof row !== 'object' || Array.isArray(row) || row instanceof Date) return null;
     const entries = [];
     for (const name of Object.keys(row).sort()) {
@@ -33,7 +33,7 @@ function flatKey(row: any) {
 }
 
 /** Match a copied, resized table by occurrence, including unselected duplicates. */
-function copiedPositions(before: any[], after: any[]) {
+function copiedPositions(before: Datum[], after: Datum[]) {
     const positions: Map<string, number[]> = new Map();
     for (let i = after.length - 1; i >= 0; i--) {
         const value = flatKey(after[i]);
@@ -101,8 +101,8 @@ export function createSelection(
      * @param key the table's key field
      */
     const rowAfter = (
-        before: any[],
-        after: any[],
+        before: Datum[],
+        after: Datum[],
         i: number,
         at: Map<any, number>,
         key: string | null,
@@ -123,8 +123,8 @@ export function createSelection(
         if (hi - lo === n - p - 1 && (!key || (after[slot] && sameValue(after[slot][key], row[key])))) return slot;
         // Rows came or went: find it by its key, else by its content.
         const match = key && row[key] != null
-            ? (d: any) => !!d && sameValue(d[key], row[key])
-            : (d: any) => sameValue(d, row);
+            ? (d: Datum) => !!d && sameValue(d[key], row[key])
+            : (d: Datum) => sameValue(d, row);
         // Among equal rows, the one in the same place.
         let rank = 0;
         for (let k = p + 1; k < i; k++) if (match(before[k])) rank++;
@@ -383,8 +383,8 @@ export function createSelection(
     const selectWhere = (where: any, value?: any, options?: any) => {
         if (typeof where === 'function' && options === undefined) options = value;
         const match = typeof where === 'function'
-            ? (d: any, i: number) => where(structuredClone(d), i)
-            : (d: any) => d && d[where] === value;
+            ? (d: Datum, i: number) => where(structuredClone(d), i)
+            : (d: Datum) => d && d[where] === value;
         const rows = reportedRows(schemaSpec.primary);
         if (options && options.all) {
             const hits = rows.map((d, i) => (match(d, i) ? i : -1)).filter((i) => i >= 0);

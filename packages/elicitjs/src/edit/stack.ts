@@ -12,7 +12,7 @@ import { stackLayout, stackFieldOf, stackOrder } from '../plot/stack.ts';
 import { pointerDegrees } from '../core/encoding.ts';
 import { warn } from '../core/dev.ts';
 import { clamp } from '../core/util.ts';
-import type { Edit, EditContext } from '../types.ts';
+import type { Datum, Edit, EditContext, FeatureNode } from '../types.ts';
 
 /** the span of the stack a gesture may land in */
 export type StackWindow = {
@@ -29,9 +29,9 @@ export type StackWindow = {
 };
 
 /** A segment body, not a boundary handle. */
-const isSegment = (node: any) => !!(node && node.stack && !node.edge);
+const isSegment = (node: FeatureNode | null | undefined) => !!(node && node.stack && !node.edge);
 /** A boundary handle between two segments. */
-const isBoundary = (node: any) => !!(node && node.edge && node.stack);
+const isBoundary = (node: FeatureNode | null | undefined) => !!(node && node.edge && node.stack);
 
 // The picks a stack edit takes. Each needs the node it acts on, which a direct
 // press and a driver that chooses a node both hand it.
@@ -81,7 +81,7 @@ function cumulativeAt(geometry: any, ctx: EditContext, win: StackWindow): number
 
 /** The live layout of the node's group, recomputed from ctx.data. */
 function groupOf(
-    node: any,
+    node: FeatureNode | null | undefined,
     ctx: EditContext,
 ): { st: any, members: number[], local: number, field: string, mags: number[], total: number, bounds: [number, number][] } | null {
     const st = node && node.stack;
@@ -271,7 +271,7 @@ export function edge(options: any = {}): Edit {
         grabs: isBoundary,
         apply: (ctx: EditContext) => {
             if (!isBoundary(ctx.node)) return undefined;
-            const g = groupOf(ctx.node as any, ctx);
+            const g = groupOf(ctx.node, ctx);
             if (!g) return undefined;
             const { members, local, field, mags, total, bounds } = g;
             const hiLocal = local + 1;
@@ -289,7 +289,7 @@ export function edge(options: any = {}): Edit {
             const newHi = pairSum - newLo;
             const loGi = members[local];
             const hiGi = members[hiLocal];
-            return ctx.data.map((d: any, i: number) => {
+            return ctx.data.map((d: Datum, i: number) => {
                 if (i === loGi) return { ...d, [field]: newLo };
                 if (i === hiGi) return { ...d, [field]: newHi };
                 return d;
@@ -314,7 +314,7 @@ export function merge(options: any = {}): Edit {
         grabs: isBoundary,
         apply: (ctx: EditContext) => {
             if (!isBoundary(ctx.node)) return undefined;
-            const g = groupOf(ctx.node as any, ctx);
+            const g = groupOf(ctx.node, ctx);
             if (!g) return undefined;
             const { members, local, field, mags } = g;
             const hiLocal = local + 1;
@@ -324,7 +324,7 @@ export function merge(options: any = {}): Edit {
             const hiGi = members[hiLocal];
             const sum = mags[local] + mags[hiLocal];
             return ctx.data
-                .map((d: any, i: number) => (i === loGi ? { ...d, [field]: sum } : d))
+                .map((d: Datum, i: number) => (i === loGi ? { ...d, [field]: sum } : d))
                 .filter((_d: any, i: number) => i !== hiGi);
         },
     });

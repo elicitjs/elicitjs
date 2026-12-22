@@ -4,7 +4,7 @@ import { rootOf, valueOf } from '../bind.ts';
 import { anchorPoint, nearestView, turnOffset } from '../place.ts';
 import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from '../guard.ts';
 import { keyboardFocus } from '../dom.ts';
-import type { Box, HandlesOptions, Point, SceneView, UiPart } from '../../types.ts';
+import type { Box, HandlesOptions, Point, SceneView, UiDragStep, UiPart } from '../../types.ts';
 
 // The smallest a grip may make a box, in chart pixels.
 const MIN_SIZE = 12;
@@ -133,7 +133,7 @@ export function handles(options: HandlesOptions = {}): UiPart {
                     if (!keep && s.wrote) chart.undo();
                 };
                 const scale = () => chart.metrics().scale || 1;
-                const read = (m: { point: Point, dx: number, dy: number, event: any }) => ({ point: m.point, dx: m.dx / scale(), dy: m.dy / scale(), shift: !!(m.event && m.event.shiftKey) });
+                const read = (m: UiDragStep) => ({ point: m.point, dx: m.dx / scale(), dy: m.dy / scale(), shift: !!(m.event && (m.event as PointerEvent).shiftKey) });
                 offs.push(ctx.drag(grip, {
                     start: (m) => { start(m.point); },
                     move: (m) => apply(read(m)),

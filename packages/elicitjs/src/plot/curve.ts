@@ -31,7 +31,7 @@ import {
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { HIT_WIDTH, sampleQuadratic } from './hitpath.ts';
 import { degToRad } from '../core/util.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 /**
  * A point rotated about a pivot by `deg` math degrees (CCW, y-up), the same
@@ -62,7 +62,7 @@ export function curve(options: any = {}): Mark {
         xKey,
         yKey,
 
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             // A declared endpoint pair is the chord; a lone x or y is its centre.
             const valueAxis = resolveValueAxis(channels, scales, { orientation: opts.orientation, extent: 'span', single: 'other' });
             const spanAxis = valueAxis === 'x' ? 'y' : 'x';

@@ -13,9 +13,10 @@ import { foldOf, foldLinks } from '../fold.ts';
 import { treeOf, nestingOf } from '../hierarchy.ts';
 import { isDirected, linksIn } from '../schema.ts';
 import { emptySize, paddingOf } from '../fit.ts';
-import type { NodeBoxRule, SchemaSpec } from '../../types.ts';
+import type { Datum, NodeBoxRule, SchemaSpec } from '../../types.ts';
 import type { FoldState } from '../fold.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction } from './types.ts';
 
 export type FoldRule = {
     /** the mark whose `fold` channel it is */
@@ -43,9 +44,9 @@ export function createFold(
     deps: {
   rule: FoldRule | null,
   schemaSpec: SchemaSpec,
-  features: any[],
-  ui: any,
-  paddingAt: (row: any, i: number, rows: any[]) => any,
+  features: Feature[],
+  ui: Interaction,
+  paddingAt: (row: Datum, i: number, rows: Datum[]) => any,
 },
 ) {
     const { rule, schemaSpec, features, ui, paddingAt } = deps;
@@ -54,7 +55,7 @@ export function createFold(
     const nodesTable = nesting ? nesting.nodes : null;
     const fields = nodesTable ? schemaSpec.tables[nodesTable].fields : {};
 
-    const readsFolded = (row: any, i: number, rows: any[]) => !!(rule && rawChannel(rule.channels, 'fold', row, false, i, rows));
+    const readsFolded = (row: Datum, i: number, rows: Datum[]) => !!(rule && rawChannel(rule.channels, 'fold', row, false, i, rows));
 
     /**
      * The containers a drag is over that open on a drop (`drop: 'open'`): drawn
@@ -63,7 +64,7 @@ export function createFold(
     const opening = (): Set<number> => {
         const out: Set<number> = new Set();
         if (!rule || rule.drop !== 'open' || !ui.preview) return out;
-        for (const p of Object.values<any>(ui.preview)) if (p && p.dropInto != null) out.add(p.dropInto);
+        for (const p of Object.values(ui.preview)) if (typeof p.dropInto === 'number') out.add(p.dropInto);
         return out;
     };
 
@@ -84,12 +85,12 @@ export function createFold(
         return state;
     };
 
-    const rowMemo: WeakMap<any, { key: any, row: any }> = new WeakMap();
+    const rowMemo: WeakMap<any, { key: any, row: Datum }> = new WeakMap();
     /**
      * Row `i` as a folded node is drawn: its size columns at the size it takes
      * when empty, its centre where it is.
      */
-    const foldedRow = (row: any, i: number, rows: any[]) => {
+    const foldedRow = (row: Datum, i: number, rows: Datum[]) => {
         if (!rule || !row) return row;
         const scales = chart.baseScales || chart.scales;
         const hit = rowMemo.get(row);
@@ -105,7 +106,7 @@ export function createFold(
      * @param rows the node rows to draw
      * @param tables the tables they belong to
      */
-    const drawRows = (rows: any[], tables: Record<string, any[]>): any[] => {
+    const drawRows = (rows: Datum[], tables: Record<string, any[]>): any[] => {
         const state = stateOf({ ...tables, [(nodesTable as string)]: rows });
         if (!state) return rows;
         const out = rows.slice();
@@ -180,9 +181,9 @@ export function createFold(
      * @param boxOf the row's own box
      */
     const spaceBox = (
-        boxOf: (row: any, i: number, rows: any[]) => any,
+        boxOf: (row: Datum, i: number, rows: Datum[]) => any,
         opened: Set<number> | null,
-    ): ((i: number, rows: any[]) => any) | null => {
+    ): ((i: number, rows: Datum[]) => any) | null => {
         if (!on) return null;
         return (i, rows) => {
             const row = rows[i];
@@ -196,7 +197,7 @@ export function createFold(
     };
 
     /** The rows a commit opened: folded before, not now. */
-    const openedBy = (before: any[] | null, rows: any[]): Set<number> | null => {
+    const openedBy = (before: Datum[] | null, rows: Datum[]): Set<number> | null => {
         if (!on || !before || before.length !== rows.length) return null;
         const out: Set<number> = new Set();
         rows.forEach((row, i) => {
@@ -219,7 +220,7 @@ export function createFold(
         const rows = chart.tables[nesting.nodes] || [];
         const tree = treeOf(schemaSpec, chart.tables);
         const old = treeOf(schemaSpec, before);
-        let next: any[] | null = null;
+        let next: Datum[] | null = null;
         for (const i of was.folded) {
             const gained = tree.childrenOf(i).some((c) => !old.childrenOf(i).includes(c));
             if (!gained || !rows[i]) continue;

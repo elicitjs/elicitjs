@@ -6,6 +6,7 @@ import { warn } from '../../core/dev.ts';
 import { textBox } from '../../core/measure.ts';
 import { clamp, degToRad } from '../../core/util.ts';
 import { filterPixels } from './filter.ts';
+import type { FeatureNode, Theme } from '../../types.ts';
 
 // The font for the current paint pass (the theme's, else the host page's), set by
 // paintScene and read by text().
@@ -54,7 +55,7 @@ function loadImage(href: string): HTMLImageElement | null {
  * fill wins over the picture.
  * @param s resolved style
  */
-function paintFillImage(ctx: CanvasRenderingContext2D, node: any, s: Record<string, any>, shape?: Path2D) {
+function paintFillImage(ctx: CanvasRenderingContext2D, node: FeatureNode, s: Record<string, any>, shape?: Path2D) {
     const pic = node.fillImage;
     if (!pic || (node.effectStyle && node.effectStyle.fill != null)) return;
     s.fill = 'none';
@@ -102,7 +103,7 @@ export function canFilter(): boolean {
  * the caller's default, else null. An effect's `filter` is applied by
  * `paintMarks`, and its `cursor` by renderers/pointer.ts.
  */
-function styleOf(node: any, defaults: Record<string, any>): Record<string, any> {
+function styleOf(node: FeatureNode, defaults: Record<string, any>): Record<string, any> {
     const s: Record<string, any> = {};
     const eff = node.effectStyle;
     for (const { field } of STYLE_FIELDS) {
@@ -166,7 +167,7 @@ function paint(ctx: CanvasRenderingContext2D, s: Record<string, any>, path?: Pat
  * Run `draw` rotated by the node's `angle` (math degrees, CCW) about markCenter,
  * the same pivot the SVG renderer uses.
  */
-function withAngle(ctx: CanvasRenderingContext2D, node: any, draw: () => void) {
+function withAngle(ctx: CanvasRenderingContext2D, node: FeatureNode, draw: () => void) {
     if (node.angle != null && node.angle !== 0) {
         const c = markCenter(node);
         if (c) {
@@ -208,7 +209,7 @@ function ellipse(ctx: CanvasRenderingContext2D, node: any, defaults: Record<stri
 /** A node's gradient fill as a canvas gradient over its box. */
 function gradientOf(
     ctx: CanvasRenderingContext2D,
-    node: any,
+    node: FeatureNode,
     box: { x: number, y: number, width: number, height: number },
 ): CanvasGradient | null {
     const spec = node.fillGradient;
@@ -272,7 +273,7 @@ function line(ctx: CanvasRenderingContext2D, node: any, defaults: Record<string,
     });
 }
 
-function path(ctx: CanvasRenderingContext2D, node: any, defaults: Record<string,any>) {
+function path(ctx: CanvasRenderingContext2D, node: FeatureNode, defaults: Record<string,any>) {
     let p;
     if (node.d) {
         p = new Path2D(node.d);
@@ -366,7 +367,7 @@ function image(ctx: CanvasRenderingContext2D, node: any) {
  * Paint one node with its layer's defaults (a `LAYER_PAINT` row). A type the
  * layer does not list is not drawn.
  */
-function drawNode(ctx: CanvasRenderingContext2D, n: any, paint: Record<string, Record<string, any>>) {
+function drawNode(ctx: CanvasRenderingContext2D, n: FeatureNode, paint: Record<string, Record<string, any>>) {
     switch (n.type) {
         case 'path':
             if (paint.path) path(ctx, n, paint.path);
@@ -467,7 +468,7 @@ export function paintedBox(n: any): [number, number, number, number] | null {
 }
 
 /** The box a focus ring goes around: what the node paints, or its glyphs. */
-export function focusBox(n: any): { x: number, y: number, width: number, height: number } | null {
+export function focusBox(n: FeatureNode): { x: number, y: number, width: number, height: number } | null {
     if (n.type === 'text' && !n.angle) {
         const { x, y, width, height } = textBox(n);
         return { x: x - 2, y: y - 2, width: width + 4, height: height + 4 };
@@ -489,7 +490,7 @@ let scratch: HTMLCanvasElement | null = null;
 function throughFilter(
     ctx: CanvasRenderingContext2D,
     filter: string,
-    nodes: any[],
+    nodes: FeatureNode[],
     draw: (c: CanvasRenderingContext2D) => void,
 ) {
     const target = ctx.canvas;
@@ -535,7 +536,7 @@ function throughFilter(
 }
 
 /** @returns an effect's filter, where the context takes one */
-function filterOf(n: any): string | null {
+function filterOf(n: FeatureNode): string | null {
     return (canFilter() && n.effectStyle && n.effectStyle.filter) || null;
 }
 
@@ -543,9 +544,9 @@ function filterOf(n: any): string | null {
  * Paint mark nodes in scene order. A run of neighbours under one effect filter
  * goes through it together.
  */
-function paintMarks(ctx: CanvasRenderingContext2D, nodes: any[]) {
+function paintMarks(ctx: CanvasRenderingContext2D, nodes: FeatureNode[]) {
     // A glyph part's outline sits among the marks with the effect layer's defaults.
-    const paintOf = (n: any) => (n.effect ? LAYER_PAINT.effect : LAYER_PAINT.marks);
+    const paintOf = (n: FeatureNode) => (n.effect ? LAYER_PAINT.effect : LAYER_PAINT.marks);
     for (let i = 0; i < nodes.length;) {
         const filter = filterOf(nodes[i]);
         let j = i + 1;
@@ -565,8 +566,8 @@ function paintMarks(ctx: CanvasRenderingContext2D, nodes: any[]) {
  */
 export function paintScene(
     ctx: CanvasRenderingContext2D,
-    children: any[],
-    io: { images: Map<string, any>, requestRepaint: () => void, only?: 'below' | 'marks' | 'above', theme?: any, fontFamily?: string | null, clip?: { x: number, y: number, width: number, height: number } | null, innerWidth?: number, innerHeight?: number },
+    children: FeatureNode[],
+    io: { images: Map<string, any>, requestRepaint: () => void, only?: 'below' | 'marks' | 'above', theme?: Theme, fontFamily?: string | null, clip?: { x: number, y: number, width: number, height: number } | null, innerWidth?: number, innerHeight?: number },
 ) {
     const themeFont = (io && io.theme && io.theme.font) || null;
     xHeights.clear();
@@ -599,7 +600,7 @@ export function paintScene(
         // drawNode has no image case, so the tiles are not drawn twice.
         for (const n of background) drawNode(ctx, n, LAYER_PAINT.background);
 
-        const region = (n: any) => rect(ctx, n, LAYER_PAINT.guide.rect);
+        const region = (n: FeatureNode) => rect(ctx, n, LAYER_PAINT.guide.rect);
         clipped(() => guideRegions.forEach(region));
         guideRegionsChrome.forEach(region);
     }

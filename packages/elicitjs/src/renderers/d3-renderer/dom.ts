@@ -2,6 +2,12 @@
 // when it is given the value it has. Cache written values on the element so
 // unchanged frames skip both DOM reads (`getAttribute`/`getPropertyValue`) and writes.
 
+import type { Selection } from 'd3';
+import type { FeatureNode } from '../../types.ts';
+
+/** A selection of the drawing's elements; the nodes bound to them are its data. */
+export type Drawn = Selection<any, any, any, any>;
+
 /** @param v null removes */
 export function writeAttr(el: any, name: string, v: any) {
   const a = el.__a || (el.__a = {});
@@ -22,9 +28,9 @@ export function writeAttr(el: any, name: string, v: any) {
 }
 
 /** @param value a value, or a function of the datum; null removes */
-export function putAttr(sel: any, name: string, value: any) {
+export function putAttr(sel: Drawn, name: string, value: any) {
   const fn = typeof value === "function" ? value : null;
-  sel.each((d: any, i: number, nodes: any) => {
+  sel.each((d: FeatureNode, i: number, nodes: any) => {
     const el = nodes[i];
     writeAttr(el, name, fn ? fn.call(el, d, i, nodes) : value);
   });
@@ -55,9 +61,9 @@ export function writeStyle(el: any, name: string, v: any) {
  * @param name a CSS property
  * @param value a value, or a function of the datum; null removes
  */
-export function putStyle(sel: any, name: string, value: any) {
+export function putStyle(sel: Drawn, name: string, value: any) {
   const fn = typeof value === "function" ? value : null;
-  sel.each((d: any, i: number, nodes: any) => {
+  sel.each((d: FeatureNode, i: number, nodes: any) => {
     writeStyle(nodes[i], name, fn ? fn.call(nodes[i], d, i, nodes) : value);
   });
 }
@@ -70,11 +76,11 @@ export function putStyle(sel: any, name: string, value: any) {
  * @param type the tag to make
  * @returns the joined selection
  */
-export function joinNodes(layer: any, selector: string, type: string, nodes: any[]): any {
+export function joinNodes(layer: Drawn, selector: string, type: string, nodes: FeatureNode[]): Drawn {
   const sel = layer.selectAll(selector);
   const els = sel.nodes();
   if (els.length !== nodes.length) return sel.data(nodes).join(type);
-  for (let i = 0; i < els.length; i++) els[i].__data__ = nodes[i];
+  for (let i = 0; i < els.length; i++) (els[i] as Element & { __data__?: FeatureNode }).__data__ = nodes[i];
   return sel;
 }
 
@@ -82,8 +88,8 @@ export function joinNodes(layer: any, selector: string, type: string, nodes: any
  * Write each path's `d`. A path's points are kept on its element, so a line that
  * did not move skips making its string, the dearest part of drawing it.
  */
-export function putPath(sel: any, pathOf: (d: any) => string | null) {
-  sel.each((d: any, i: number, nodes: any) => {
+export function putPath(sel: Drawn, pathOf: (d: FeatureNode) => string | null) {
+  sel.each((d: FeatureNode, i: number, nodes: any) => {
     const el = nodes[i];
     if (d.d || !d.points) {
       el.__points = null;
@@ -112,7 +118,7 @@ export function putPath(sel: any, pathOf: (d: any) => string | null) {
  * @param nodes the layer's nodes, in scene order
  * @returns did any element move?
  */
-export function sceneOrder(els: any[], nodes: any[]): boolean {
+export function sceneOrder(els: any[], nodes: FeatureNode[]): boolean {
   let k = 0, i = 0;
   for (; i < els.length; i++) {
     while (k < nodes.length && nodes[k] !== els[i].__data__) k++;

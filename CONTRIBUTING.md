@@ -95,8 +95,13 @@ are the TypeScript files.
 and `CountOptions` in `src/types.ts` and the string choices for `shape`, `mode`
 and `strategy`, and writes the marked block in `src/vocabulary.ts`. It also writes
 `src/optionTypes.ts`, the type of every option, which `src/core/optionValues.ts` checks
-option values against at run time. After changing an option's type run it, then `npm run gen:schema -w elicitjs`. Both typecheck and the build
-reject stale output.
+option values against at run time. After changing an option's type run it, then
+`npm run gen:schema -w elicitjs`. Both typecheck and the build reject stale output.
+
+The number of `any` types in `src/` only falls. `npm run typecheck` counts them against
+`packages/elicitjs/scripts/any-count.json`: a new one fails, and after removing some, record
+the lower count with `npm run check:any -w elicitjs -- --write` (`--list` prints the count of
+each file). The shapes the engine's modules share are in `src/core/engine/types.ts`.
 
 `gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the
 keyword and option tables and the declared types. `gen:warnings` writes the skill's

@@ -6,7 +6,7 @@
 import { encodeChannel } from './mark.ts';
 import { toBox } from './linkRouter.ts';
 import { insideOutline } from './linkDock.ts';
-import type { NodeBox, NodeBoxRule, ScaleMap } from '../types.ts';
+import type { Datum, NodeBox, NodeBoxRule, ScaleMap } from '../types.ts';
 
 /**
  * Which channels place a node when no box rule does: the mark's own `x`/`y`, else
@@ -29,7 +29,7 @@ export function nodeChannelsOf(channels: Record<string, any>, nodes: any): Recor
  */
 export function boxAt(
     point: { x: number, y: number },
-    rows: any[],
+    rows: Datum[],
     rule: NodeBoxRule,
     { accepts, rank, outline = false }: { accepts?: (i: number) => boolean, rank?: (i: number) => number, outline?: boolean } = {},
 ): number | null {
@@ -64,7 +64,7 @@ export function nodeBoxesOf(
     scales: ScaleMap,
     channels: Record<string, any>,
     nodes: any,
-    rows: any[],
+    rows: Datum[],
     rule: NodeBoxRule | null | undefined,
     w: number,
     h: number,

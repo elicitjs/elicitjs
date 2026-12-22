@@ -16,8 +16,8 @@ export const when = {
     noShift: (ctx: EditContext) => !(ctx.event && ctx.event.shiftKey),
     alt: (ctx: EditContext) => !!(ctx.event && ctx.event.altKey),
     noAlt: (ctx: EditContext) => !(ctx.event && ctx.event.altKey),
-    modifier: (key: string) => (ctx: EditContext) => !!(ctx.event && ctx.event[key]),
-    noModifier: (key: string) => (ctx: EditContext) => !(ctx.event && ctx.event[key]),
+    modifier: (key: string) => (ctx: EditContext) => !!(ctx.event && ctx.event[key as 'shiftKey']),
+    noModifier: (key: string) => (ctx: EditContext) => !(ctx.event && ctx.event[key as 'shiftKey']),
     // Is the pointer near an existing line (within the edit's threshold)? E.g.
     // anchor({ when: when.near }) with newSeries({ when: when.far }).
     near: (ctx: EditContext) => nearestSeries(ctx.marks || [], ctx.pointer.x, ctx.pointer.y, thresholdOf(ctx)) != null,

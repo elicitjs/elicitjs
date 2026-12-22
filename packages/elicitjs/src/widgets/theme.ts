@@ -11,13 +11,13 @@ import { resolveFormat } from '../core/format.ts';
 import { warn } from '../core/dev.ts';
 import { bandwidthOf } from '../core/scales.ts';
 import { lookOf } from './designs.ts';
-import type { FeatureNode, Guide } from '../types.ts';
+import type { Datum, FeatureNode, Guide, Scale } from '../types.ts';
 
 /** Stamp the guide's own keyword (not `custom`), since a spec names it. */
 const typed = (type: string, g: Guide) => Object.assign(g, { type });
 
 /** The categories of a band/point scale, in domain order. */
-const categoriesOf = (scale: any) => (scale && Array.isArray(scale.domainConfig) ? scale.domainConfig : []);
+const categoriesOf = (scale: Scale) => (scale && Array.isArray(scale.domainConfig) ? scale.domainConfig : []);
 
 /**
  * The column the chart's marks draw along an axis, so a guide can tell which
@@ -33,13 +33,13 @@ const fieldOn = (ctx: any, axis: 'x' | 'y'): string | null => {
 };
 
 /** A slot's start and size along a discrete scale. */
-const slotOf = (scale: any, value: any, fallback: number) => {
+const slotOf = (scale: Scale, value: any, fallback: number) => {
     const size = bandwidthOf(scale, fallback) || fallback;
     return { start: scale.encode(value) - size / 2, size };
 };
 
 /** The edges between a scale's slots, ends included. */
-const edgesOf = (scale: any, cats: any[], fallback: number) => {
+const edgesOf = (scale: Scale, cats: any[], fallback: number) => {
     const centres = cats.map((c) => scale.encode(c));
     if (!centres.length) return [];
     const step = centres.length > 1 ? centres[1] - centres[0] : (bandwidthOf(scale, fallback) || fallback);
@@ -69,7 +69,7 @@ export function options(options: { labelOffset?: number, size?: number, control?
         const scale = scales[axis];
         const cats = categoriesOf(scale);
         const field = fieldOn(ctx, axis);
-        const chosen = new Set(field != null ? (ctx.data || []).map((r: any) => r && r[field]) : []);
+        const chosen = new Set(field != null ? (ctx.data || []).map((r: Datum) => r && r[field]) : []);
         const layout = axis === 'x' ? 'row' : 'list';
 
         const boxes = cats.map((c: any) => {
@@ -110,14 +110,14 @@ export function cellGrid(options: { padding?: number } = {}) {
         const bh = bandwidthOf(scales.y, 30);
         const xField = fieldOn(ctx, 'x');
         const yField = fieldOn(ctx, 'y');
-        const answered = (r: any, c: any) => xField != null && yField != null
-            && (ctx.data || []).some((d: any) => d && d[xField] === c && d[yField] === r);
+        const answered = (r: unknown, c: unknown) => xField != null && yField != null
+            && (ctx.data || []).some((d: Datum) => d && d[xField] === c && d[yField] === r);
 
-        const nodes: any[] = [...design.grid({
+        const nodes: FeatureNode[] = [...design.grid({
             x: 0, y: 0, width, height, cx: width / 2, cy: height / 2,
             rows: edgesOf(scales.y, rows, 30), columns: edgesOf(scales.x, cols, 40),
         }, t)];
-        rows.forEach((r: any, i: number) => {
+        rows.forEach((r: unknown, i: number) => {
             for (const c of cols) {
                 const cx = scales.x.encode(c), cy = scales.y.encode(r);
                 nodes.push(...design.option({

@@ -39,6 +39,7 @@ npm run check:warnings && npm run verify:browser
 ```
 
 - `npm run gen:source -w elicitjs` writes, from the interfaces in `src/types.ts`, the option keys and choices for `point`, `move` and `count` into `src/vocabulary.ts`, and the type of every option into `src/optionTypes.ts`, which the runtime checks option values against. Run it after changing an option's type. Typecheck and the library build reject stale output.
+- `npm run typecheck` also counts the `any` types in `src/` against `scripts/any-count.json` and fails on a new one. After removing some, record it: `npm run check:any -w elicitjs -- --write`.
 - `npm run build:lib` compiles the library's TypeScript to `packages/elicitjs/lib/`, which npm serves, and builds `dist/elicit.js`. In the repo `elicitjs` resolves to `src/*.ts`, so the docs, the MCP server and the adapters need no build. Contributors need Node 22.18 or later, which runs TypeScript as it is; users of the package need 20.11.
 - `npm run check:release` packs the library and three React adapters, tests the co-authoring guides in isolated apps with Chromium and prints the directory containing the verified tarballs. It requires npm registry access.
 - `npm run check:bundle` checks the built bundle and typechecks imports from the packed library under strict NodeNext and Bundler resolution (including `elicitjs/authoring` and `elicitjs/agent`).

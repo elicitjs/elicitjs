@@ -3,9 +3,11 @@ import * as d3 from "d3";
 import { fillBox, imageLayout } from "../shared.ts";
 import { warn } from "../../core/dev.ts";
 import { putAttr } from "./dom.ts";
+import type { Drawn } from "./dom.ts";
+import type { FeatureNode } from '../../types.ts';
 
 export class SvgDefs {
-    declare _svgOf: () => any;
+    declare _svgOf: () => Drawn | null;
     declare imageFills: any[];
     declare _gradients: Map<string, string> | null;
     declare _gradPrefix: string;
@@ -14,7 +16,7 @@ export class SvgDefs {
     declare _clipId: string;
 
   /** @param svgOf the root svg as a d3 selection, or null before the first frame */
-  constructor(svgOf: () => any) {
+  constructor(svgOf: () => Drawn | null) {
     this._svgOf = svgOf;
     // This frame's picture fills, claimed as nodes are styled (imageFill) and
     // written after the draw (writeImageFills). The renderer empties it each frame.
@@ -27,14 +29,14 @@ export class SvgDefs {
   }
 
   /** The url() of the <clipPath> for `clip`, written into <defs>; null for no clip. */
-  clipUrl(svg: any, clip: { x: number, y: number, width: number, height: number } | null): string | null {
+  clipUrl(svg: Drawn, clip: { x: number, y: number, width: number, height: number } | null): string | null {
     if (!clip) return null;
-    let defs = svg.select("defs");
-    if (defs.empty()) defs = (svg as any).insert("defs", ":first-child");
+    let defs: Drawn = svg.select("defs");
+    if (defs.empty()) defs = svg.insert("defs", ":first-child");
     if (!this._clipId) this._clipId = `ec${Math.random().toString(36).slice(2, 8)}`;
-    let cp = defs.select(`#${this._clipId}`);
+    let cp: Drawn = defs.select(`#${this._clipId}`);
     if (cp.empty()) cp = defs.append("clipPath").call(putAttr, "id", this._clipId);
-    let r = cp.select("rect");
+    let r: Drawn = cp.select("rect");
     if (r.empty()) r = cp.append("rect");
     r.call(putAttr, "x", clip.x).call(putAttr, "y", clip.y).call(putAttr, "width", clip.width).call(putAttr, "height", clip.height);
     return `url(#${this._clipId})`;
@@ -56,8 +58,8 @@ export class SvgDefs {
     this._gradients.set(key, id);
     const svg = this._svgOf();
     if (svg) {
-      let defs: any = svg.select("defs");
-      if (defs.empty()) defs = (svg as any).insert("defs", ":first-child");
+      let defs: Drawn = svg.select("defs");
+      if (defs.empty()) defs = svg.insert("defs", ":first-child");
       const horizontal = spec.direction === "horizontal";
       const g = defs.append("linearGradient")
         .attr("id", id)
@@ -76,7 +78,7 @@ export class SvgDefs {
    * this frame, or "none" when it has no box. Slots are claimed in draw order,
    * so a node keeps its slot (and its loaded <image>) from frame to frame.
    */
-  imageFill(d: any): string {
+  imageFill(d: FeatureNode): string {
     const box = fillBox(d);
     if (!box || !(box.width > 0 && box.height > 0)) return "none";
     if (!this._imagePrefix) this._imagePrefix = `ei${Math.random().toString(36).slice(2, 8)}`;
@@ -115,10 +117,10 @@ export class SvgDefs {
     const fills = this.imageFills;
     const svg = this._svgOf();
     if (!svg) return;
-    let defs: any = svg.select("defs");
+    let defs: Drawn = svg.select("defs");
     if (defs.empty()) {
       if (!fills.length) return;
-      defs = (svg as any).insert("defs", ":first-child");
+      defs = svg.insert("defs", ":first-child");
     }
     const self = this;
     defs.selectAll("pattern.image-fill")

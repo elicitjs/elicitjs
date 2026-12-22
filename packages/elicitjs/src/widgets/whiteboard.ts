@@ -15,7 +15,7 @@ import { freeSpot } from '../core/graph/shared.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { toolbar } from './whiteboardToolbar.ts';
-import type { Chart, ElicitSpec, UiPart, WhiteboardOptions } from '../types.ts';
+import type { Chart, Datum, ElicitSpec, UiPart, WhiteboardOptions } from '../types.ts';
 
 const KINDS = ['sticky', 'box', 'text'];
 /** Sticky-note pastels. Dark ink reads on each, on a light page or a dark one. */
@@ -40,7 +40,7 @@ const TEXT_SIZE = 16;
 /** Room under the plot for the toolbar, in px. */
 const BAR = 48;
 
-const is = (kind: string) => (d: any) => d.kind === kind;
+const is = (kind: string) => (d: Datum) => d.kind === kind;
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /**
@@ -48,7 +48,7 @@ const drag = move({ channels: ['x', 'y'], mode: 'relative' });
  * fits its text, and text takes the room its words need.
  * @param size the note text's font size
  */
-function boxOf(d: any, size: number) {
+function boxOf(d: Datum, size: number) {
     const label = d.label == null ? '' : String(d.label);
     if (d.kind === 'box') return noteBox(label, { padding: PAD, minWidth: 96, maxWidth: 180, minHeight: 44, fontSize: size });
     if (d.kind === 'text') return noteBox(label, { padding: 4, minWidth: 48, maxWidth: 240, minHeight: 28, fontSize: TEXT_SIZE });
@@ -161,10 +161,10 @@ const build: (opts?: WhiteboardOptions) => ElicitSpec = defineWidget('whiteboard
     const joins = links.map((l) => ({ source: String(l.source), target: String(l.target), label: l.label ?? '' }));
 
     const margins = { ...boardMargins(), bottom: BAR };
-    const sizeOf = (d: any) => boxOf(d, size);
+    const sizeOf = (d: Datum) => boxOf(d, size);
     // Tall enough for the clusters the notes with no place make, and room to add more.
     const innerW = width - margins.left - margins.right;
-    const isLoose = (d: any) => d.x == null || d.y == null;
+    const isLoose = (d: Datum) => d.x == null || d.y == null;
     const loose = rows.filter(isLoose).map((d) => ({ id: d.id, w: sizeOf(d).width, h: sizeOf(d).height }));
     // A note you placed moves with the height (y is a share of it), and the
     // clusters go round it: settle on a height they all fit in.
@@ -204,12 +204,12 @@ const build: (opts?: WhiteboardOptions) => ElicitSpec = defineWidget('whiteboard
             if (p) write(i, { x: sx.invert(p.x), y: sy.invert(p.y) });
         }
     }, { table: 'notes' });
-    const corner = (d: any) => (d.kind === 'box' ? 10 : d.kind === 'text' ? 4 : 3);
+    const corner = (d: Datum) => (d.kind === 'box' ? 10 : d.kind === 'text' ? 4 : 3);
     // A label wraps inside its note.
     const label = (kind: string, paint: Record<string, any>) => text({
         id: `note/${kind}`,
         where: is(kind),
-        wrap: (d: any) => sizeOf(d).width - (kind === 'text' ? 8 : 2 * PAD),
+        wrap: (d: Datum) => sizeOf(d).width - (kind === 'text' ? 8 : 2 * PAD),
         textAnchor: 'middle',
         lineAnchor: 'middle',
         channels: { text: { field: 'label' } },
@@ -290,17 +290,17 @@ const build: (opts?: WhiteboardOptions) => ElicitSpec = defineWidget('whiteboard
                             create({ name: 'addText', gesture: 'commit', defaults: { label: 'Text', kind: 'text', color: 'grey' } }),
                             remove({ name: 'removeNote', gesture: 'commit' }),
                             // Every note loses its place in one commit, so the layout places them all again.
-                            custom((ctx: any) => ctx.data.map((d: any) => ({ ...d, x: null, y: null })), { name: 'tidy', gesture: 'commit' }),
+                            custom((ctx: any) => ctx.data.map((d: Datum) => ({ ...d, x: null, y: null })), { name: 'tidy', gesture: 'commit' }),
                         ],
                         channels: {
                             x: { field: 'x', edit: drag },
                             text: { field: 'label' },
                             fill: { field: 'color', scale: { range: COLORS.map((c) => PALETTE[(c as keyof typeof PALETTE)]) } },
                             // Text has no box: its body is there to hold and to link to.
-                            fillOpacity: { fn: (d: any) => (d.kind === 'text' ? 0 : 1), scale: null },
-                            strokeOpacity: { fn: (d: any) => (d.kind === 'text' ? 0 : 1), scale: null },
-                            width: { fn: (d: any) => sizeOf(d).width },
-                            height: { fn: (d: any) => sizeOf(d).height },
+                            fillOpacity: { fn: (d: Datum) => (d.kind === 'text' ? 0 : 1), scale: null },
+                            strokeOpacity: { fn: (d: Datum) => (d.kind === 'text' ? 0 : 1), scale: null },
+                            width: { fn: (d: Datum) => sizeOf(d).width },
+                            height: { fn: (d: Datum) => sizeOf(d).height },
                             cornerRadius: { fn: corner },
                             ports: { value: true, edit: network.connect({ name: 'link', table: 'links', defaults: { label: '' } }) },
                         },
@@ -311,8 +311,8 @@ const build: (opts?: WhiteboardOptions) => ElicitSpec = defineWidget('whiteboard
                         where: is('box'),
                         fill: t.surface,
                         channels: {
-                            width: { fn: (d: any) => sizeOf(d).width - 2 * FRAME },
-                            height: { fn: (d: any) => sizeOf(d).height - 2 * FRAME },
+                            width: { fn: (d: Datum) => sizeOf(d).width - 2 * FRAME },
+                            height: { fn: (d: Datum) => sizeOf(d).height - 2 * FRAME },
                             cornerRadius: { value: 10 - FRAME },
                         },
                     }),

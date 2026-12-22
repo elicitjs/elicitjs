@@ -3,7 +3,7 @@
 
 import { makeEdit, resolveMarkNode, acceptPick, acceptGesture, editOptions, PICKS, FILL_GESTURES } from './shared.ts';
 import { clamp } from '../core/util.ts';
-import type { Edit, EditContext, EditOptions } from '../types.ts';
+import type { Edit, EditContext, EditOptions, FeatureNode } from '../types.ts';
 
 /** Which 1-based cell the pointer is over → the number of cells to fill. */
 function countAt(pointer: { x: number, y: number }, grid: any): number {
@@ -34,7 +34,7 @@ export function fill(options: EditOptions = {}): Edit {
         type: 'waffle.fill',
         scope: 'waffle',
         // A cell, which carries the grid.
-        grabs: (node: any) => !!node.grid,
+        grabs: (node: FeatureNode) => !!node.grid,
         apply: (ctx: EditContext) => {
             const node = resolveMarkNode(ctx);
             const grid = node && node.grid;

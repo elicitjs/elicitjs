@@ -8,8 +8,9 @@ import { edgeInsetOf, rectAt } from '../pick.ts';
 import { brushDrag, brushRelease } from './brush.ts';
 import { encodeEdge } from '../../plot/mark.ts';
 import { axisOf, screenAxisOf } from '../../core/encoding.ts';
-import type { ScaleMap } from '../../types.ts';
+import type { Datum, Edit, ScaleMap } from '../../types.ts';
 import type { Driver } from './index.ts';
+import type { Feature } from '../../core/engine/types.ts';
 
 /**
  * Which field currently sits at the low- and high-pixel edge of one screen axis's
@@ -17,9 +18,9 @@ import type { Driver } from './index.ts';
  * @param names the edit's channels
  */
 function edgeFields(
-    feature: any,
+    feature: Feature,
     scales: ScaleMap,
-    datum: any,
+    datum: Datum,
     names: string[],
     axis: 'x' | 'y',
 ): { loField: string, hiField: string, lo: number, hi: number } | null {
@@ -44,9 +45,9 @@ function edgeFields(
  * @param cut the side of the node on the antimeridian, if any
  */
 function classifyZone2D(
-    feature: any,
+    feature: Feature,
     scales: ScaleMap,
-    datum: any,
+    datum: Datum,
     node: any,
     names: string[],
     px: number,
@@ -115,7 +116,7 @@ export const brushRectDriver: Driver = {
         if (!edits.length) return false;
         let changed = false;
 
-        const classifyFor = (edit: any, px: number, py: number) => {
+        const classifyFor = (edit: Edit, px: number, py: number) => {
             const edgeInset = edgeInsetOf(edit);
             const resize = (edit as any).resize || 'both';
             const move = (edit as any).move !== false;

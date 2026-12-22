@@ -362,7 +362,7 @@ export function createFrameScale({ domain, localRange, origin = 0, halfSize = 1,
 // These let marks be composed across scale types (band vs linear) and axis
 // orientations without special-casing each mark.
 
-export function isBand(scale: any): boolean {
+export function isBand(scale: Scale): boolean {
     return !!scale && scale.kind === 'band';
 }
 
@@ -423,7 +423,7 @@ export function bandwidthOf(scale: any, fallback?: any): any {
  *   point -> the tick itself (no width to offset from)
  *   other -> encode(value), i.e. the position IS the edge
  */
-export function bandStartOf(scale: any, value: any, fallback?: any): any {
+export function bandStartOf(scale: Scale, value: any, fallback?: any): any {
     if (!scale) return fallback;
     if (scale.kind === 'band' || scale.kind === 'point') {
         const p = scale(value);
@@ -449,7 +449,7 @@ export function slotWidthOf(scale: any): number | undefined {
  * interval, or a point's step centred on its tick. Null when the scale is not
  * discrete or the value is not in its domain.
  */
-export function slotOf(scale: any, value: any): { start: number, width: number } | null {
+export function slotOf(scale: Scale, value: any): { start: number, width: number } | null {
     const width = slotWidthOf(scale);
     if (width === undefined) return null;
     const p = scale(value);

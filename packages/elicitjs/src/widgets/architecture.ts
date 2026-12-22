@@ -19,7 +19,7 @@ import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { placeFitting, toData } from './place.ts';
 import { COLORS, DIAGRAM, colorName, tintsFor, paintFor, swatchOf } from './palette.ts';
-import type { ArchitectureOptions, Chart, ElicitSpec, MenuEntry, UiPart } from '../types.ts';
+import type { ArchitectureOptions, Chart, Datum, ElicitSpec, MenuEntry, UiPart } from '../types.ts';
 
 const KINDS = ['person', 'system', 'container', 'component', 'database', 'queue', 'boundary'];
 /** The element kinds, as the menu names them. */
@@ -27,8 +27,8 @@ const KIND_NAMES = {
     person: 'Person', system: 'Software System', container: 'Container', component: 'Component',
     database: 'Database', queue: 'Queue', boundary: 'Boundary',
 };
-const isBoundary = (d: any) => d.kind === 'boundary';
-const isElement = (d: any) => d.kind !== 'boundary';
+const isBoundary = (d: Datum) => d.kind === 'boundary';
+const isElement = (d: Datum) => d.kind !== 'boundary';
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** Card geometry & typography, in px. */
@@ -43,7 +43,7 @@ const LABEL_SIZE = 12;
 const inner = W - PAD * 2;
 
 /** Measure the same lines the three editable fields draw. */
-function geometry(d: any) {
+function geometry(d: Datum) {
     const kind = KIND_NAMES[(d.kind as keyof typeof KIND_NAMES)] || 'Container';
     const tag = d.technology ? kind + ' ·' : kind;
     const tagWidth = measureText(tag, DETAIL) + 7;
@@ -63,7 +63,7 @@ function geometry(d: any) {
 }
 
 const cache: Map<string, ReturnType<typeof geometry>> = new Map();
-function geo(d: any) {
+function geo(d: Datum) {
     const key = JSON.stringify([d.kind, d.label, d.description, d.technology]);
     let g = cache.get(key);
     if (!g) {
@@ -102,7 +102,7 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
     walk(nodes, null);
     const ids = uniqueIds(flat.map(({ given }, i) => (given.id != null ? String(given.id)
         : slug(String(given.label ?? '')) || `${given.kind || 'element'}-${i + 1}`)));
-    const rows: any[] = flat.map(({ given }, i) => {
+    const rows: Datum[] = flat.map(({ given }, i) => {
         const holds = Array.isArray(given.nodes);
         const kind = holds ? 'boundary' : KINDS.includes(given.kind) ? given.kind : 'container';
         return {
@@ -163,7 +163,7 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
         d.h = Math.round(p ? p.h : 140);
     }
 
-    const paint = (d: any) => paintFor(d.color, { fill: t.surface, stroke: d.external ? t.grip : t.stroke }, t);
+    const paint = (d: Datum) => paintFor(d.color, { fill: t.surface, stroke: d.external ? t.grip : t.stroke }, t);
     const port = network.connect({ name: 'link', table: 'relationships', defaults: { label: 'Uses' } });
     /** A new element of each kind, with words to type over. */
     const make = (kind: string, label: string) => create({
@@ -244,8 +244,8 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
                             remove({ name: 'removeBoundary', gesture: 'commit' }),
                         ],
                         channels: {
-                            fill: { fn: (d: any) => table[(d.color as keyof typeof table)]?.fill ?? t.soft, scale: null },
-                            stroke: { fn: (d: any) => table[(d.color as keyof typeof table)]?.stroke ?? t.stroke, scale: null },
+                            fill: { fn: (d: Datum) => table[(d.color as keyof typeof table)]?.fill ?? t.soft, scale: null },
+                            stroke: { fn: (d: Datum) => table[(d.color as keyof typeof table)]?.stroke ?? t.stroke, scale: null },
                             width: { field: 'w', scale: null },
                             height: { field: 'h', scale: null },
                             ports: { value: true, edit: network.connect({ name: 'linkBoundary', table: 'relationships', defaults: { label: 'Uses' } }) },
@@ -255,23 +255,23 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
                         fontSize: 13,
                         fontWeight: 600,
                         textAnchor: 'start',
-                        dx: (d: any) => -d.w / 2 + 14,
-                        dy: (d: any) => -d.h / 2 + (d.technology ? 15 : 22),
+                        dx: (d: Datum) => -d.w / 2 + 14,
+                        dy: (d: Datum) => -d.h / 2 + (d.technology ? 15 : 22),
                         edits: [drag, editText()],
                         channels: {
                             text: { field: 'label' },
-                            fill: { fn: (d: any) => table[(d.color as keyof typeof table)]?.ink ?? t.question, scale: null },
+                            fill: { fn: (d: Datum) => table[(d.color as keyof typeof table)]?.ink ?? t.question, scale: null },
                         },
                     }),
                     text({
                         fontSize: 11,
                         textAnchor: 'start',
-                        dx: (d: any) => -d.w / 2 + 14,
-                        dy: (d: any) => -d.h / 2 + 31,
+                        dx: (d: Datum) => -d.w / 2 + 14,
+                        dy: (d: Datum) => -d.h / 2 + 31,
                         edits: [editText()],
                         channels: {
                             text: { field: 'technology' },
-                            fill: { fn: (d: any) => table[(d.color as keyof typeof table)]?.muted ?? t.label, scale: null },
+                            fill: { fn: (d: Datum) => table[(d.color as keyof typeof table)]?.muted ?? t.label, scale: null },
                         },
                     }),
                 ],
@@ -300,11 +300,11 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
                         channels: {
                             text: { field: 'label' },
                             width: { value: W },
-                            height: { fn: (d: any) => geo(d).h, scale: null },
-                            fill: { fn: (d: any) => paint(d).fill, scale: null },
-                            stroke: { fn: (d: any) => paint(d).stroke, scale: null },
+                            height: { fn: (d: Datum) => geo(d).h, scale: null },
+                            fill: { fn: (d: Datum) => paint(d).fill, scale: null },
+                            stroke: { fn: (d: Datum) => paint(d).stroke, scale: null },
                             // Dashed outline meaningfully distinguishes external systems.
-                            strokeDash: { fn: (d: any) => (d.external ? '5 4' : null), scale: null },
+                            strokeDash: { fn: (d: Datum) => (d.external ? '5 4' : null), scale: null },
                             ports: { value: true, edit: port },
                         },
                     }),
@@ -314,11 +314,11 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
                         lineAnchor: 'top',
                         wrap: inner,
                         dx: -inner / 2,
-                        dy: (d: any) => geo(d).nameTop,
+                        dy: (d: Datum) => geo(d).nameTop,
                         edits: [drag, editText({ name: 'editLabel' })],
                         channels: {
                             text: { field: 'label' },
-                            fill: { fn: (d: any) => paint(d).ink, scale: null },
+                            fill: { fn: (d: Datum) => paint(d).ink, scale: null },
                         },
                     }),
                     text({
@@ -327,31 +327,31 @@ const build: (opts?: ArchitectureOptions) => ElicitSpec = defineWidget('architec
                         lineAnchor: 'top',
                         wrap: inner,
                         dx: -inner / 2,
-                        dy: (d: any) => geo(d).descTop,
+                        dy: (d: Datum) => geo(d).descTop,
                         edits: [editText({ name: 'editDescription', multiline: true })],
                         channels: {
                             text: { field: 'description' },
-                            fill: { fn: (d: any) => paint(d).ink, scale: null },
+                            fill: { fn: (d: Datum) => paint(d).ink, scale: null },
                         },
                     }),
                     text({
                         ...DETAIL,
                         textAnchor: 'start', lineAnchor: 'top', dx: -inner / 2,
-                        dy: (d: any) => geo(d).detailTop,
+                        dy: (d: Datum) => geo(d).detailTop,
                         channels: {
-                            text: { fn: (d: any) => geo(d).tag },
-                            fill: { fn: (d: any) => paint(d).muted, scale: null },
+                            text: { fn: (d: Datum) => geo(d).tag },
+                            fill: { fn: (d: Datum) => paint(d).muted, scale: null },
                         },
                     }),
                     text({
                         ...DETAIL,
                         textAnchor: 'start', lineAnchor: 'top', wrap: inner,
-                        dx: (d: any) => -inner / 2 + geo(d).techX,
-                        dy: (d: any) => geo(d).techTop,
+                        dx: (d: Datum) => -inner / 2 + geo(d).techX,
+                        dy: (d: Datum) => geo(d).techTop,
                         edits: [editText({ name: 'editTechnology' })],
                         channels: {
                             text: { field: 'technology' },
-                            fill: { fn: (d: any) => paint(d).muted, scale: null },
+                            fill: { fn: (d: Datum) => paint(d).muted, scale: null },
                         },
                     }),
                 ],

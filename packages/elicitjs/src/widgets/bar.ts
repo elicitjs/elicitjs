@@ -4,7 +4,7 @@
 import { barY, text } from '../plot/index.ts';
 import { prompt, barTracks } from './theme.ts';
 import { barPaint } from './parts.ts';
-import type { Constraint, Edit, ElicitSpec, Guide } from '../types.ts';
+import type { Constraint, Datum, Edit, ElicitSpec, Guide } from '../types.ts';
 
 /**
  * @param o
@@ -16,7 +16,7 @@ export function barWidget({ look, id, opacity, question, width, height, margins,
     x, categories, y, domain, data, constraints, onChange, edit, edits, guides = [], labels }: { look: ReturnType<typeof import('./shared.ts').widgetLook>, id: string, opacity: number,
   question: string, width: number, height: number,
   margins: { top: number, right: number, bottom: number, left: number },
-  x: string, categories: any[], y: string, domain: [number, number], data: any[],
+  x: string, categories: any[], y: string, domain: [number, number], data: Datum[],
   constraints: Constraint[], onChange: any,
   edit?: Edit, edits?: Edit[],
   guides?: Guide[], labels?: { format: (v: any) => string } }): ElicitSpec {

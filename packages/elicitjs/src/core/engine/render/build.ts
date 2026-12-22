@@ -22,12 +22,14 @@ import { drawsRows } from '../../util.ts';
 import { liveTables } from './live.ts';
 import { titleWidth } from './layout.ts';
 import type { PassContext } from '../render.ts';
+import type { Datum, FeatureNode, Theme } from '../../../types.ts';
+import type { Feature } from '../types.ts';
 
 // A commit replaces edited rows. Reuse a label while its row is unchanged,
 // especially during a drag on a different point in a large scatterplot.
-const keyboardLabels: WeakMap<object, (datum:any) => string> = new WeakMap();
+const keyboardLabels: WeakMap<object, (datum:Datum) => string> = new WeakMap();
 
-function keyboardLabel(feature: any, { spec, schemaSpec }: PassContext) {
+function keyboardLabel(feature: Feature, { spec, schemaSpec }: PassContext) {
     const existing = keyboardLabels.get(feature);
     if (existing) return existing;
     const options = spec.accessibility?.tables?.[feature.table];
@@ -35,7 +37,7 @@ function keyboardLabel(feature: any, { spec, schemaSpec }: PassContext) {
     const names = new Set([options?.labelField, ...(Array.isArray(options?.fields) ? options.fields : encoded)].filter(Boolean));
     const fields = fieldsOf(schemaSpec, feature.table);
     const cache = new WeakMap();
-    const label = (datum: any) => {
+    const label = (datum: Datum) => {
         if (!datum || typeof datum !== 'object') return '';
         const saved = cache.get(datum);
         if (saved != null) return saved;
@@ -60,7 +62,7 @@ function keyboardLabel(feature: any, { spec, schemaSpec }: PassContext) {
  * the middle of the link's drawn path.
  * @param nodes a link mark's built nodes
  */
-function mergedBadges(nodes: any[], counts: Map<number, number>, theme: any): any[] {
+function mergedBadges(nodes: any[], counts: Map<number, number>, theme: Theme): any[] {
     const out: any[] = [];
     const ui = theme.ui || {};
     /** each counted row's line */
@@ -116,7 +118,7 @@ export function buildPass(ctx: PassContext) {
     }
 
     // Built nodes per feature, ordered by `paintOrder` once all are known.
-    const built: { glyph?: string, nodes: any[] }[] = [];
+    const built: { glyph?: string, nodes: FeatureNode[] }[] = [];
     // Data from outside is drawn at once by both motion clients.
     const snapAll = chart.snapNext;
     chart.snapNext = false;
@@ -127,7 +129,7 @@ export function buildPass(ctx: PassContext) {
     chart.folding = folding;
     const drawn = folding ? folding.tables : live;
 
-    const portHosts = new Set(features.map((f: any) => f.portHost).filter(Boolean));
+    const portHosts = new Set(features.map((f: Feature) => f.portHost).filter(Boolean));
     features.forEach(feature => {
         // A feature draws its committed rows, or a live proposal's. Any other
         // proposal is drawn by ghostPass.
@@ -144,7 +146,7 @@ export function buildPass(ctx: PassContext) {
             tables: drawn, schema: schemaSpec, table: feature.table,
             nodeBox: nodeBoxRule(), nodePorts: nodePortsRule, contains: mayHold,
             fold: folding ? folding.state : null,
-        })).filter((node: any) => !(node && node.rowHandle && (!hasLiveEdit
+        })).filter((node: FeatureNode) => !(node && node.rowHandle && (!hasLiveEdit
             || (isLocked && isNodeLocked(node, feature, currentData, isLocked))))
             // A row inside a folded node is not drawn.
             && !(hiddenRows && node && typeof node.index === 'number' && hiddenRows.has(node.index)));
@@ -251,7 +253,7 @@ export function buildPass(ctx: PassContext) {
                 node.clickable = clicks.some(e => grabsNode(e, node));
                 // A declared cursor (the edit's or its driver's), then the node's, then the heuristic.
                 const hovered = hover && hover.index === node.index && handleKey(hover.node) === handleKey(node);
-                const counted = hovered ? hover.edits : restEdits;
+                const counted = hovered ? hover.edits! : restEdits;
                 const { cursor: implied, declared } = hovered || perNode || !shared ? cursorOf(counted, feature, chart.scales, node) : shared;
                 if (implied && declared) node.cursor = implied;
                 else if (hovered && !implied) node.cursor = 'default';
@@ -291,11 +293,11 @@ export function buildPass(ctx: PassContext) {
     nodeMotion.apply(snapAll);
 
     // The plot area's own surface (theme.panel), first so it is the floor.
-    panelNodes(theme, chart.innerWidth, chart.innerHeight).forEach((node: any) => scene.add(node));
-    paintOrder(built).forEach((node: any) => scene.add(node));
+    panelNodes(theme, chart.innerWidth, chart.innerHeight).forEach((node: FeatureNode) => scene.add(node));
+    paintOrder(built).forEach((node: FeatureNode) => scene.add(node));
     // The chart's title block and caption, as background chrome.
     if (spec.title || spec.subtitle || spec.caption) {
         titleNodes(spec, theme, { outerHeight: chart.curH, effectiveMargins: chart.effectiveMargins, maxWidth: titleWidth(chart), hostFamily: chart.hostFamily })
-            .forEach((node: any) => scene.add(node));
+            .forEach((node: FeatureNode) => scene.add(node));
     }
 }

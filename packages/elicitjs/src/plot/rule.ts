@@ -11,7 +11,7 @@
 import { isBand } from '../core/scales.ts';
 import { encodeChannel, categorySlot, resolveStyle, normalizeMarkOptions, positionalKeys, markCommon, markDefaults, themeOf, resolveValueAxis, missingValue, hasSpan, spanEnds, oriented } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 export function rule(options: any = {}): Mark {
     const opts = normalizeMarkOptions(options, { mark: 'rule', allow: MARK_OPTIONS.rule });
@@ -36,7 +36,7 @@ export function rule(options: any = {}): Mark {
         discreteScale,
         xKey,
         yKey,
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const nodes: FeatureNode[] = [];
 
             const emit = (datum: any, index: number) => {

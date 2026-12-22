@@ -32,9 +32,10 @@ import { warn as warnOnce, joinPath } from "./dev.ts";
 import { refDomain, fieldsOf, isRefType, valueDomain, hullOf } from "./schema.ts";
 import { markLabel } from "./guards.ts";
 import type {
-    ChartSpec, FieldSchema, MeasureType, ScaleMap, ScaleSpec, ScaleType, Schema, SchemaSpec,
+    ChartSpec, Datum, FieldSchema, MeasureType, ScaleMap, ScaleSpec, ScaleType, Schema, SchemaSpec,
 } from '../types.ts';
 import type { MapWindow } from './projection.ts';
+import type { Feature } from './engine/types.ts';
 
 /**
  * An open discrete domain is a starting set: the declared list, then every other
@@ -43,7 +44,7 @@ import type { MapWindow } from './projection.ts';
  * value leaves the domain with its last row. Any other field comes back as is.
  * @param rows the field's whole table
  */
-function withRowValues(declared: FieldSchema, field: string, rows: any[]): FieldSchema {
+function withRowValues(declared: FieldSchema, field: string, rows: Datum[]): FieldSchema {
   if (!declared.open || !Array.isArray(declared.domain) || !isDiscreteMeasure(declared.type)) return declared;
   const domain = [...declared.domain];
   const seen = new Set(domain);
@@ -119,7 +120,7 @@ function losesScale(first: any, second: any, chart: any): boolean {
 }
 
 /** Where a mark's channel option sits in the spec, for a warning's path. */
-function channelPath(feature: any, ch: string, key: string): string | undefined {
+function channelPath(feature: Feature, ch: string, key: string): string | undefined {
   return feature.specPath ? joinPath(feature.specPath, 'channels', ch, key) : undefined;
 }
 
@@ -208,7 +209,7 @@ function limitOf(
  *   `schemaSpec` the canonical schema.
  */
 export function resolveScales(
-    features: any[],
+    features: Feature[],
     tables: Record<string, any[]>,
     spec: ChartSpec & { schema: Schema, schemaSpec: SchemaSpec },
     dims: { width: number, height: number },
@@ -220,9 +221,9 @@ export function resolveScales(
 
   // A feature's rows and its own table's field map: each field is looked up in the
   // table it came from.
-  const rowsOf = (feature: any): any[] =>
+  const rowsOf = (feature: Feature): any[] =>
     (tables && (tables[feature.table] || tables[spec.schemaSpec ? spec.schemaSpec.primary : ''])) || [];
-  const fieldsFor = (feature: any): Record<string, FieldSchema> => (schemaSpec ? fieldsOf(schemaSpec, feature.table) : schema);
+  const fieldsFor = (feature: Feature): Record<string, FieldSchema> => (schemaSpec ? fieldsOf(schemaSpec, feature.table) : schema);
 
   // Per bucket: fields (first-seen order), their FieldSchemas (same order), any
   // explicit type or scale option, the marks' hints, and all values (for inference).

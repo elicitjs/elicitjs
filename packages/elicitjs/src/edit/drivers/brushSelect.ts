@@ -7,7 +7,7 @@ import { pointInPolygon } from '../pick.ts';
 import { markCenter } from '../shared.ts';
 import { textBox } from '../../core/measure.ts';
 import { clamp } from '../../core/util.ts';
-import type { FeatureNode } from '../../types.ts';
+import type { Edit, FeatureNode, GestureEvent } from '../../types.ts';
 import type { Driver } from './index.ts';
 
 // Minimum spacing between consecutive lasso vertices, in px.
@@ -163,7 +163,7 @@ function brushBox(
 }
 
 /** Every targetable row index whose mark intersects the current brush or lasso. */
-function marksInBrush(marks: any[], st: any, width: number, height: number): number[] {
+function marksInBrush(marks: FeatureNode[], st: any, width: number, height: number): number[] {
     const found: Set<number> = new Set();
     const isLasso = st.shape === 'lasso';
     const box = isLasso ? null : brushBox(st, width, height);
@@ -180,7 +180,7 @@ function marksInBrush(marks: any[], st: any, width: number, height: number): num
 }
 
 /** Whether this gesture adds to the existing selection instead of replacing it. */
-function isAdditive(edit: any, event: any): boolean {
+function isAdditive(edit: any, event: GestureEvent): boolean {
     if (edit.exclusive === false) return true;
     const raw = (event && event.rawEvent) || {};
     return edit.multi !== false && !!(raw.shiftKey || raw.metaKey);
@@ -196,7 +196,7 @@ export const brushSelectDriver: Driver = {
      * @param info the feature's driver session
      * @param ctx guide context
      */
-    guide(info: any, edit: any, ctx: any): FeatureNode[] {
+    guide(info: any, edit: Edit, ctx: any): FeatureNode[] {
         const st = info && info.brushSelect;
         if (!st || st.clear) return [];
         const raw = edit.guide && typeof edit.guide === 'object' ? edit.guide : {};

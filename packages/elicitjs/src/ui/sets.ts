@@ -3,7 +3,7 @@ import { rowsIn } from './bind.ts';
 import { hoverGroup } from './hover.ts';
 import { nearestView } from './place.ts';
 import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from './guard.ts';
-import type { Chart, EditInfo, Point, SceneView, SetsUiOptions, UiPart } from '../types.ts';
+import type { Chart, Datum, EditInfo, Point, SceneView, SetsUiOptions, UiPart } from '../types.ts';
 
 /** A table entry's columns in either spelling. */
 const columnsOf = (entry: any) => (entry && entry.fields) || entry || {};
@@ -40,7 +40,7 @@ function setsSchemaOf(
  * Find the best label for row `i` using the chart's `text` scale field, falling
  * back to the node's key. Never hard-codes a column name.
  */
-function labelOf(chart: Chart, row: any, keyCol: string): string {
+function labelOf(chart: Chart, row: Datum, keyCol: string): string {
     if (!row) return '';
     const textScale = chart.scale('text');
     const field = textScale && textScale.field;

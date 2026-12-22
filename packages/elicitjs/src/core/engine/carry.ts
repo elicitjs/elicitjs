@@ -20,19 +20,20 @@ import { isDiscrete, positionOnScale } from '../scales.ts';
 import { markCenter } from '../../edit/shared.ts';
 import { warn, joinPath } from '../dev.ts';
 import { rowKey } from '../util.ts';
-import type { Edit, SchemaSpec } from '../../types.ts';
+import type { Edit, FeatureNode, Scale, ScaleMap, SchemaSpec } from '../../types.ts';
 import type { Motion } from '../motion.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction } from './types.ts';
 
 export type NodeMotionDeps = {
     /** the chart's clock, or null when motion is off */
     motion: Motion | null;
-    features: any[];
+    features: Feature[];
     featureById: Map<string, any>;
-    ui: any;
+    ui: Interaction;
     featureNodes: Record<string, any[]>;
-    activeEdits: (feature: any) => Edit[];
-    handleKey: (node: any) => string;
+    activeEdits: (feature: Feature) => Edit[];
+    handleKey: (node: FeatureNode) => string;
     schemaSpec: SchemaSpec;
 };
 
@@ -44,7 +45,7 @@ export function createNodeMotion(chart: ChartState, deps: NodeMotionDeps) {
     const nodesTable = schemaSpec && schemaSpec.byRole ? schemaSpec.byRole.nodes : null;
 
     /** Does this feature take part? */
-    const eases = (feature: any) => {
+    const eases = (feature: Feature) => {
         if (!motion || !feature || feature.motion !== true) return false;
         if (feature.views && feature.views !== 'data') return false;
         if (nodesTable && feature.table === nodesTable) {
@@ -79,7 +80,7 @@ export function createNodeMotion(chart: ChartState, deps: NodeMotionDeps) {
         node.points = points;
     };
 
-    let memo: { grab: any, scales: any, carry: { table: string, index: number, axes: Record<string, { field: string, scale: any }> } | null } | null = null;
+    let memo: { grab: any, scales: ScaleMap, carry: { table: string, index: number, axes: Record<string, { field: string, scale: Scale }> } | null } | null = null;
     /**
      * What the grab carries: the grabbed row, along each axis one of its drag edits
      * writes through a discrete scale. On a continuous axis the data already
@@ -109,11 +110,11 @@ export function createNodeMotion(chart: ChartState, deps: NodeMotionDeps) {
     const followsPointer = () => !!carryOf();
 
     /** Does `feature` draw `field` along `axis`? */
-    const binds = (feature: any, axis: string, field: string) => Object.entries<any>(feature.channels || {})
+    const binds = (feature: Feature, axis: string, field: string) => Object.entries<any>(feature.channels || {})
         .some(([name, spec]) => axisOf(name) === axis && spec && spec.field === field);
 
     /** Changes when pixels before and after are not comparable. */
-    const signature = (feature: any) => {
+    const signature = (feature: Feature) => {
         const names = Object.keys(feature.channels || {});
         const parts = resolveChannels(names, feature.channels || {}, chart.scales, feature).map((ch) => {
             const s = ch.scale as any;
@@ -142,13 +143,13 @@ export function createNodeMotion(chart: ChartState, deps: NodeMotionDeps) {
         // How far the carried row is drawn from its slot, per axis.
         let delta: { x?: number, y?: number } | null = null;
         if (carry && grabbed) {
-            const home = (featureNodes[grabbed.id] || []).find((n) => n && !n.ghost && handleKey(n) === grab.handle);
+            const home = (featureNodes[grabbed.id] || []).find((n) => n && !n.ghost && handleKey(n) === grab!.handle);
             const centre = markCenter(home);
             if (centre) {
                 delta = {};
                 for (const axis of (Object.keys(carry.axes) as ('x' | 'y')[])) {
                     const [lo, hi] = slotEnds(carry.axes[axis].scale);
-                    const at = Math.min(Math.max(grab.at[axis] - grab.offset[axis], lo), hi);
+                    const at = Math.min(Math.max(grab!.at![axis] - grab!.offset[axis], lo), hi);
                     delta[axis] = at - (axis === 'x' ? centre.cx : centre.cy);
                 }
             }
@@ -178,7 +179,7 @@ export function createNodeMotion(chart: ChartState, deps: NodeMotionDeps) {
             // What a pointer holds is never eased: the grabbed row, a proximity driver's row.
             // A track's bar is the exception: it fills along its route to where the drag puts it.
             const active = new Set(featureSessions(ui, feature.id).map((s) => s.activeIndex).filter((i) => i != null));
-            const inHand = grabbed && grabbed.table === feature.table ? grab.index : null;
+            const inHand = grabbed && grabbed.table === feature.table ? grab!.index : null;
 
             const seen: Map<string, number> = new Map();
             const short = easeNodes(motion.track(`nodes:${feature.id}`), nodes, {

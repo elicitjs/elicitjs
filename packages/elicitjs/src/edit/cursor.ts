@@ -6,7 +6,8 @@ import { axisOf, offsetParentOf } from '../core/encoding.ts';
 import { isDiscrete } from '../core/scales.ts';
 import { resolveChannels } from './route.ts';
 import { driverFor } from './drivers/index.ts';
-import type { Edit, ScaleMap } from '../types.ts';
+import type { Edit, FeatureNode, ScaleMap } from '../types.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 const AXIS_CURSOR: Record<string, string> = { x: 'ew-resize', y: 'ns-resize' };
 
@@ -14,7 +15,7 @@ const AXIS_CURSOR: Record<string, string> = { x: 'ew-resize', y: 'ns-resize' };
  * The axes a drag edit moves the pointer along. A declared travel `axis` (slide)
  * wins; otherwise the axes of the channels it writes. Empty when unknown.
  */
-function travelAxes(edit: any, feature: any, scales: ScaleMap): string[] {
+function travelAxes(edit: any, feature: Feature, scales: ScaleMap): string[] {
     if (edit.axis === 'x' || edit.axis === 'y') return [edit.axis];
     return resolveChannels(edit.channels, (feature && feature.channels) || {}, scales, feature)
         .map((ch) => axisOf(ch.name) || offsetParentOf(ch.name) || '')
@@ -25,7 +26,7 @@ function travelAxes(edit: any, feature: any, scales: ScaleMap): string[] {
  * One cursor for the drag edits: a resize arrow when they all travel one
  * cartesian axis, else `move`.
  */
-function dragCursor(drags: any[], feature: any, scales: ScaleMap): string {
+function dragCursor(drags: any[], feature: Feature, scales: ScaleMap): string {
     const axes: Set<string> = new Set();
     for (const e of drags) {
         const own = travelAxes(e, feature, scales);
@@ -46,7 +47,7 @@ const PLACES = new Set(['append', 'appendMany', 'toggle']);
  * Whether a placing edit writes a position on a continuous scale. A click that
  * only picks a band or point slot chooses an option instead.
  */
-function placesFreely(edit: any, feature: any, scales: ScaleMap): boolean {
+function placesFreely(edit: Edit, feature: Feature, scales: ScaleMap): boolean {
     const positions = resolveChannels(edit.channels, (feature && feature.channels) || {}, scales, feature)
         .filter((ch) => axisOf(ch.name) || offsetParentOf(ch.name));
     return !positions.length || positions.some((ch) => !isDiscrete(ch.scale));
@@ -75,7 +76,7 @@ function driverCursor(edits: Edit[]): string | null {
  * `text`; a click → `pointer`. An edit with `grabs` counts only on the nodes it accepts.
  * @param edits the mark's active direct edits
  */
-export function cursorFor(edits: Edit[], feature: any, scales: ScaleMap, node?: any): string | null {
+export function cursorFor(edits: Edit[], feature: Feature, scales: ScaleMap, node?: FeatureNode): string | null {
     return cursorOf(edits, feature, scales, node).cursor;
 }
 
@@ -85,9 +86,9 @@ export function cursorFor(edits: Edit[], feature: any, scales: ScaleMap, node?: 
  */
 export function cursorOf(
     edits: Edit[],
-    feature: any,
+    feature: Feature,
     scales: ScaleMap,
-    node?: any,
+    node?: FeatureNode,
 ): { cursor: string | null, declared: boolean } {
     let live = node
         ? edits.filter((e) => typeof e.grabs !== 'function' || e.grabs(node))
@@ -120,7 +121,7 @@ export function cursorOf(
  * @param groups active
  *   non-direct edits per feature
  */
-export function planeCursorFor(groups: { feature: any, edits: Edit[] }[], scales: ScaleMap): string | null {
+export function planeCursorFor(groups: { feature: Feature, edits: Edit[] }[], scales: ScaleMap): string | null {
     for (const { edits } of groups) {
         const own = edits.find((e) => e.cursor);
         if (own) return own.cursor as string;

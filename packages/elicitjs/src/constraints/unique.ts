@@ -1,7 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { groupRows, checkStrategy, warnInvalid } from './shared.ts';
 import { warn } from '../core/dev.ts';
-import type { Constraint } from '../types.ts';
+import type { Constraint, Datum } from '../types.ts';
 
 // unique: at most `max` rows share a key. `field` is one column or a list for a
 // composite key (`['x', 'y']` = one mark per cell); omitted, it is the column the
@@ -26,9 +26,9 @@ export function unique(options: { field?: string | string[], max?: number, strat
             const keys = field != null ? fields : (written != null ? [written] : []);
             if (!keys.length) return undefined;
             // Joined with the unit separator, which won't appear in a label.
-            const keyOf = (d: any) => keys.map((f) => d[f]).join('\u001f');
+            const keyOf = (d: Datum) => keys.map((f) => d[f]).join('\u001f');
             // `null` is "unfilled", not a category.
-            const filled = (d: any) => !!d && !keys.some((f) => d[f] == null);
+            const filled = (d: Datum) => !!d && !keys.some((f) => d[f] == null);
             // Groups are oldest first.
             const groups = groupRows(data, keyOf, filled);
 

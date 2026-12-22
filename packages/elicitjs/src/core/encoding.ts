@@ -8,7 +8,7 @@ import { DD } from './themes.ts';
 import { isContinuousType, isRampType, flagsOfType, toDate } from './scales.ts';
 import { warn } from './dev.ts';
 import { clamp, degToRad } from './util.ts';
-import type { MeasureType, ScaleType } from '../types.ts';
+import type { MeasureType, ScaleType, Theme } from '../types.ts';
 
 // Default categorical palette: 10 distinct hues. Override with `scale: { range }`
 // or `scale: { scheme }`.
@@ -466,7 +466,7 @@ function rampToDiscrete(stops: any[], n: number) {
  */
 function colorRange(
     type: ScaleType,
-    theme: any,
+    theme: Theme,
     opts: { measure?: MeasureType, index?: number, count?: number } = {},
 ): any[] {
     const { measure, index = 0, count = 2 } = opts;

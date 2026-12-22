@@ -6,7 +6,7 @@ import { move } from '../edit/index.ts';
 import { clamp, snap } from '../constraints/index.ts';
 import { sliderTrack, prompt } from './theme.ts';
 import { defineWidget } from './shared.ts';
-import type { ElicitSpec, SliderOptions } from '../types.ts';
+import type { Constraint, ElicitSpec, SliderOptions } from '../types.ts';
 
 export const slider: (opts?: SliderOptions) => ElicitSpec = defineWidget('slider', (opts, look) => {
     const {
@@ -23,7 +23,7 @@ export const slider: (opts?: SliderOptions) => ElicitSpec = defineWidget('slider
     const { t, design } = look;
     const thumb = design.thumb(t);
 
-    const constraints: any[] = [clamp({ min: domain[0], max: domain[1], field: 'value' })];
+    const constraints: Constraint[] = [clamp({ min: domain[0], max: domain[1], field: 'value' })];
     if (step) constraints.push(snap({ field: 'value', step, origin: domain[0] }));
 
     return {

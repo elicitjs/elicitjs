@@ -15,7 +15,8 @@ import { warnUnknownGuideOptions, resolveGuideOptions, placeable } from './share
 import { measureBlock, textBox } from '../core/measure.ts';
 import { fillBox } from '../renderers/shared.ts';
 import { warn } from '../core/dev.ts';
-import type { AnnotateGuideOptions, Guide } from '../types.ts';
+import type { AnnotateGuideOptions, Edit, FeatureNode, Guide, Theme } from '../types.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 const SIDES = ['top', 'right', 'bottom', 'left', 'inside'];
 const LINES = ['elbow', 'straight', false];
@@ -52,7 +53,7 @@ export function gestureText(gesture: string | undefined): string | null {
  * The annotation's tokens: the theme's `guide.annotate`, its text in the axis label ink
  * and its line in the axis ink when they are unset, so a dark theme needs none.
  */
-function tokens(theme: any) {
+function tokens(theme: Theme) {
     const t = (theme && theme.guide && theme.guide.annotate) || {};
     const axis = (theme && theme.axis) || {};
     return {
@@ -72,7 +73,7 @@ function tokens(theme: any) {
 export function annotateGuide(
     text: any,
     options: any,
-    from: { owner?: { featureId: string, edit: any } } = {},
+    from: { owner?: { featureId: string, edit: Edit } } = {},
 ): Guide {
     const id = ++made;
     const { side = 'right', line = 'elbow', show = 'always', yield: yields = true, fontSize: ownSize } = options;
@@ -97,8 +98,8 @@ export function annotateGuide(
     const owner = from.owner || null;
 
     // The wrapped text, measured once per theme and font: the theme's, else the page's.
-    let memo: { theme: any, fontFamily: string | undefined, block: ReturnType<typeof measureBlock>, t: ReturnType<typeof tokens> } | null = null;
-    const blockFor = (theme: any, hostFamily?: string | null) => {
+    let memo: { theme: Theme, fontFamily: string | undefined, block: ReturnType<typeof measureBlock>, t: ReturnType<typeof tokens> } | null = null;
+    const blockFor = (theme: Theme, hostFamily?: string | null) => {
         const fontFamily = (theme && theme.font && theme.font.family) || hostFamily || undefined;
         if (memo && memo.theme === theme && memo.fontFamily === fontFamily) return memo;
         const t = tokens(theme);
@@ -118,7 +119,7 @@ export function annotateGuide(
         tracksPointer: shown === 'hover',
         yields: !!yields,
         /** The band this annotation needs beside the plot, on its side: none inside it. */
-        reserve: (theme: any, hostFamily?: string | null): { side: string, size: number } | null => {
+        reserve: (theme: Theme, hostFamily?: string | null): { side: string, size: number } | null => {
             if (where === 'inside' || text == null || text === '') return null;
             const { block } = blockFor(theme, hostFamily);
             // A little spare: a web font may load after the text was measured.
@@ -147,7 +148,7 @@ export function annotateGuide(
             const w = block.width * 1.06, h = (block.lines.length - 1) * block.lineHeight + t.fontSize;
             const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-            const nodes: any[] = [];
+            const nodes: FeatureNode[] = [];
             const paint = { pointerEvents: 'none', guide: true, unclipped: true };
             let tx, ty, anchorText, lx, ly;
             let p = facing(target, where);
@@ -234,7 +235,7 @@ function eased(motion: any, id: number, goal: number) {
  * Has the user used what the annotation is about? An edit's annotation: that edit. An annotation
  * at a mark: an edit of that mark. Any other: any edit of the chart.
  */
-function usedFor(owner: { featureId: string, edit: any } | null, anchor: any, ctx: any) {
+function usedFor(owner: { featureId: string, edit: Edit } | null, anchor: any, ctx: any) {
     const used = ctx.ui && ctx.ui.used;
     if (!used || !used.size) return false;
     // The engine hands edits around as copies: one edit is one `apply`.
@@ -246,7 +247,7 @@ function usedFor(owner: { featureId: string, edit: any } | null, anchor: any, ct
 }
 
 // Nodes that are the engine's own, not the drawing (as `chart.scene` leaves out).
-const internal = (n: any) => !n || n.ghost || n.guide || n.effect || n.background || n.hit || n.rough;
+const internal = (n: FeatureNode) => !n || n.ghost || n.guide || n.effect || n.background || n.hit || n.rough;
 
 function boxOf(node: any): { x: number, y: number, width: number, height: number } | null {
     if (node.type === 'text') return textBox(node);
@@ -294,7 +295,7 @@ function anchorOf(
     }
     const mark = anchor.mark != null ? anchor.mark : (owner && anchor.x === undefined && anchor.y === undefined ? owner.featureId : null);
     if (mark != null) {
-        const features = (ctx.features || []).filter((f: any) => f.id === mark || String(f.id).startsWith(`${mark}/`));
+        const features = (ctx.features || []).filter((f: Feature) => f.id === mark || String(f.id).startsWith(`${mark}/`));
         if (!features.length) {
             warn('unknown-name', `guides.annotate:mark:${mark}`, `guides.annotate({ at: { mark: ${JSON.stringify(mark)} } }): the chart has no mark with that id.`, { at: 'at.mark' });
             return null;

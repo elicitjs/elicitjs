@@ -21,7 +21,7 @@ import { projectPoint, ringPolygon } from '../core/projection.ts';
 import { tileCover, tileUrl } from '../core/tiles.ts';
 import { parsePath, flatten } from './shapes.ts';
 import type { ProjectionContext } from '../core/projection.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 /** Series key for an ungrouped mark (one implicit series). */
 const SINGLE = Symbol('single');
@@ -89,7 +89,7 @@ function regionOutline(rings: [number, number][][]): [number, number][] {
  * @param name `lon`, `lat`, or a box's `west` / `east` / `south` / `north`
  * @param mark the mark's keyword, for the messages
  */
-function geoValue(channels: Record<string, any>, name: string, d: any, i: number, data: any[], mark: string): any {
+function geoValue(channels: Record<string, any>, name: string, d: Datum, i: number, data: Datum[], mark: string): any {
     const spec = channels[name];
     if (!spec) {
         if (d[name] != null) {
@@ -292,7 +292,7 @@ export function geoPoint(options: any = {}): Mark {
         latKey,
         xKey: lonKey,
         yKey: latKey,
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const projection = projectionOf(scales);
             const nodes: FeatureNode[] = [];
             const geoDefaults = markDefaults(scales, 'geoPoint', { fill: themeOf(scales).ink });
@@ -352,7 +352,7 @@ export function geoPolygon(options: any = {}): Mark {
         channels,
         supportsGeo: true,
         geometryKey: geomKey,
-        build: (currentData: any[], scales: ScaleMap): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap): FeatureNode[] => {
             const projection = projectionOf(scales);
             if (!projection) return [];
             const nodes: FeatureNode[] = [];
@@ -387,7 +387,7 @@ export function geoPolygon(options: any = {}): Mark {
  * Order a series' rows for connection: by the `order` channel's column when one is
  * given, else array order as drawn (a geo trail's natural default).
  */
-function orderRows<P extends { d: any }>(group: P[], channels: Record<string, any>): P[] {
+function orderRows<P extends { d: Datum }>(group: P[], channels: Record<string, any>): P[] {
     const field = orderFieldOf(channels);
     if (!field) return group;
     return group.slice().sort((a, b) => {
@@ -484,11 +484,11 @@ export function geoLine(options: any = {}): Mark {
             // A trail joins its rows in order: a line edit extends it freehand.
             connect: 'sequence',
             supportsSeries: true,
-            build(currentData: any[], scales: ScaleMap): FeatureNode[] {
+            build(currentData: Datum[], scales: ScaleMap): FeatureNode[] {
                 const projection = projectionOf(scales);
                 if (!projection) return [];
 
-                const placed: { d: any, i: number, x: number, y: number, lon: any, lat: any, series: any }[] = [];
+                const placed: { d: Datum, i: number, x: number, y: number, lon: any, lat: any, series: any }[] = [];
                 currentData.forEach((d, i) => {
                     const lon = geoValue(channels, 'lon', d, i, currentData, 'geoLine');
                     const lat = geoValue(channels, 'lat', d, i, currentData, 'geoLine');
@@ -577,7 +577,7 @@ export function geoLine(options: any = {}): Mark {
         coordinatesKey: coordsKey,
         geometryKey: geomKey,
         supportsSeries: false,
-        build(currentData: any[], scales: ScaleMap): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap): FeatureNode[] {
             const projection = projectionOf(scales);
             if (!projection) return [];
             const nodes: FeatureNode[] = [];
@@ -668,7 +668,7 @@ export function geoText(options: any = {}): Mark {
         latKey,
         xKey: lonKey,
         yKey: latKey,
-        build: (currentData: any[], scales: ScaleMap): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap): FeatureNode[] => {
             const projection = projectionOf(scales);
             const nodes: FeatureNode[] = [];
             currentData.forEach((d, i) => {
@@ -728,7 +728,7 @@ export function geoRect(options: any = {}): Mark {
         northKey,
         xKey: westKey,
         yKey: southKey,
-        build: (currentData: any[], scales: ScaleMap): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap): FeatureNode[] => {
             const projection = projectionOf(scales);
             const { accent } = themeOf(scales);
             const nodes: FeatureNode[] = [];

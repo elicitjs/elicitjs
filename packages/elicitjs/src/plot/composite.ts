@@ -18,7 +18,8 @@ import {
 } from '../core/encoding.ts';
 import { warn } from '../core/dev.ts';
 import { isDiscreteMeasure } from '../core/encoding.ts';
-import type { CompositeOptions, FeatureNode, ScaleMap } from '../types.ts';
+import type { CompositeOptions, Datum, FeatureNode, ScaleMap, Theme } from '../types.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 // The channels that define the box. In box mode they don't trickle to parts.
 const FRAME_KEYS = ['x', 'y', 'size'];
@@ -36,7 +37,7 @@ let glyphSeq = 0;
  * glyphs never share part ids.
  * @param name the default name their ids start with
  */
-export function defaultNamed(features: any[], name: string): any[] {
+export function defaultNamed(features: Feature[], name: string): any[] {
     for (const f of features) f.defaultName = name;
     return features;
 }
@@ -94,9 +95,9 @@ function defaultHalfSize(scales: ScaleMap, width: number, height: number): numbe
 function frameBox(
     scales: ScaleMap,
     groupChannels: Record<string, any>,
-    d: any,
+    d: Datum,
     index: number,
-    data: any[],
+    data: Datum[],
     width: number,
     height: number,
 ): { cx: number, cy: number, r: number } {
@@ -153,7 +154,7 @@ function frameScales(
     box: { cx: number, cy: number, r: number },
     schema: Record<string, any>,
     dims: { width: number, height: number },
-    theme: any,
+    theme: Theme,
 ): Record<string, any> {
     const out: Record<string, any> = {};
     for (const name of names) {
@@ -314,14 +315,14 @@ export function composite(options: CompositeOptions = {}): any[] {
 
         // A local part is built one row at a time. `row` holds that row's place in
         // the table, so a `{ fn }` channel is still called as fn(d, i, data).
-        const row: { index: number, data: any[] | null } = { index: -1, data: null };
+        const row: { index: number, data: Datum[] | null } = { index: -1, data: null };
         if (framed.length) {
             for (const [key, spec] of Object.entries<any>(closed)) {
                 if (!spec || typeof spec.fn !== 'function') continue;
                 const fn = spec.fn;
                 closed[key] = {
                     ...spec,
-                    fn: (d: any, i: number, data: any[]) =>
+                    fn: (d: Datum, i: number, data: Datum[]) =>
                         (row.data ? fn(d, row.index, row.data) : fn(d, i, data)),
                 };
             }
@@ -330,7 +331,7 @@ export function composite(options: CompositeOptions = {}): any[] {
         const inner = part.build;
         const build = !framed.length ? inner : (
             function (this: any, 
-                currentData: any[],
+                currentData: Datum[],
                 scales: ScaleMap,
                 width: number,
                 height: number,
@@ -347,7 +348,7 @@ export function composite(options: CompositeOptions = {}): any[] {
                     const tracks = frameTracks(closed, framed, frame);
                     row.index = index;
                     row.data = currentData;
-                    let nodes: any[];
+                    let nodes: FeatureNode[];
                     try {
                         nodes = inner.call(this, [d], { ...scales, ...frame }, width, height, ctx) || [];
                     } finally {
@@ -376,8 +377,8 @@ export function composite(options: CompositeOptions = {}): any[] {
             // A local part's box in scene pixels, through this row's frame: the box
             // asks its body part for the outline links meet.
             localNodeBox: framed.length && typeof part.nodeBox === 'function' && !part.labelBox
-                ? (d: any, index: number, rows: any[],
-                    scales: any, width: number, height: number) => {
+                ? (d: Datum, index: number, rows: Datum[],
+                    scales: ScaleMap, width: number, height: number) => {
                     const box = frameBox(scales, groupChannels, d, index, rows, width, height);
                     const frame = frameScales(closed, framed, box, scales.schema || {}, { width, height }, themeOf(scales));
                     row.index = index;
@@ -451,7 +452,7 @@ export function composite(options: CompositeOptions = {}): any[] {
         discreteScale,
         ...positionalKeys(boxChannels),
         /** The glyph as a network node: its body part's box and outline. Links and `ports` dock to it. */
-        nodeBox: (row: any, index: number, rows: any[], scales: ScaleMap, width: number, height: number) => {
+        nodeBox: (row: Datum, index: number, rows: Datum[], scales: ScaleMap, width: number, height: number) => {
             // The outline of the part that draws the glyph's body (the first local
             // part declaring a box: a face's head), else the frame's circle.
             const body = wrapped.find((p: any) => p.localNodeBox);
@@ -460,7 +461,7 @@ export function composite(options: CompositeOptions = {}): any[] {
             const b = frameBox(scales, groupChannels, row, index, rows, width, height);
             return { cx: b.cx, cy: b.cy, hw: b.r, hh: b.r, round: true };
         },
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => currentData.map((d, index) => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => currentData.map((d, index) => {
             const b = frameBox(scales, groupChannels, d, index, currentData, width, height);
             return {
                 type: 'circle',

@@ -7,7 +7,7 @@
 import { resolveStyle, resolveImage, normalizeMarkOptions, markDefaults, positionalKeys, markCommon, placeRow } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
-import type { FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
 
 /** The default radius, in px: a 32px picture. */
 const IMAGE_SIZE = 16;
@@ -32,16 +32,16 @@ export function image(options: any = {}): Mark {
 
         /** The square the picture sits in. None for a row with no position. */
         nodeBox: (
-            d: any,
+            d: Datum,
             i: number,
-            rows: any[],
+            rows: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
         ): NodeBox | null => placeRow(
             { cx: 0, cy: 0, hw: 0, hh: 0, round: false, angle: 0 }, scales, channels, d, i, rows, width, height, sizeDefault(scales)),
 
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             // No fill of its own: the picture is the fill.
             const defaults = markDefaults(scales, 'image', { fill: 'none' });
             const size0 = sizeDefault(scales);

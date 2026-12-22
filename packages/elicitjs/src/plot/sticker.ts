@@ -27,6 +27,7 @@ import { rect } from './rect.ts';
 import { text } from './text.ts';
 import { noteBox, measureText } from '../core/measure.ts';
 import { resolveFormat } from '../core/format.ts';
+import type { Datum, FeatureNode, ScaleMap } from '../types.ts';
 
 /** Channels that belong to the label. Everything else (fill, stroke, …) is the box's. */
 const LABEL_CHANNELS: string[] = ['text', 'fontSize', 'fontWeight', 'fontStyle', 'fontFamily', 'textAnchor', 'lineAnchor', 'dx', 'dy'];
@@ -90,13 +91,13 @@ function stickerParts(opts: any): any {
      * The width this row's text wraps at and the ceiling its box may grow to: the
      * pinned `width` (read raw, in pixels) if any, else `maxWidth`.
      */
-    const boxWidth = (d: any, i: number, data: any[]): number => {
+    const boxWidth = (d: Datum, i: number, data: Datum[]): number => {
         const pinned = channels.width ? +rawChannel(channels, 'width', d, NaN, i, data) : NaN;
         return Number.isFinite(pinned) ? pinned : maxWidth;
     };
 
     /** One row's measured block, read by both parts. */
-    const layout = (d: any, i: number, data: any[]) => {
+    const layout = (d: Datum, i: number, data: Datum[]) => {
         const raw = textField != null ? d[textField]
             : typeof textFn === 'function' ? textFn(d, i, data)
                 : textConst;
@@ -123,7 +124,7 @@ function stickerParts(opts: any): any {
         const pick = ch === 'width'
             ? (b: any) => b.width
             : (b: any) => b.height;
-        bodyChannels[ch] = { fn: (d: any, i: number, data: any[]) => pick(layout(d, i, data)) };
+        bodyChannels[ch] = { fn: (d: Datum, i: number, data: Datum[]) => pick(layout(d, i, data)) };
     }
 
     // What typing does when the text outgrows a pinned height (`editText({ overflow })`),
@@ -140,9 +141,9 @@ function stickerParts(opts: any): any {
     });
     if (pinnedHeight && !scroll) {
         // Never shorter than its text: grown about its centre, as the box is placed.
-        const tall = (d: any, i: number, data: any[]) => layout(d, i, data).height;
+        const tall = (d: Datum, i: number, data: Datum[]) => layout(d, i, data).height;
         const build = bodyMark.build;
-        bodyMark.build = (rows: any[], scales: any, w: number, h: number, ctx: any) =>
+        bodyMark.build = (rows: Datum[], scales: ScaleMap, w: number, h: number, ctx: any) =>
             build(rows, scales, w, h, ctx).map((n: any) => {
                 if (!n || n.index == null || !Number.isFinite(n.height)) return n;
                 const need = tall(rows[n.index], n.index, rows);
@@ -150,7 +151,7 @@ function stickerParts(opts: any): any {
             });
         const box = bodyMark.nodeBox;
         if (box) {
-            bodyMark.nodeBox = (d: any, i: number, rows: any[], scales: any, w: number, h: number) => {
+            bodyMark.nodeBox = (d: Datum, i: number, rows: Datum[], scales: ScaleMap, w: number, h: number) => {
                 const b = box(d, i, rows, scales, w, h);
                 return b ? { ...b, hh: Math.max(b.hh, tall(d, i, rows) / 2) } : b;
             };
@@ -160,7 +161,7 @@ function stickerParts(opts: any): any {
     const labelMark = text({
         id: `${name}/label`,
         // Per row: wraps at the same `boxWidth` the rect draws at.
-        wrap: (d: any, i: number, data: any[]) =>
+        wrap: (d: Datum, i: number, data: Datum[]) =>
             boxWidth(d, i, data) - padding * 2,
         ...(lineHeight !== undefined ? { lineHeight } : {}),
         ...(format !== undefined ? { format } : {}),
@@ -176,7 +177,7 @@ function stickerParts(opts: any): any {
     if (pinnedHeight && scroll) {
         // The lines the pinned box holds; the last one shown ends in an ellipsis.
         const build = labelMark.build;
-        labelMark.build = (rows: any[], scales: any, w: number, ht: number, ctx: any) =>
+        labelMark.build = (rows: Datum[], scales: ScaleMap, w: number, ht: number, ctx: any) =>
             build(rows, scales, w, ht, ctx).map((n: any) => {
                 if (!n || n.index == null) return n;
                 const h = +rawChannel(channels, 'height', rows[n.index], NaN, n.index, rows);
@@ -197,8 +198,8 @@ function stickerParts(opts: any): any {
     // on a light body (a dark theme over a light fill) takes a dark one, and back.
     if (body.fill) {
         const build = labelMark.build;
-        labelMark.build = (rows: any[], scales: any, w: number, h: number, ctx: any) =>
-            build(rows, scales, w, h, ctx).map((n: any) => {
+        labelMark.build = (rows: Datum[], scales: ScaleMap, w: number, h: number, ctx: any) =>
+            build(rows, scales, w, h, ctx).map((n: FeatureNode) => {
                 if (!n || n.index == null || n.fill == null) return n;
                 const under = luminance(encodeChannel(scales, bodyChannels, 'fill', rows[n.index], null, n.index, rows));
                 const ink = luminance(n.fill);

@@ -230,8 +230,8 @@ export function keptChildren(
     spec: SchemaSpec,
     tables: Record<string, Datum[]>,
     table: string,
-    rows: any[],
-): { table: string, rows: any[] } | null {
+    rows: Datum[],
+): { table: string, rows: Datum[] } | null {
     const nesting = nestingOf(spec);
     const before = (tables && tables[table]) || [];
     if (!nesting || nesting.nodes !== table || rows.length >= before.length) return null;
@@ -276,7 +276,7 @@ export function removedInside(
     spec: SchemaSpec,
     tables: Record<string, Datum[]>,
     table: string,
-    rows: any[],
+    rows: Datum[],
 ): number[] {
     const nesting = nestingOf(spec);
     const before = (tables && tables[table]) || [];

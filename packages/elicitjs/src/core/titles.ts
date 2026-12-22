@@ -3,14 +3,14 @@
 // Drawn as pointer-transparent background text, left-aligned and wrapped to the
 // chart's width.
 import { wrapText } from './measure.ts';
-import type { FeatureNode } from '../types.ts';
+import type { FeatureNode, Theme } from '../types.ts';
 
 /**
  * The resolved tokens of one title part, with the axis label ink as the fallback
  * fill so a dark theme's titles stay legible without a token of their own.
  */
 function tokens(
-    theme: any,
+    theme: Theme,
     part: 'title' | 'subtitle' | 'caption',
 ): { fill: string, fontSize: number, fontWeight: string | number, fontFamily: string | null, fontStyle: string | null } {
     const t = (theme && theme[part]) || {};
@@ -36,7 +36,7 @@ function tokens(
  */
 export function reserveTitles(
     spec: { title?: string, subtitle?: string, caption?: string },
-    theme: any,
+    theme: Theme,
     maxWidth: number = 0,
     hostFamily: string | null = null,
 ): { top: number, bottom: number } {
@@ -60,7 +60,7 @@ function linesOf(
     text: any,
     t: { fontSize: number, fontWeight: any, fontFamily?: string | null },
     maxWidth: number,
-    theme: any,
+    theme: Theme,
     hostFamily?: string | null,
 ): string[] {
     if (text == null || text === '') return [];
@@ -75,7 +75,7 @@ function linesOf(
  */
 export function titleNodes(
     spec: { title?: string, subtitle?: string, caption?: string },
-    theme: any,
+    theme: Theme,
     { outerHeight, effectiveMargins, maxWidth = 0, hostFamily = null }: { outerHeight: number, effectiveMargins: { top: number, bottom: number, left: number, right: number }, maxWidth?: number, hostFamily?: string | null },
 ): FeatureNode[] {
     const nodes: FeatureNode[] = [];

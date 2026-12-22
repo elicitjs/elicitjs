@@ -6,7 +6,7 @@
 import { markCenter, grabsNode } from './shared.ts';
 import { textBox } from '../core/measure.ts';
 import { clamp, degToRad } from '../core/util.ts';
-import type { Edit } from '../types.ts';
+import type { Edit, FeatureNode } from '../types.ts';
 
 /**
  * Distance from pointer to a mark, per mark type:
@@ -145,7 +145,7 @@ function sectorDistance(s: any, px: number, py: number): number {
  * The pointer in a rotated node's own frame: undo `node.angle` about `markCenter`,
  * the same pivot the renderers rotate about.
  */
-function unrotate(mark: any, px: number, py: number): { x: number, y: number } {
+function unrotate(mark: FeatureNode, px: number, py: number): { x: number, y: number } {
     if (!mark.angle) return { x: px, y: py };
     const c = markCenter(mark);
     if (!c) return { x: px, y: py };
@@ -181,7 +181,7 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
  * May a proximity search take this node? Only a node that carries a row, and
  * not a locked one (spec.lock). `series` restricts it to one line's nodes.
  */
-function targetable(mark: any, series?: any): boolean {
+function targetable(mark: FeatureNode, series?: any): boolean {
     return !!mark && mark.index != null && !mark.locked
         && (series === undefined || mark.series === series);
 }
@@ -191,7 +191,7 @@ function targetable(mark: any, series?: any): boolean {
  * restricts the search to one line's handles.
  * @param series restrict to marks with this `series` key
  */
-export function nearestMark(marks: any[], px: number, py: number, threshold: number, series?: any): number | null {
+export function nearestMark(marks: FeatureNode[], px: number, py: number, threshold: number, series?: any): number | null {
     const node = nearestNode(marks, px, py, threshold, series);
     return node ? node.index : null;
 }
@@ -229,7 +229,7 @@ export function nearestSeries(
  * node's tags (e.g. which edge a handle belongs to), not just its row.
  * @param series restrict to marks with this `series` key
  */
-export function nearestNode(marks: any[], px: number, py: number, threshold: number, series?: any): any | null {
+export function nearestNode(marks: FeatureNode[], px: number, py: number, threshold: number, series?: any): any | null {
     let best = null;
     let bestDist = Infinity;
     (marks || []).forEach((mark) => {
@@ -250,11 +250,11 @@ export function nearestNode(marks: any[], px: number, py: number, threshold: num
  * @param series restrict to marks with this `series` key
  */
 export function nearestTarget(
-    marks: any[],
+    marks: FeatureNode[],
     px: number,
     py: number,
     threshold: number,
-    edits: any[],
+    edits: Edit[],
     series?: any,
 ): any | null {
     // Under a raised plane the nodes take no pointer, so `pointerEvents` is not read.
@@ -299,13 +299,13 @@ function rectDistance(mark: any, px: number, py: number): number {
  * @param accept a further filter (e.g. one edge's handles)
  */
 export function nearestMarkOnAxis(
-    marks: any[],
+    marks: FeatureNode[],
     px: number,
     py: number,
     threshold: number,
     axis: 'x' | 'y',
     series?: any,
-    accept?: (mark: any) => boolean,
+    accept?: (mark: FeatureNode) => boolean,
 ): number | null {
     let best = null;
     let bestDist = Infinity;
@@ -380,7 +380,7 @@ export function rectHitBox(mark: any, min: number = MIN_GRAB): { x: number, y: n
  * @param hover also accept a `hoverable` node (what a hover reports, not what a press grabs)
  * @returns the hit node object (not its index), or null
  */
-export function hitTest(marks: any[], px: number, py: number, hover: boolean = false): any | null {
+export function hitTest(marks: FeatureNode[], px: number, py: number, hover: boolean = false): any | null {
     const list = marks || [];
     // The first mark within the tolerance, in case the pointer is on none exactly.
     let near: any = null;
@@ -394,7 +394,7 @@ export function hitTest(marks: any[], px: number, py: number, hover: boolean = f
 }
 
 /** Can the pointer take this node at all? */
-function pickable(mark: any, hover: boolean): boolean {
+function pickable(mark: FeatureNode, hover: boolean): boolean {
     if (!mark || !(mark.editable || (hover && mark.hoverable))) return false;
     // A locked row still answers hover when its chart's hover is row-wide.
     if ((mark.locked && !(hover && mark.hoverable)) || mark.guide || mark.background) return false;
@@ -409,7 +409,7 @@ function pickable(mark: any, hover: boolean): boolean {
  * as invisible shapes (`_drawTouchTargets`), each beneath its own layer's marks.
  */
 export function hitTestTouch(
-    marks: any[],
+    marks: FeatureNode[],
     px: number,
     py: number,
     reach: number,
@@ -467,7 +467,7 @@ function touchGap(mark: any, px: number, py: number, reach: number): number {
  * them inside it, only `unclipped` ones outside. With no clip, every node.
  */
 export function clipVisible(
-    marks: any[],
+    marks: FeatureNode[],
     px: number,
     py: number,
     clip: { x?: number, y?: number, width: number, height: number } | null | undefined,
@@ -483,7 +483,7 @@ export function clipVisible(
  * and readouts). Skips guides, backgrounds, effect overlays, invisible `hit`
  * overlays, and nodes that carry no row.
  */
-export function hitTestAny(marks: any[], px: number, py: number): any | null {
+export function hitTestAny(marks: FeatureNode[], px: number, py: number): any | null {
     const list = marks || [];
     for (let i = list.length - 1; i >= 0; i--) {
         const mark = list[i];
@@ -499,7 +499,7 @@ export function hitTestAny(marks: any[], px: number, py: number): any | null {
  * marks' own pointer events: `editText` nodes by their drawn shape, or null. Not a
  * path: typing there opens over its label, and a press on a line is the plane's.
  */
-export function typableAt(marks: any[], px: number, py: number): any | null {
+export function typableAt(marks: FeatureNode[], px: number, py: number): any | null {
     const list = marks || [];
     for (let i = list.length - 1; i >= 0; i--) {
         const n = list[i];

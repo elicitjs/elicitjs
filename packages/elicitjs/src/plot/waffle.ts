@@ -23,7 +23,7 @@ import { encodeChannel, categorySlot, resolveStyle, resolveImage, resolveSymbol,
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { checkPositive } from '../edit/shared.ts';
 import { clamp } from '../core/util.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, Scale, ScaleMap } from '../types.ts';
 
 /**
  * The grid for `totalCells` cells: `multiple` across the band, `rows` along the
@@ -79,7 +79,7 @@ function fillOutline({ filled, multiple, cellSize: cs, gap, round, at }: { fille
     return d + 'Z';
 }
 
-function domainExtent(scale: any): [number, number] {
+function domainExtent(scale: Scale): [number, number] {
     const d = scale && scale.domainConfig;
     if (Array.isArray(d) && d.length >= 2) {
         const lo = Math.min(d[0], d[d.length - 1]);
@@ -160,14 +160,14 @@ export function waffle(options: any = {}): Mark {
         }],
         // Stamps `node.grid`, which edit.waffle.fill reads.
         supportsWaffle: true,
-        build: (currentData: any[], scales: ScaleMap): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap): FeatureNode[] => {
 
             const nodes: FeatureNode[] = [];
 
             const waffleDefaults = markDefaults(scales, 'waffle', { fill: themeOf(scales).ink });
             // Unfilled cells are the track the fill runs along.
             const emptyFill = emptyFillOption ?? themeOf(scales).widget.track;
-            currentData.forEach((d: any, i) => {
+            currentData.forEach((d: Datum, i) => {
                 // No category (or nested category): draw nothing. A missing count
                 // keeps its empty grid for the reader to fill.
                 if (missingValue(channels, vertical ? 'x' : 'y', d)) return;

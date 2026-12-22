@@ -13,10 +13,10 @@ import * as ui from '../ui/index.ts';
 import { measureBlock } from '../core/measure.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
-import type { Chart, ElicitSpec, KanbanOptions, UiPart } from '../types.ts';
+import type { Chart, Datum, ElicitSpec, KanbanOptions, UiPart } from '../types.ts';
 
-const isColumn = (d: any) => d.kind === 'column';
-const isCard = (d: any) => d.kind === 'card';
+const isColumn = (d: Datum) => d.kind === 'column';
+const isCard = (d: Datum) => d.kind === 'card';
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** Room in a column for its name, and round its cards, in px. */
@@ -131,8 +131,8 @@ const build: (opts?: KanbanOptions) => ElicitSpec = defineWidget('kanban', (opts
                         fontWeight: 600,
                         fill: t.question,
                         textAnchor: 'start',
-                        dx: (d: any) => -d.w / 2 + 12,
-                        dy: (d: any) => -d.h / 2 + 18,
+                        dx: (d: Datum) => -d.w / 2 + 12,
+                        dy: (d: Datum) => -d.h / 2 + 18,
                         edits: [drag, editText()],
                         channels: { text: { field: 'label' } },
                     }),

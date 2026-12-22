@@ -136,9 +136,9 @@ function offsetPixel(
     offset: any,
     channels: Record<string, any>,
     name: 'xOffset' | 'yOffset',
-    datum: any,
+    datum: Datum,
     index?: number,
-    data?: any[],
+    data?: Datum[],
 ): number | undefined {
     const v = categoryOf(channels, name, datum, undefined, index, data);
     if (v === undefined || v === null) return undefined;
@@ -262,7 +262,7 @@ export function inkOf(v: any): string | null {
  * a row has no position on that axis. A constant, `{ fn }` or absent channel is
  * never missing.
  */
-export function missingValue(channels: Record<string, any>, name: string, datum: any): boolean {
+export function missingValue(channels: Record<string, any>, name: string, datum: Datum): boolean {
     const spec = channels && channels[name];
     if (!spec || spec.field == null || !datum) return false;
     const v = datum[spec.field];
@@ -281,9 +281,9 @@ export function placeRow<T extends Record<string, any>>(
     out: T,
     scales: ScaleMap,
     channels: Record<string, any>,
-    d: any,
+    d: Datum,
     i: number,
-    rows: any[],
+    rows: Datum[],
     width: number,
     height: number,
     size: number | null,
@@ -464,9 +464,9 @@ export function spanEnds(
     scales: ScaleMap,
     channels: Record<string, any>,
     axis: 'x' | 'y',
-    datum: any,
+    datum: Datum,
     index?: number,
-    data?: any[],
+    data?: Datum[],
     { base, missing }: { base?: number, missing?: number | null } = {},
 ): [any, any] {
     const baseline = base !== undefined ? base : baselineOf(scales && scales[axis]);
@@ -786,7 +786,7 @@ export function seriesFieldOf(channels: Record<string, any> = {}): string | null
  * @param group placed rows, with the domain axis encoded into cx / cy
  * @param connect 'domain' | 'sequence'
  */
-export function orderSeries<P extends { d: any, cx: number | null, cy: number | null }>(
+export function orderSeries<P extends { d: Datum, cx: number | null, cy: number | null }>(
     group: P[],
     connect: string,
     domainAxis: 'x' | 'y',
@@ -815,7 +815,7 @@ export function encodeEdge(
     scales: ScaleMap,
     channels: Record<string, any>,
     name: string,
-    datum: any,
+    datum: Datum,
 ): number | undefined {
     const pair = pairOf(name);
     if (!pair) return encodeChannel(scales, channels, name, datum);
@@ -838,7 +838,7 @@ export function encodeEdge(
 export function rawChannel(
     channels: Record<string, any>,
     name: string,
-    datum: any,
+    datum: Datum,
     fallback: any,
     index?: number,
     data?: Datum[],
@@ -1068,9 +1068,9 @@ export function optionChannel(channels: Record<string, any>, name: string, value
 export function cornerRadiusOf(
     scales: ScaleMap,
     channels: Record<string, any>,
-    datum: any,
+    datum: Datum,
     index: number,
-    data: any[],
+    data: Datum[],
     fallback: number | undefined,
 ): number | undefined {
     return channels.cornerRadius

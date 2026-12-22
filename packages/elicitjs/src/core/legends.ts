@@ -10,6 +10,7 @@ import { frameSpecOf, LEGENDABLE_CHANNELS } from './encoding.ts';
 import { scaleFor } from './scales.ts';
 import { flattenFeatures } from './axes.ts';
 import type { ScaleMap } from '../types.ts';
+import type { Feature } from './engine/types.ts';
 
 export type Sides = { top: number, right: number, bottom: number, left: number };
 
@@ -19,7 +20,7 @@ export type Sides = { top: number, right: number, bottom: number, left: number }
  * request. Skips channels with no global scale (constant, `frame`, `scale: null`, raw).
  * @param features the user's marks and elements (unflattened)
  */
-function encodingsOf(features: any[]): { channel: string, field: string, table: any, tableRole: any, spec: any, feature: any }[] {
+function encodingsOf(features: Feature[]): { channel: string, field: string, table: any, tableRole: any, spec: any, feature: any }[] {
     const flat = flattenFeatures(features);
     const out: any[] = [];
     for (const f of flat) {
@@ -68,7 +69,7 @@ function encodingsOf(features: any[]): { channel: string, field: string, table: 
  * @param legendsOpt the `legends` spec key
  * @returns the legend features to append
  */
-export function legendsFromChannels(features: any[], legendsOpt: any): any[] {
+export function legendsFromChannels(features: Feature[], legendsOpt: any): any[] {
     const flat = flattenFeatures(features);
     const encodings = encodingsOf(features);
     const onChannel = (ch: string) => encodings.filter((e) => e.channel === ch);
@@ -196,7 +197,7 @@ export function legendsFromChannels(features: any[], legendsOpt: any): any[] {
  * @returns band size to add to each side
  */
 export function reserveLegends(
-    features: any[],
+    features: Feature[],
     scales: ScaleMap,
     authorMargins: Sides,
     gap: number = 8,

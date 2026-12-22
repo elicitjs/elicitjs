@@ -40,7 +40,7 @@ export const probeDriver: Driver = {
 
         // The target for an edit: the one its stroke's press took, found again in
         // this frame's nodes, else the nearest.
-        const target = (edit: any, i: number) => {
+        const target = (edit: Edit, i: number) => {
             const held = heldList && (type === 'drag' || type === 'dragend') ? heldList[i] : undefined;
             if (held === undefined) return targetOf(ctx, edit);
             if (!held || !held.node) return held || { index: null, node: null };

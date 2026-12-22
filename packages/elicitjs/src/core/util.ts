@@ -1,4 +1,6 @@
-// util.ts — small helpers every layer shares. Imports nothing.
+// util.ts — small helpers every layer shares. Imports only types.
+
+import type { Feature } from './engine/types.ts';
 
 /**
  * A value as a number for arithmetic: a Date by its time. Anything else is
@@ -27,7 +29,7 @@ export function degToRad(deg: number): number {
  * Does this feature draw the dataset's rows? An element draws a scale, a guide
  * draws state, and map chrome (`views: 'state'` on a mark) draws its own shapes.
  */
-export function drawsRows(feature: any): boolean {
+export function drawsRows(feature: Feature): boolean {
     return !feature.views || feature.views === 'data';
 }
 

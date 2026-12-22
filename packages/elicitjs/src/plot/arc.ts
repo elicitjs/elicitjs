@@ -38,7 +38,7 @@ import { warn } from '../core/dev.ts';
 import { arcSpan, arcPath, polarToXY } from './polar.ts';
 import { isBand, bandwidthOf } from '../core/scales.ts';
 import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackFieldSchema, stackOrder, orderMembers, checkStackChannel } from './stack.ts';
-import type { FeatureNode, Mark } from '../types.ts';
+import type { Datum, Edit, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 export function arc(options: any = {}): Mark {
     const opts = normalizeMarkOptions(options, {
@@ -87,14 +87,14 @@ export function arc(options: any = {}): Mark {
         yKey: thetaField,
         // A pie partitions one total, so edit.stack.* works on it.
         supportsStack: true,
-        build(currentData: any[], scales: any, width: number, height: number, ctx?: any): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap, width: number, height: number, ctx?: any): FeatureNode[] {
             // Read at build time: a composite merges edits into a part after the factory runs.
             const editsNow = { edits: (this && this.edits) || markEdits, channels };
             const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
             // Boundary handles address a row pair, so only stack edits arm them;
             // `handles: true` draws them anyway, as ink when nothing edits the arc.
             const drawBoundaries = handlesOpt === true
-                || editsNow.edits.some((e: any) => e && e.scope === 'stack');
+                || editsNow.edits.some((e: Edit) => e && e.scope === 'stack');
             // One donut per distinct x/y position (one bucket when neither is bound).
             // Slices follow the stack field's order, else data order.
             const fieldSchema = stackFieldSchema(stackField, scales, ctx);

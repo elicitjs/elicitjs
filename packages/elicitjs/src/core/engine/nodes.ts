@@ -10,10 +10,11 @@ import { measureBlock } from '../measure.ts';
 import { markLabel } from '../guards.ts';
 import { createFold } from './fold.ts';
 import { allSessions } from '../../edit/drivers/index.ts';
-import type { Constraint, LayoutSpec, LinksSpec, NodeBoxRule, SchemaSpec } from '../../types.ts';
+import type { Constraint, Datum, LayoutSpec, LinksSpec, NodeBoxRule, SchemaSpec } from '../../types.ts';
 import type { FitAxes, Sides } from '../fit.ts';
 import type { FoldRule } from './fold.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction } from './types.ts';
 
 /**
  * The node table's rules (`nodeBox`, `ports`, `contains`) and spatial layout
@@ -23,17 +24,17 @@ import type { ChartState } from './state.ts';
 export function createNodes(
     chart: ChartState,
     deps: {
-  features: any[],
+  features: Feature[],
   schemaSpec: SchemaSpec,
-  ui: any,
+  ui: Interaction,
   specLayout: LayoutSpec[],
-  markContains: { feature: any, where: ((row: any, i: number, rows: any[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[],
+  markContains: { feature: Feature, where: ((row: Datum, i: number, rows: Datum[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[],
   constraintsIn: (table: string) => Constraint[],
-  checkRows: (table: string, rows: any[], context?: any) => any[] | null,
+  checkRows: (table: string, rows: Datum[], context?: any) => any[] | null,
   nodesTableName: string | null,
   hierarchyNodes: string | null,
   setsNodes?: string | null,
-  isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
+  isLockedIn: (name: string) => ((d: Datum, i: number) => boolean) | null,
   settleTurn: (stroking: boolean) => { space: boolean } | null,
   foldRule: FoldRule | null,
 },
@@ -53,7 +54,7 @@ export function createNodes(
     // takes the first host that draws it.
     const portFeatures = features.filter((f) => f && f.portHost && f.table === nodesTableName);
     /** Does feature `f` draw row `i`? A mark with no `where` draws every row. */
-    const takes = (f: any, row: any, i: number, rows: any[]) =>
+    const takes = (f: Feature, row: Datum, i: number, rows: Datum[]) =>
         !f.takesRow || f.takesRow(row, i, rows);
     const warnPortHosts = (hosts: any[]) => warn(
         'edit-conflict', 'ports:hosts',
@@ -115,7 +116,7 @@ export function createNodes(
 
     // port.ts reads the `ports` channel; the engine only picks the host of a row.
     const portRules = new Map(portFeatures.map((p) => [p, portRule(p, schemaSpec)]));
-    const nodePortsRule: ((row: any, i: number, rows: any[]) => Record<string, string> | null) | null = portFeatures.length
+    const nodePortsRule: ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null = portFeatures.length
         ? (row, i, rows) => {
             const hosting = portFeatures.filter((p) => takes(p.portHost, row, i, rows));
             if (!hosting.length) return null;
@@ -196,10 +197,10 @@ export function createNodes(
     const setsConstraints = setsSpec ? constraintsIn(setsSpec.table) : [];
     const setsConstraintHolders = setsConstraints
         .filter((c) => c && typeof c === 'object' && typeof c.holds === 'function')
-        .map((c) => ((c as any).holds as (row: any, i: number, rows: any[]) => boolean));
+        .map((c) => ((c as any).holds as (row: Datum, i: number, rows: Datum[]) => boolean));
     const setsContained = !!setsNodes && (layoutsByTable.get(setsNodes) || []).some((l) => l.pass === 'setsContain');
     /** Which rows may act as set containers (`constraints.sets({ set })`). Null when unrestricted. */
-    const setsContainsRule: ((row: any, i: number, rows: any[]) => boolean) | null = setsNodes && setsConstraintHolders.length
+    const setsContainsRule: ((row: Datum, i: number, rows: Datum[]) => boolean) | null = setsNodes && setsConstraintHolders.length
         ? (row, i, rows) => setsConstraintHolders.every((fn) => !!fn(row, i, rows))
         : null;
 
@@ -209,10 +210,10 @@ export function createNodes(
     // A nesting constraint that limits which nodes may hold others declares `holds`.
     const constraintParents = nestingConstraints
         .filter((c) => c && typeof c === 'object' && typeof c.holds === 'function')
-        .map((c) => ((c as any).holds as (row: any, i: number, rows: any[]) => boolean));
+        .map((c) => ((c as any).holds as (row: Datum, i: number, rows: Datum[]) => boolean));
 
     /** Does `mark.contains` entry `m` accept row `i` (it must box the row and pass `where`)? */
-    const markContainsMatches = (m: typeof markContains[0], row: any, i: number, rows: any[]) => {
+    const markContainsMatches = (m: typeof markContains[0], row: Datum, i: number, rows: Datum[]) => {
         if (!row) return false;
         const box = m.feature.nodeBox(row, i, rows, chart.scales, chart.innerWidth, chart.innerHeight);
         if (!finiteBox(box) || box.hw <= 0 || box.hh <= 0) return false;
@@ -229,7 +230,7 @@ export function createNodes(
      * A layout never decides it (`layout.hierarchy.contain({ where })` only picks
      * which containers take its padding and fit). Null when nothing restricts it.
      */
-    const containsRule: ((row: any, i: number, rows: any[]) => boolean) | null = hierarchyNodes && (constraintParents.length || markContains.length)
+    const containsRule: ((row: Datum, i: number, rows: Datum[]) => boolean) | null = hierarchyNodes && (constraintParents.length || markContains.length)
         ? (row, i, rows) => {
             if (constraintParents.length && !constraintParents.every((fn) => !!fn(row, i, rows))) return false;
             if (markContains.length && !markContains.some((m) => markContainsMatches(m, row, i, rows))) return false;
@@ -241,7 +242,7 @@ export function createNodes(
      * Chart-side nesting gate for `mark.contains` sugar (mirrors `constraints.contain`
      * for marks that declared `contains`, without mutating a shared dataset).
      */
-    const markContainsGate: ((nestRows: any[], nodeRows: any[]) => boolean) | null = hierarchyNodes && markContains.length && nesting
+    const markContainsGate: ((nestRows: Datum[], nodeRows: Datum[]) => boolean) | null = hierarchyNodes && markContains.length && nesting
         ? (nestRows, nodeRows) => {
             const index = new Map();
             nodeRows.forEach((row, i) => {
@@ -267,7 +268,7 @@ export function createNodes(
     const linkEdges = (
         l: LayoutSpec,
         tables: Record<string, any[]>,
-        nodeRows: any[],
+        nodeRows: Datum[],
         takes: ((i: number) => boolean) | null = null,
     ): [number, number, number][] => {
         const links = linksIn(schemaSpec, l.links);
@@ -342,7 +343,7 @@ export function createNodes(
             if (!glyphParts.has(f.glyph)) glyphParts.set(f.glyph, []);
             (glyphParts.get(f.glyph) as any[]).push(f);
         }
-        const extentRule: ((row: any, i: number, rows: any[]) => any) | null = glyphParts.size
+        const extentRule: ((row: Datum, i: number, rows: Datum[]) => any) | null = glyphParts.size
             ? (row, i, rows) => {
                 const s = chart.baseScales || chart.scales, w = chart.innerWidth, h = chart.innerHeight;
                 let host = null, own = null;
@@ -397,7 +398,7 @@ export function createNodes(
          * matching `mark.contains` sugar first, then explicit `layout.hierarchy.contain(...)`
          * rules (later wins). A container none of them names keeps the default walls.
          */
-        const containOf: ((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null = isHierarchy
+        const containOf: ((row: Datum, i: number, rows: Datum[]) => { padding: Sides, fit: FitAxes } | null) | null = isHierarchy
             ? (row, i, rows) => {
                 let matched = false;
                 let padding;
@@ -426,7 +427,7 @@ export function createNodes(
          * Slot arrangement matching `parentIndex` (`null` for top-level roots / flat
          * table rows, `>= 0` for a container's children). Last matching rule wins.
          */
-        const arrangeOf: ((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where: ((d: any, i: number, rows: any[]) => boolean) | null, stretch: boolean } | null) | null = arrangeLayouts.length
+        const arrangeOf: ((parentIndex: number | null, rows: Datum[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where: ((d: Datum, i: number, rows: Datum[]) => boolean) | null, stretch: boolean } | null) | null = arrangeLayouts.length
             ? (parentIndex, rows) => {
                 let hit = null;
                 for (const l of arrangeLayouts) {
@@ -449,7 +450,7 @@ export function createNodes(
          * Opt-in dodge gap for row `i` in group `parentIndex`. Last matching rule wins;
          * returns null when no `layout.dodge()` matches.
          */
-        const dodgeRule: ((row: any, i: number, rows: any[], parentIndex: number | null) => number | null) | null = dodgeLayouts.length
+        const dodgeRule: ((row: Datum, i: number, rows: Datum[], parentIndex: number | null) => number | null) | null = dodgeLayouts.length
             ? (row, i, rows, parentIndex) => {
                 let gap: number | null = null;
                 for (const l of dodgeLayouts) {
@@ -462,7 +463,7 @@ export function createNodes(
             }
             : null;
 
-        const setsContainOf: ((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null = isSets
+        const setsContainOf: ((row: Datum, i: number, rows: Datum[]) => { padding: Sides, fit: FitAxes } | null) | null = isSets
             ? (row, i, rows) => {
                 let matched = false;
                 let padding;
@@ -545,7 +546,7 @@ export function createNodes(
      * holds. If a constraint rejects them, the layout's rows stand and one warning says so.
      * @param was the rows before settling
      */
-    const keepConstraints = (table: string, was: any[], rows: any[]): any[] => {
+    const keepConstraints = (table: string, was: any[], rows: Datum[]): any[] => {
         if (rows === was || !constraintsIn(table).length) return rows;
         // The columns the layout wrote, so a rule with no `field` of its own covers them.
         const fields: Set<string> = new Set();
@@ -573,7 +574,7 @@ export function createNodes(
      */
     const settledNodes = (
         from: Record<string, any[]>,
-        before: any[] | null,
+        before: Datum[] | null,
         frozen: Set<number> | null,
         dodge: { since?: any[] | null, anchors?: number[] | null, preview?: boolean, draft?: boolean, keepSize?: Set<number> | null, yields?: Set<number> | null } | null = null,
         table: string | null = hierarchyNodes || layoutTables[0] || null,
@@ -595,7 +596,7 @@ export function createNodes(
             if (yields) yields = new Set([...yields].filter((i) => !opened.has(i)));
         }
         const s0 = chart.baseScales || chart.scales;
-        const ownBox = (row: any, i: number, rows: any[]) => {
+        const ownBox = (row: Datum, i: number, rows: Datum[]) => {
             if (cfg.extentRule) return cfg.extentRule(row, i, rows);
             for (const host of cfg.hosts) {
                 const b = boxBounds(host.nodeBox(row, i, rows, s0, chart.innerWidth, chart.innerHeight));
@@ -644,7 +645,7 @@ export function createNodes(
      * something changed it. A no-op when no layout applies.
      */
     const settleNodes = (
-        before: any[] | null = null,
+        before: Datum[] | null = null,
         frozen: Set<number> | null = heldStill(),
         dodge: { since?: any[] | null, anchors?: number[] | null, preview?: boolean, keepSize?: Set<number> | null, yields?: Set<number> | null } | null = null,
         table: string | null = null,
@@ -727,7 +728,7 @@ export function createNodes(
     };
 
     /** Which axes are fitted for `row` in `table` (used by compute.ts for the size lock). */
-    const fitAxesAt = (table: string, row: any, i: number, rows: any[]): FitAxes => {
+    const fitAxesAt = (table: string, row: Datum, i: number, rows: Datum[]): FitAxes => {
         const cfg = tableConfigs.get(table);
         const cSpec = cfg && cfg.containOf ? cfg.containOf(row, i, rows)
             : (cfg && cfg.setsContainOf ? cfg.setsContainOf(row, i, rows) : null);

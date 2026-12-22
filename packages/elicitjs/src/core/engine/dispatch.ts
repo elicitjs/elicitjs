@@ -6,8 +6,9 @@ import { hitTest, hitTestTouch } from '../../edit/pick.ts';
 import { drivers, driverFor, rowTargeted, keyboardDrag, featureSessions } from '../../edit/drivers/index.ts';
 import { elementEffectOf } from '../effects.ts';
 import { drawsRows } from '../util.ts';
-import type { Edit, ScaleMap } from '../../types.ts';
+import type { Datum, Edit, FeatureNode, GestureEvent, ScaleMap, Session } from '../../types.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction, RowNode } from './types.ts';
 
 /**
  * Event routing: where a renderer's event reaches the edits.
@@ -19,9 +20,9 @@ import type { ChartState } from './state.ts';
 export function createDispatch(
     chart: ChartState,
     deps: {
-  features: any[],
+  features: Feature[],
   featureById: Map<string, any>,
-  ui: any,
+  ui: Interaction,
   effects: any,
   tracksPointer: boolean,
   yields: boolean,
@@ -30,26 +31,26 @@ export function createDispatch(
   layoutTables: string[],
   boxHosts: any[],
   history: { gestureTxn: (type: string) => void, endTxn: () => void, recordHistory: () => void },
-  tableOf: (feature: any) => any[],
-  activeEdits: (feature: any) => Edit[],
+  tableOf: (feature: Feature) => any[],
+  activeEdits: (feature: Feature) => Edit[],
   getStage: () => number,
   applyStage: (n: number) => void,
-  arbitrates: (feature: any, edit: Edit, event: any) => boolean,
-  frameScalesFor: (feature: any, node: any, index?: number | null) => ScaleMap | null,
+  arbitrates: (feature: Feature, edit: Edit, event: GestureEvent) => boolean,
+  frameScalesFor: (feature: Feature, node: FeatureNode | null | undefined, index?: number | null) => ScaleMap | null,
   selectionList?: (table?: string) => number[],
-  runEdit: (feature: any, edit: Edit, event: any, index: number | null) => boolean,
-  previewEdit: (feature: any, edit: Edit, event: any, index: number | null, live?: boolean) => boolean,
-  reachableKeys: (feature: any, edit: Edit, index: number | null, node: any, session?: any, editName?: string) => string[] | null,
-  settledNodes: (from: Record<string, any[]>, before: any[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
+  runEdit: (feature: Feature, edit: Edit, event: GestureEvent, index: number | null) => boolean,
+  previewEdit: (feature: Feature, edit: Edit, event: GestureEvent, index: number | null, live?: boolean) => boolean,
+  reachableKeys: (feature: Feature, edit: Edit, index: number | null, node: FeatureNode | null | undefined, session?: Session, editName?: string) => string[] | null,
+  settledNodes: (from: Record<string, any[]>, before: Datum[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
   ownsLayout: () => boolean,
   heldStill: () => Set<number> | null,
   notifyChange: () => void,
   hoverLink: () => true | false | 'receive',
   hoverWide: () => boolean,
   commitHover: (row: { table: string, index: number } | null) => boolean,
-  handleKey: (node: any) => string,
+  handleKey: (node: FeatureNode) => string,
   followsPointer: () => boolean,
-  visibleAt: (nodes: any[], x: number, y: number) => any[],
+  visibleAt: (nodes: FeatureNode[], x: number, y: number) => any[],
   abortGesture: () => void,
   update: () => void,
 },
@@ -89,7 +90,7 @@ export function createDispatch(
     let strokeDirect: Record<string, Edit[]> = {};
 
     // Drop a feature's parked proposal. Returns whether there was one.
-    const dropDraft = (feature: any) => {
+    const dropDraft = (feature: Feature) => {
         if (!ui.preview || !ui.preview[feature.id]) return false;
         delete ui.preview[feature.id];
         if (Object.keys(ui.preview).length === 0) ui.preview = null;
@@ -100,10 +101,10 @@ export function createDispatch(
     // by the edit its `commit` will run, so a box follows its own size rule as
     // you type. Nothing is written. `value: null` drops it (Esc).
     /** @returns whether the drawing changed */
-    const draft = (event: any): boolean => {
+    const draft = (event: GestureEvent): boolean => {
         const node = event.node;
-        const feature = node ? featureById.get(node.featureId) : null;
-        if (!feature) return false;
+        const feature = node ? featureById.get(node.featureId!) : null;
+        if (!node || !feature) return false;
         const had = dropDraft(feature);
         if (event.value == null || node.index == null) return had;
         const edit = activeEdits(feature).find(e => e.pick === 'direct' && e.inline
@@ -113,7 +114,7 @@ export function createDispatch(
     };
 
     // Run every direct edit on the touched mark whose `gesture` matches.
-    const dispatchDirectEdits = (feature: any, event: any): boolean => {
+    const dispatchDirectEdits = (feature: Feature, event: any): boolean => {
         const index = event.node && event.node.index != null ? event.node.index : null;
         let changed = false;
         // An external event may name one edit (`event.editName`); then only that one
@@ -191,13 +192,13 @@ export function createDispatch(
     // or the edit's own `pointerAt`. A driver's edit (a relative drag) gets a whole
     // stroke, since it measures from the press. One undo entry in all.
     /** @param event the renderer's `nudge`: { node, dx, dy, coarse, rawEvent } */
-    const nudge = (event: any) => {
+    const nudge = (event: GestureEvent) => {
         const node = event.node;
         // Step from the datum's encoded value, not the node centre (a bar's
         // centre is halfway up). The centre is the fallback.
         const from = markCenter(node);
-        if (!from) return;
-        const feature = featureById.get(node.featureId);
+        if (!node || !from) return;
+        const feature = featureById.get(node.featureId!);
         const channels = (feature && feature.channels) || {};
         const index = node.index != null ? node.index : null;
         const datum = index != null ? (feature ? tableOf(feature) : [])[index] : node.data;
@@ -209,7 +210,7 @@ export function createDispatch(
 
         // The edits that are not served by the pixel one step from the row's x/y,
         // each with the pointer it starts at and the one it steps to.
-        const own: { edit: any, from: { x: number, y: number }, to: { x: number, y: number }, stroke: boolean }[] = [];
+        const own: { edit: Edit, from: { x: number, y: number }, to: { x: number, y: number }, stroke: boolean }[] = [];
         // Every drag edit that can run on a named row: direct ones and those whose
         // driver only chooses the row (nearest, sweep).
         const drags = feature && datum && index != null
@@ -305,7 +306,7 @@ export function createDispatch(
     // Hand edits to their drivers with a per-feature session. A plane gesture
     // passes `index` null (the driver finds its target); a direct one names the row.
     /** @param index the datum a direct gesture landed on, else null */
-    const runDrivers = (feature: any, event: any, edits: Edit[], index: number | null): boolean => {
+    const runDrivers = (feature: Feature, event: GestureEvent, edits: Edit[], index: number | null): boolean => {
         // A commit-gesture edit answers no pointer, whatever its driver takes: only
         // an event that names it, or the inline editor's commit.
         edits = edits.filter(e => e.gesture !== 'commit' || event.editName != null || event.type === 'commit');
@@ -313,12 +314,12 @@ export function createDispatch(
         const fid = feature.id;
 
         // `node`: the node the driver chose, which the edit reads as `ctx.node`.
-        const eventAt = (at: any, node: any) => (at || node !== undefined
+        const eventAt = (at: any, node: FeatureNode | undefined) => (at || node !== undefined
             ? { ...event, ...(at ? { x: at.x, y: at.y } : {}), ...(node !== undefined ? { node } : {}) }
             : event);
         /** @param at a pointer to run at instead of the event's */
-        const runFeatureEdit = (edit: Edit, index: number | null, at?: { x: number, y: number }, node?: any) => runEdit(feature, edit, eventAt(at, node), index);
-        const previewFeatureEdit = (edit: Edit, index: number | null, node?: any) => previewEdit(feature, edit, eventAt(undefined, node), index);
+        const runFeatureEdit = (edit: Edit, index: number | null, at?: { x: number, y: number }, node?: FeatureNode) => runEdit(feature, edit, eventAt(at, node), index);
+        const previewFeatureEdit = (edit: Edit, index: number | null, node?: FeatureNode) => previewEdit(feature, edit, eventAt(undefined, node), index);
 
         // The feature's uncommitted proposal and the stage cursor, handed to drivers.
         const preview = {
@@ -394,7 +395,7 @@ export function createDispatch(
                 stage,
                 runEdit: runFeatureEdit,
                 previewEdit: previewFeatureEdit,
-                reachable: (edit: Edit, at: number | null, node?: any) => reachableKeys(feature, edit, at, node !== undefined ? node : event.node, undefined, event.editName),
+                reachable: (edit: Edit, at: number | null, node?: FeatureNode) => reachableKeys(feature, edit, at, node !== undefined ? node : event.node, undefined, event.editName),
             };
             if (driver.onEvent(dctx)) changed = true;
         }
@@ -403,7 +404,7 @@ export function createDispatch(
 
     // Plane-pick edits: the event carries no node and the driver finds its target.
     /** @param live the arbitrated plane edits (else resolved here) */
-    const dispatchPlaneEdits = (feature: any, event: any, live?: Edit[]): boolean => {
+    const dispatchPlaneEdits = (feature: Feature, event: GestureEvent, live?: Edit[]): boolean => {
         const edits = live !== undefined ? live : livePlaneEdits(feature, event);
         // A stroke's later events go to the edits that accepted its press. `latched`
         // tells the edit pass not to ask their `when` again: a `when` that reads the
@@ -418,7 +419,7 @@ export function createDispatch(
     // The plane edits that accepted each feature's last hover. The plane's cursor
     // reads it (render/plane.ts), so an edit with a `when` shows only when it accepts.
     const hoverLive: Record<string, Edit[]> = ui.planeHover;
-    const livePlaneEdits = (feature: any, event: any): Edit[] => {
+    const livePlaneEdits = (feature: Feature, event: GestureEvent): Edit[] => {
         // An external event may name one edit; then only that one is asked.
         const plane = activeEdits(feature).filter(e => e.pick !== 'direct'
             && (!event.editName || addressedEdit(e, event.editName)));
@@ -452,7 +453,7 @@ export function createDispatch(
     };
     // The direct edits on `node` whose `when` accepts a press there now, each asked
     // as the gesture it answers. For the cursor only: nothing runs.
-    const pressEdits = (node: any, event: any): Edit[] => {
+    const pressEdits = (node: any, event: GestureEvent): Edit[] => {
         const owner = featureById.get(node.featureId);
         if (!owner) return [];
         const c = markCenter(node);
@@ -486,7 +487,7 @@ export function createDispatch(
     // The grab a dragstart opens: the row, which of its handles, where the pointer
     // is and how far that is from the drawn node's centre. The event's node is the
     // one bound at press (stale, or a stub), so the centre is read from the last build.
-    const grabOf = (event: any) => {
+    const grabOf = (event: GestureEvent & { node: RowNode }) => {
         const { featureId, index } = event.node;
         const feature = featureById.get(featureId);
         const handle = handleKey(event.node);
@@ -517,7 +518,7 @@ export function createDispatch(
         || Object.values<any>(ui.planeHover).some((edits) => edits && edits.length));
 
     // Route one renderer event, then draw again if `ui.acting` changed and a guide reads it.
-    const handleEvent = (event: any) => {
+    const handleEvent = (event: GestureEvent) => {
         route(event);
         const now = actingNow();
         if (now === ui.acting) return;
@@ -591,7 +592,7 @@ export function createDispatch(
             if (ui.hover && next && node.gated && same(ui.hover, next)) {
                 const edits = pressEdits(node, event);
                 const was = ui.hover.edits;
-                if (!was || was.length !== edits.length || was.some((e: any, k: number) => e !== edits[k])) {
+                if (!was || was.length !== edits.length || was.some((e: Edit, k: number) => e !== edits[k])) {
                     ui.hover.edits = edits;
                     shouldRender = true;
                 }

@@ -47,20 +47,21 @@ import { connectDriver } from './connect.ts';
 import { nestDriver } from './nest.ts';
 import { setsDriver } from './sets.ts';
 import { panDriver } from './pan.ts';
-import type { Edit, FeatureNode, ScaleMap } from '../../types.ts';
+import type { Datum, Edit, FeatureNode, ScaleMap } from '../../types.ts';
+import type { Feature, Interaction } from '../../core/engine/types.ts';
 
 export type DriverSession = { get: () => any; set: (patch: any) => void; clear: () => void };
 
 export type DriverPreview = {
     /** the parked proposal: the rows it would commit and the table they replace (which may not be the mark's). */
-    get: () => { table: string, rows: any[] } | null;
+    get: () => { table: string, rows: Datum[] } | null;
     clear: () => boolean;
 };
 
 export type DriverStage = { get: () => number; set: (n: number) => void; next: () => void };
 
 export type DriverContext = {
-    feature: any;
+    feature: Feature;
     event: any;
     edits: Edit[];
     marks: any[];
@@ -68,7 +69,7 @@ export type DriverContext = {
     tableMarks?: any[];
     /** true when multiple tables carry active plane selection edits */
     multiTableBrush?: boolean;
-    data: any[];
+    data: Datum[];
     scales: ScaleMap;
     /** plot inner width in px */
     width?: number;
@@ -82,9 +83,9 @@ export type DriverContext = {
     preview: DriverPreview;
     stage: DriverStage;
     /** `node` is the scene node the driver chose, handed to the edit as `ctx.node` */
-    runEdit: (edit: Edit, index: number | null, at?: { x: number, y: number }, node?: any) => boolean;
-    previewEdit: (edit: Edit, index: number | null, node?: any) => boolean;
-    reachable?: (edit: Edit, index: number | null, node?: any) => string[] | null;
+    runEdit: (edit: Edit, index: number | null, at?: { x: number, y: number }, node?: FeatureNode) => boolean;
+    previewEdit: (edit: Edit, index: number | null, node?: FeatureNode) => boolean;
+    reachable?: (edit: Edit, index: number | null, node?: FeatureNode) => string[] | null;
 };
 
 export type Driver = {
@@ -163,14 +164,14 @@ export function keyboardDrag(edit: Edit) {
  * or null when absent. Isolating by driver name prevents sibling drivers on the same
  * mark from colliding on shared key names (`px`, `py`, `hoverIndex`, `cursor`, …).
  */
-export function driverSessionOf(ui: any, featureId: string, driverName: string | null | undefined): any | null {
+export function driverSessionOf(ui: Pick<Interaction, 'session'> | null | undefined, featureId: string, driverName: string | null | undefined): any | null {
     if (!ui || !ui.session || !featureId || !driverName) return null;
     const bag = ui.session[featureId];
     return (bag && bag[driverName]) || null;
 }
 
 /** The session bag belonging to `edit`'s driver on `featureId`, or null. */
-export function editSessionOf(ui: any, featureId: string, edit: Edit): any | null {
+export function editSessionOf(ui: Pick<Interaction, 'session'> | null | undefined, featureId: string, edit: Edit): any | null {
     const d = edit ? driverFor(edit) : undefined;
     return d ? driverSessionOf(ui, featureId, d.name) : null;
 }
@@ -192,12 +193,12 @@ function extractFeatureSessions(bag: any): any[] {
 }
 
 /** Every active driver session bag on `featureId`. */
-export function featureSessions(ui: any, featureId: string): any[] {
+export function featureSessions(ui: Pick<Interaction, 'session'> | null | undefined, featureId: string): any[] {
     return extractFeatureSessions(ui && ui.session && ui.session[featureId]);
 }
 
 /** Every active driver session bag across every feature on the chart. */
-export function allSessions(ui: any): any[] {
+export function allSessions(ui: Pick<Interaction, 'session'> | null | undefined): any[] {
     if (!ui || !ui.session) return [];
     const out: any[] = [];
     for (const bag of Object.values(ui.session)) {

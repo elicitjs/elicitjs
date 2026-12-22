@@ -1,4 +1,4 @@
-import type { Actor, ChangeSource, SchemaSpec } from '../../types.ts';
+import type { Actor, ChangeSource, Datum, SchemaSpec } from '../../types.ts';
 import type { ChartHook, DataState } from '../dataset.ts';
 
 /**
@@ -25,7 +25,7 @@ export function createHistory(
   schemaSpec: SchemaSpec,
   charts: ChartHook[],
   layout: { owner: ChartHook | null },
-  isContextRow: (name: string, d: any) => boolean,
+  isContextRow: (name: string, d: Datum) => boolean,
   snapshotTouched?: () => any,
   restoreTouched?: (snap: any) => void,
   notifyChange: (info?: { actor?: Actor, source?: ChangeSource }) => void,

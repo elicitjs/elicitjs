@@ -2,7 +2,7 @@ import { isBand, baselineOf, rangeExtent } from '../core/scales.ts';
 import { encodeChannel, categorySlot, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue, hasSpan, spanEnds, oriented, optionChannel, cornerRadiusOf } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
-import type { FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, NodeBox, Scale, ScaleMap } from '../types.ts';
 
 // rect: a rectangle whose extent on each axis is resolved independently (heatmap
 // cells, 2-D regions, histograms, annotation boxes).
@@ -32,13 +32,13 @@ function resolveExtent(
     axis: 'x' | 'y',
     channels: Record<string, any>,
     scales: ScaleMap,
-    scale: any,
-    datum: any,
+    scale: Scale,
+    datum: Datum,
     key: string,
     forcedValue: boolean,
     fullLength: number,
     index?: number,
-    data?: any[],
+    data?: Datum[],
 ): { lo: number, hi: number, band: boolean } {
     // 1. SPAN — an endpoint declared; the missing one is the baseline.
     if (hasSpan(channels, axis)) {
@@ -103,9 +103,9 @@ export function rect(options: any = {}): Mark {
          * radius build() reads.
          */
         nodeBox: (
-            d: any,
+            d: Datum,
             i: number,
-            rows: any[],
+            rows: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
@@ -124,7 +124,7 @@ export function rect(options: any = {}): Mark {
                 cornerRadius: Number(cornerRadiusOf(scales, channels, d, i, rows, markDefaults(scales, 'rect', {}).cornerRadius) ?? 0) || 0,
             };
         },
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const { x: xScale, y: yScale } = scales;
             const rectDefaults = markDefaults(scales, 'rect', { fill: themeOf(scales).ink });
             if (rectDefaults.rx !== undefined) {
@@ -144,7 +144,7 @@ export function rect(options: any = {}): Mark {
             }
 
             // No rect when every positional field of a dimension is missing.
-            const noExtent = (d: any, names: string[]) => {
+            const noExtent = (d: Datum, names: string[]) => {
                 const bound = names.filter((n) => channels[n] && channels[n].field != null);
                 return bound.length > 0 && bound.every((n) => missingValue(channels, n, d));
             };

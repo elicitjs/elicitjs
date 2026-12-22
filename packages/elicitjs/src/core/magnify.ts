@@ -9,7 +9,8 @@
 import { rescaled } from './scales.ts';
 import { resolveScales } from './resolve.ts';
 import { LENGTH_CHANNELS } from './encoding.ts';
-import type { ScaleMap, SchemaSpec } from '../types.ts';
+import type { Datum, FeatureNode, ScaleMap, SchemaSpec } from '../types.ts';
+import type { Feature } from './engine/types.ts';
 
 /**
  * `k` is the factor for a length with no axis (a radius, a font size): the
@@ -139,7 +140,7 @@ function magnifyFrameScale(scale: any, m: Magnify) {
 }
 
 /** Map one built node from base pixels to view pixels, in place. */
-function magnifyNode(node: any, m: Magnify): any {
+function magnifyNode(node: FeatureNode, m: Magnify): any {
     if (!node || typeof node !== 'object') return node;
     for (const f of X_FIELDS) if (typeof node[f] === 'number') node[f] = node[f] * m.ax + m.bx;
     for (const f of Y_FIELDS) if (typeof node[f] === 'number') node[f] = node[f] * m.ay + m.by;
@@ -216,7 +217,7 @@ function declaredSpec(liveSpec: any, seed: SchemaSpec, view: ScaleMap) {
  * @param seed the schema as declared
  */
 export function resolveView(
-    features: any[],
+    features: Feature[],
     tables: Record<string, any[]>,
     liveSpec: any,
     dims: { width: number, height: number },
@@ -244,20 +245,20 @@ export function resolveView(
  * are mapped to the view. `state` is read each call.
  */
 export function magnifyFeature(
-    feature: any,
+    feature: Feature,
     state: { scales: ScaleMap, baseScales: ScaleMap, magnify: Magnify | null },
 ) {
     const build = feature.build;
     const nodeBox = feature.nodeBox;
     if (typeof build === 'function') {
-        feature.build = (rows: any[], scales: any, w: number, h: number, ctx: any) => {
+        feature.build = (rows: Datum[], scales: ScaleMap, w: number, h: number, ctx: any) => {
             const m = state.magnify;
             if (!m || scales !== state.scales) return build(rows, scales, w, h, ctx);
             const viewBox = ctx && ctx.nodeBox;
             const baseCtx = ctx && {
                 ...ctx,
                 // The other marks' boxes, as the base build sees them.
-                nodeBox: viewBox ? (row: any, i: number, all: any[]) => baseBox(viewBox(row, i, all), m) : viewBox,
+                nodeBox: viewBox ? (row: Datum, i: number, all: any[]) => baseBox(viewBox(row, i, all), m) : viewBox,
                 ghost: ctx.ghost && ctx.ghost.pointer ? { ...ctx.ghost, pointer: toBase(ctx.ghost.pointer, m) } : ctx.ghost,
             };
             const nodes = build(rows, state.baseScales, w, h, baseCtx);
@@ -266,7 +267,7 @@ export function magnifyFeature(
         };
     }
     if (typeof nodeBox === 'function') {
-        feature.nodeBox = (row: any, i: number, rows: any[], scales: any, w: number, h: number) => {
+        feature.nodeBox = (row: Datum, i: number, rows: Datum[], scales: ScaleMap, w: number, h: number) => {
             const m = state.magnify;
             if (!m || scales !== state.scales) return nodeBox(row, i, rows, scales, w, h);
             return magnifyBox(nodeBox(row, i, rows, state.baseScales, w, h), m);

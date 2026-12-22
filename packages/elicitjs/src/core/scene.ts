@@ -23,8 +23,8 @@ export class SceneGraph {
 // composite's hit box is a fallback grab target, and above the drawn nodes row 2's
 // box would eat row 1's handles. Then rows in dataset order; a node with no row (a
 // series path) sits under them all.
-const glyphRank = (node: any) => (node.hit ? 0 : 1);
-const rowOf = (node: any) => (typeof node.index === 'number' ? node.index : -1);
+const glyphRank = (node: FeatureNode) => (node.hit ? 0 : 1);
+const rowOf = (node: FeatureNode) => (typeof node.index === 'number' ? node.index : -1);
 
 /**
  * Paint order for one chart's built features. Array order is z-order. A glyph's
@@ -36,7 +36,7 @@ const rowOf = (node: any) => (typeof node.index === 'number' ? node.index : -1);
  *   each with the nodes its `build()` returned
  * @returns the nodes, in paint order
  */
-export function paintOrder(built: { glyph?: string, nodes: any[] }[]): any[] {
+export function paintOrder(built: { glyph?: string, nodes: FeatureNode[] }[]): any[] {
     const out: any[] = [];
     for (let i = 0; i < built.length; i++) {
         const glyph = built[i].glyph;

@@ -7,8 +7,11 @@ import { fieldsOf } from '../schema.ts';
 import { driverFor, rowTargeted } from '../../edit/drivers/index.ts';
 import { semanticView } from './semantics.ts';
 import { drawsRows } from '../util.ts';
-import type { ChartSpec, Edit, EditInfo, ScaleMap, SceneQuery, SceneView, SchemaSpec } from '../../types.ts';
+import type {
+    ChartSpec, Datum, Edit, EditInfo, FeatureNode, ScaleMap, SceneQuery, SceneView, SchemaSpec,
+} from '../../types.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction } from './types.ts';
 
 /**
  * The chart's read surface: what is drawn and where, the scales, the edits a row
@@ -21,23 +24,23 @@ export function createView(
     deps: {
   spec: ChartSpec,
   stages: ReturnType<typeof import('./stages.ts').createStages>,
-  features: any[],
+  features: Feature[],
   featureNodes: Record<string, any[]>,
-  ui: any,
+  ui: Interaction,
   container: HTMLElement,
   schemaSpec: SchemaSpec,
-  tableOf: (feature: any) => any[],
+  tableOf: (feature: Feature) => any[],
   rowIndexOf: (name: string, i: number) => number,
   reportedIndexOf: (name: string, j: number) => number | null,
-  frameScalesFor: (feature: any, node: any, index?: number | null) => ScaleMap | null,
-  activeEdits: (feature: any) => Edit[],
-  isLockedIn: (table: string) => ((d: any, i: number) => boolean) | null | undefined,
+  frameScalesFor: (feature: Feature, node: any, index?: number | null) => ScaleMap | null,
+  activeEdits: (feature: Feature) => Edit[],
+  isLockedIn: (table: string) => ((d: Datum, i: number) => boolean) | null | undefined,
   selectionIn: (table: string) => Set<number>,
-  portAvailable: (feature: any, node: any, geoCache?: Map<any, any> | null) => boolean,
-  stepFires: (feature: any, edit: Edit, node: any) => boolean,
-  setsContainsRule?: ((row: any, i: number, rows: any[]) => boolean) | null,
+  portAvailable: (feature: Feature, node: FeatureNode, geoCache?: Map<any, any> | null) => boolean,
+  stepFires: (feature: Feature, edit: Edit, node: FeatureNode) => boolean,
+  setsContainsRule?: ((row: Datum, i: number, rows: Datum[]) => boolean) | null,
   handleKey: (node: any) => string,
-  visibleAt: (nodes: any[], x: number, y: number) => any[],
+  visibleAt: (nodes: FeatureNode[], x: number, y: number) => any[],
 },
 ) {
     const {
@@ -48,11 +51,11 @@ export function createView(
     // Does a mark name mean this feature? A mark's own id means that mark alone;
     // a glyph's id means every part of it ('sticker' -> 'sticker/body', its ports…).
     const ids = new Set(features.map((f) => f.id));
-    const named = (feature: any, mark: string) => (ids.has(mark) ? feature.id === mark : String(feature.id).startsWith(`${mark}/`));
+    const named = (feature: Feature, mark: string) => (ids.has(mark) ? feature.id === mark : String(feature.id).startsWith(`${mark}/`));
     // Nodes that are the engine's own (ghosts, overlays, hit targets), not the drawing.
-    const internal = (n: any) => !n || n.ghost || n.guide || n.effect || n.background || n.hit || n.rough;
+    const internal = (n: FeatureNode) => !n || n.ghost || n.guide || n.effect || n.background || n.hit || n.rough;
     // Hidden by the state pass: an `onHover` node (a port, a link's end) at rest.
-    const hidden = (n: any) => !!(n.onHover && n.effectStyle && n.effectStyle.opacity === 0);
+    const hidden = (n: FeatureNode) => !!(n.onHover && n.effectStyle && n.effectStyle.opacity === 0);
 
     const boxOf = (node: any): { x: number, y: number, width: number, height: number } | null => {
         if (node.type === 'text') return textBox(node);
@@ -83,7 +86,7 @@ export function createView(
         return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
     };
 
-    const centerOf = (node: any, box: { x: number, y: number, width: number, height: number } | null) => {
+    const centerOf = (node: FeatureNode, box: { x: number, y: number, width: number, height: number } | null) => {
         // An open path's box centre is off the line; its midpoint is on it.
         if (node.type === 'path' && !node.polygon && node.cx == null) {
             const pts = (node.points || []).filter((p: any) => p && Number.isFinite(p[0]) && Number.isFinite(p[1]));
@@ -98,7 +101,7 @@ export function createView(
         return c ? { x: c.cx, y: c.cy } : null;
     };
 
-    const viewOf = (feature: any, node: any): SceneView => {
+    const viewOf = (feature: Feature, node: FeatureNode): SceneView => {
         const rows = drawsRows(feature) && feature.table != null;
         const box = boxOf(node);
         const key = handleKey(node);
@@ -124,9 +127,9 @@ export function createView(
                 return Array.isArray(r) ? r.map((p: number[]) => ([p[0], p[1]] as [number, number])) : null;
             },
             labelPoint: node.linkLabel ? { x: node.linkLabel.x, y: node.linkLabel.y } : null,
-            hovered: sameHandle(ui.hover) && handleKey(ui.hover.node) === key,
+            hovered: sameHandle(ui.hover) && handleKey(ui.hover!.node) === key,
             selected: rows && node.index != null && selectionIn(feature.table).has(node.index),
-            grabbed: sameHandle(ui.grab) && ui.grab.handle === key,
+            grabbed: sameHandle(ui.grab) && ui.grab!.handle === key,
             visible: !hidden(node),
             editable: !!node.editable,
             locked: !!node.locked,
@@ -134,8 +137,8 @@ export function createView(
     };
 
     // The live nodes a query names, with their features, in paint order.
-    const find = (query: SceneQuery = {}): { feature: any, node: any }[] => {
-        const out: { feature: any, node: any }[] = [];
+    const find = (query: SceneQuery = {}): { feature: Feature, node: FeatureNode }[] => {
+        const out: { feature: Feature, node: FeatureNode }[] = [];
         for (const feature of features) {
             if (query.mark != null && !named(feature, query.mark)) continue;
             if (query.table != null && feature.table !== query.table) continue;
@@ -167,7 +170,7 @@ export function createView(
 
     // How far a point is from a node: 0 on it. A rect and a text are measured to
     // their box on both axes (a rect's pick distance runs along its band only).
-    const distanceTo = (node: any, x: number, y: number) => {
+    const distanceTo = (node: FeatureNode, x: number, y: number) => {
         if (node.type === 'rect' || node.type === 'text' || node.type === 'image') {
             const b = boxOf(node);
             if (!b) return Infinity;
@@ -186,7 +189,7 @@ export function createView(
         if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
         const { x, y } = point;
         const reach = options && options.reach != null && options.reach > 0 ? options.reach : 0;
-        let near: { feature: any, node: any, d: number } | null = null;
+        let near: { feature: Feature, node: FeatureNode, d: number } | null = null;
         for (let i = features.length - 1; i >= 0; i--) {
             const feature = features[i];
             const nodes = visibleAt(featureNodes[feature.id] || [], x, y).filter((n) => !internal(n) && !hidden(n));
@@ -207,7 +210,7 @@ export function createView(
     // shared scale when no mark is named. A snapshot: read it again after a render.
     const scale = (channel: string, options: { mark?: string, index?: number } = {}) => {
         const { mark, index } = options || {};
-        const binds = (f: any) => !!(f.channels && f.channels[channel] && f.channels[channel].field != null);
+        const binds = (f: Feature) => !!(f.channels && f.channels[channel] && f.channels[channel].field != null);
         const feature = features.find((f) => drawsRows(f) && binds(f) && (mark == null || named(f, mark))) || null;
         if (mark != null && !feature) return null;
         const row = feature && index != null && feature.table != null ? rowIndexOf(feature.table, index) : null;
@@ -240,7 +243,7 @@ export function createView(
 
     // Only this chart can resolve its own descriptors. No engine references
     // are exposed to consumers, including through a nested semantic action.
-    const bindings: WeakMap<EditInfo, {feature:any, edit:Edit, index?:number, datum:any}> = new WeakMap();
+    const bindings: WeakMap<EditInfo, {feature:Feature, edit:Edit, index?:number, datum:Datum}> = new WeakMap();
     const bindingOf = (info: EditInfo) => bindings.get(info);
 
     // The edits the marks declare, and whether each can run now. A query narrows
@@ -263,7 +266,7 @@ export function createView(
     };
 
     const describe = (
-        feature: any,
+        feature: Feature,
         own: any[],
         row: number|null,
         index?: number,

@@ -20,7 +20,7 @@ import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDef
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
 import { polarToXY } from './polar.ts';
-import type { FeatureNode, Mark } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 /** Points on the hub's circle. Enough for a smooth edge at gauge sizes. */
 const HUB_STEPS = 48;
@@ -121,10 +121,10 @@ export function needle(options: any = {}): Mark {
         discreteScale: 'point',
         xKey: xField || thetaField,
         yKey: yField || thetaField,
-        build: (currentData: any[], scales: any, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const nodes: FeatureNode[] = [];
 
-            currentData.forEach((d: any, i: number) => {
+            currentData.forEach((d: Datum, i: number) => {
                 // No needle for a row missing its bearing or a bound pivot position.
                 if (['theta', 'x', 'y'].some((c) => missingValue(channels, c, d))) return;
                 const cx = encodeChannel(scales, channels, 'x', d, width / 2, i, currentData);

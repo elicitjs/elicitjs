@@ -7,7 +7,7 @@
 
 import { makeEdit, acceptPick, acceptGesture, editOptions, STEP_GESTURES, DRAG_GESTURES, lerpOnScale } from './shared.ts';
 import { clamp } from '../core/util.ts';
-import type { Edit, EditContext, EditOptions, LegendEditOptions } from '../types.ts';
+import type { Datum, Edit, EditContext, EditOptions, FeatureNode, LegendEditOptions } from '../types.ts';
 
 const ELEMENT = 'a legend edit acts on the swatch or handle you press';
 
@@ -20,7 +20,7 @@ function writeCategory(ctx: EditContext, field: string, value: any): any {
     const rows = (ctx.node && (ctx.node as any).indices) || [];
     if (rows.length > 1) {
         const set = new Set(rows);
-        return ctx.data.map((d: any, i: number) =>
+        return ctx.data.map((d: Datum, i: number) =>
             (set.has(i) ? { ...d, [field]: value } : d));
     }
     return { ...ctx.datum, [field]: value };
@@ -41,7 +41,7 @@ export function category(options: LegendEditOptions = {}): Edit {
         type: 'legend.category',
         pick: 'direct',
         scope: 'legend',
-        grabs: (node: any) => node.category !== undefined,
+        grabs: (node: FeatureNode) => node.category !== undefined,
         apply: (ctx: EditContext) => {
             // The column the legend's own encoding uses.
             const field = ctx.channels[0]?.field;
@@ -68,7 +68,7 @@ export function value(options: EditOptions = {}): Edit {
         type: 'legend.value',
         pick: 'direct',
         scope: 'legend',
-        grabs: (node: any) => node.rampStart != null && node.rampEnd != null,
+        grabs: (node: FeatureNode) => node.rampStart != null && node.rampEnd != null,
         apply: (ctx: EditContext) => {
             const node = ctx.node;
             if (!node || node.rampStart == null || node.rampEnd == null) return undefined;

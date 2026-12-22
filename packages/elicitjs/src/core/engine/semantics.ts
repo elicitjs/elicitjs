@@ -1,6 +1,7 @@
 import { drawsRows } from '../util.ts';
 import { isRefType, refTargetOf } from '../schema.ts';
-import type { ChartSemantics, EditInfo, SemanticItem, SemanticValue } from '../../types.ts';
+import type { ChartSemantics, EditInfo, FeatureNode, SemanticItem, SemanticValue } from '../../types.ts';
+import type { Feature } from './types.ts';
 
 /**
  * Group drawn pieces by their reported row before describing any actions.
@@ -9,8 +10,8 @@ import type { ChartSemantics, EditInfo, SemanticItem, SemanticValue } from '../.
  */
 export function semanticView(
     deps: Parameters<typeof import('./view.ts').createView>[1],
-    pieces: {feature:any, node:any}[],
-    describe: (feature:any, nodes:any[], row:number, index:number) => EditInfo[],
+    pieces: {feature:Feature, node:FeatureNode}[],
+    describe: (feature:Feature, nodes:FeatureNode[], row:number, index:number) => EditInfo[],
     declared: EditInfo[],
 ): ChartSemantics {
     const { schemaSpec, spec, stages, tableOf, reportedIndexOf, selectionIn, isLockedIn } = deps;

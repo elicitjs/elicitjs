@@ -36,6 +36,7 @@ constraints, guides/effects/rendering, elements/legends, public API, the UI laye
 - `src/layout/index.ts` — spatial layout processes (`spec.layout`): `dodge`, `row`, `column`, `grid`, `pack`, `tidy`, `custom` at the root; `network.layered | tree | force` and `hierarchy.contain` scoped to their structure. Settled by `src/core/fit.ts` + `src/core/arrange.ts`; the graph algorithms are pure, in `src/core/graph/`.
 - `src/core/engine/semantics.ts` groups drawn rows for `chart.semantics()`. Test SVG and Canvas parity with `npm test -- semantics`.
 - `src/ui/index.ts` — the UI layer: `ui.attach(chart, parts)`, HTML laid over a chart after it is made. Not grammar. `src/core/engine/view.ts` is the chart's read surface it is built on.
+- `src/core/engine/types.ts` — the shapes the engine's modules share (`Feature`, `Interaction`). Internal.
 - `src/vocabulary.ts` — every factory's option list, and the JSON grammar tables (`SPEC_*`). Imports only types.
 - `src/optionTypes.ts` — what each option takes, generated from `types.ts` by `gen:source`. `src/core/optionValues.ts` warns `invalid-value` from it, next to each factory's unknown-option check, and `validateSpec` reads the same table.
 - `src/json/index.ts` — the JSON spec layer: `compile`, `registerFunction`, `recorder`.

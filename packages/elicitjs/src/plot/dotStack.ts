@@ -14,13 +14,13 @@ import { encodeChannel, categoryOf, resolveStyle, resolveImage, resolveSymbol, s
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { offsetScaleOf } from '../core/scales.ts';
 import { warn } from '../core/dev.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, Scale, ScaleMap } from '../types.ts';
 
 /**
  * The slots along the category axis: the scale's declared domain, else the
  * distinct values in the data.
  */
-function slotsOf(scale: any, key: string, data: any[]): any[] {
+function slotsOf(scale: Scale, key: string, data: Datum[]): any[] {
     if (scale && Array.isArray(scale.domainConfig)) return scale.domainConfig;
     const seen: any[] = [];
     // A row with no category names no slot.
@@ -65,7 +65,7 @@ export function dotStack(options: any = {}): Mark {
         discreteScale: 'point',
         xKey,
         yKey,
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             // One radius for every token: resolve `size` against no datum.
             const r = encodeChannel(scales, channels, 'size', null, 7);
             const slot = 2 * r + gap;
@@ -81,7 +81,7 @@ export function dotStack(options: any = {}): Mark {
             const nested = offsetSpec && offsetSpec.field != null && offsetScaleOf(scales, channels, categoryChannel);
             const offsetField = nested ? offsetSpec.field : null;
             /** The column a row stacks in. */
-            const columnOf = (d: any, i: number) => {
+            const columnOf = (d: Datum, i: number) => {
                 const key = categoryOf(channels, categoryChannel, d, categoryKey, i, currentData);
                 return offsetField ? `${key}\u0000${d[offsetField]}` : key;
             };
@@ -101,7 +101,7 @@ export function dotStack(options: any = {}): Mark {
             });
 
             /** The pixel of a slot's `n`-th token along the stack axis. */
-            const placeAt = (datum: any, n: number, i: number) => {
+            const placeAt = (datum: Datum, n: number, i: number) => {
                 const along = encodeChannel(scales, channels, categoryChannel, datum, (stackAxis === 'y' ? width : height) / 2, i, currentData);
                 const offset = (n + 0.5) * slot;
                 return {
@@ -130,7 +130,7 @@ export function dotStack(options: any = {}): Mark {
 
             const tokenDefaults = markDefaults(scales, 'dotStack', { fill: themeOf(scales).ink });
             const seen: Map<any, number> = new Map();
-            currentData.forEach((d: any, i) => {
+            currentData.forEach((d: Datum, i) => {
                 if (missingValue(channels, categoryChannel, d)) return;
                 if (offsetField && missingValue(channels, offsetChannel, d)) return;
                 const key = columnOf(d, i);

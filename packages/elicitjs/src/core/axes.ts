@@ -2,6 +2,8 @@
 
 import { axis, axisX, axisY, gridX, gridY, tickCountOf } from '../plot/axis.ts';
 import { warn } from './dev.ts';
+import type { Theme } from '../types.ts';
+import type { Feature } from './engine/types.ts';
 
 /**
  * What a paired grid borrows from its axis config: where the ticks are. Its paint
@@ -19,7 +21,7 @@ function gridOptionsOf(opts: any): any {
  * Flatten nested feature arrays (composite / a mark that returns parts) so
  * capability flags like `isAxis` / `isTrend` are visible to autoAxes.
  */
-export function flattenFeatures(features: any[]): any[] {
+export function flattenFeatures(features: Feature[]): any[] {
     return ((features || []) as any[]).flat(Infinity).filter(
         (f) => f && typeof f === 'object'
     );
@@ -52,7 +54,7 @@ function originTransform(ch: 'x' | 'y'): (ctx: any) => { x?: number, y?: number 
  * @param theme the resolved theme
  * @returns the axis/grid marks to prepend (drawn behind marks)
  */
-export function autoAxes(features: any[], axesOpt: any, theme?: any): any[] {
+export function autoAxes(features: Feature[], axesOpt: any, theme?: Theme): any[] {
     if (axesOpt === false) return [];
     const flat = flattenFeatures(features);
     const origin = axesOpt && typeof axesOpt === 'object' ? axesOpt.origin : undefined;

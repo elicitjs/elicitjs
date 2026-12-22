@@ -7,8 +7,9 @@ import { warn, joinPath } from '../dev.ts';
 import { markLabel } from '../guards.ts';
 import { soleLinks, linksProblem } from '../schema.ts';
 import { checkPadding } from '../fit.ts';
-import type { ChartSpec, SchemaSpec } from '../../types.ts';
+import type { ChartSpec, Datum, FeatureNode, SchemaSpec, Theme } from '../../types.ts';
 import type { FoldRule } from './fold.ts';
+import type { Feature } from './types.ts';
 
 /**
  * Flattens the spec's marks, elements and implicit layers into one ordered
@@ -22,7 +23,7 @@ import type { FoldRule } from './fold.ts';
  *
  * @param theme the resolved theme
  */
-export function assembleFeatures(spec: ChartSpec, theme: any): any[] {
+export function assembleFeatures(spec: ChartSpec, theme: Theme): any[] {
     const { marks: userMarks = [], elements: userElements = [], axes, legends } = spec;
     // The engine stamps ids and tables on a feature and desugars its channels, so
     // it works on copies: the author's marks stay as written, and one spec (or one
@@ -152,7 +153,7 @@ export function applyWhere(features: any[]) {
             delete f.where;
             continue;
         }
-        const takes: (row: any, i: number, rows: any[]) => boolean = (row, i, rows) => {
+        const takes: (row: Datum, i: number, rows: Datum[]) => boolean = (row, i, rows) => {
             if (!row) return false;
             try {
                 return !!where(row, i, rows);
@@ -164,10 +165,10 @@ export function applyWhere(features: any[]) {
         f.takesRow = takes;
         const build = f.build;
         if (typeof build === 'function') {
-            f.build = function (this: any, rows: any[], ...rest: any[]) {
+            f.build = function (this: any, rows: Datum[], ...rest: any[]) {
                 const nodes = build.call(this, rows, ...rest) || [];
                 const memo: Map<number, boolean> = new Map();
-                return nodes.filter((n: any) => {
+                return nodes.filter((n: FeatureNode) => {
                     if (!n || typeof n.index !== 'number') return true;
                     let ok = memo.get(n.index);
                     if (ok === undefined) { ok = takes(rows[n.index], n.index, rows); memo.set(n.index, ok); }
@@ -177,7 +178,7 @@ export function applyWhere(features: any[]) {
         }
         const box = f.nodeBox;
         if (typeof box === 'function') {
-            f.nodeBox = (row: any, i: number, rows: any[], ...rest: any[]) => (takes(row, i, rows) ? box(row, i, rows, ...rest) : null);
+            f.nodeBox = (row: Datum, i: number, rows: Datum[], ...rest: any[]) => (takes(row, i, rows) ? box(row, i, rows, ...rest) : null);
         }
     }
 }
@@ -318,10 +319,10 @@ const VALID_FIT = [true, false, 'x', 'y'];
  * @param hierarchyNodes the nodes table, when the structure is a hierarchy
  */
 export function desugarContains(
-    features: any[],
+    features: Feature[],
     hierarchyNodes: string | null,
-): { feature: any, where: ((row: any, i: number, rows: any[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[] {
-    const out: { feature: any, where: ((row: any, i: number, rows: any[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[] = [];
+): { feature: Feature, where: ((row: Datum, i: number, rows: Datum[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[] {
+    const out: { feature: Feature, where: ((row: Datum, i: number, rows: Datum[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[] = [];
     for (const f of features) {
         if (!f || f.views === 'scale' || f.portHost || f.foldHost) continue;
         // Guard removed channel-level syntax so scales aren't polluted and authors
@@ -379,7 +380,7 @@ export function desugarContains(
             continue;
         }
 
-        let where: ((row: any, i: number, rows: any[]) => boolean) | null = null;
+        let where: ((row: Datum, i: number, rows: Datum[]) => boolean) | null = null;
         let padding;
         let fit: boolean | 'x' | 'y' = false;
 
@@ -416,7 +417,7 @@ export function desugarContains(
 }
 
 /** Desugar each mark's `tip` shorthand into a tip guide bound to that mark. */
-export function tipGuidesOf(features: any[]): any[] {
+export function tipGuidesOf(features: Feature[]): any[] {
     return features
         .filter((f) => f && f.views !== 'scale' && f.tip != null && f.tip !== false)
         .map((f) => tipGuide({

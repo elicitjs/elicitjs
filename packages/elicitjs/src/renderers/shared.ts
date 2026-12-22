@@ -5,7 +5,7 @@ import { warn, warningsEnabled } from '../core/dev.ts';
 import { requestFrame } from '../core/util.ts';
 import { hitTestTouch, clipVisible } from '../edit/pick.ts';
 import { markCenter } from '../edit/shared.ts';
-import type { FillImage } from '../types.ts';
+import type { ClipRect, FeatureNode, FillImage, GestureEvent } from '../types.ts';
 
 // Style channels every mark may set, with their SVG attribute. The canvas
 // renderer maps `field` to a 2D-context property. A new style channel is one row here.
@@ -25,19 +25,19 @@ export const STYLE_FIELDS: { field: string, svgAttr: string }[] = [
  * The box a node's `fillImage` is placed in: its own box, unrotated. A path
  * uses its outline `points`; one without them has no box (null).
  */
-export function fillBox(node: any): { x: number, y: number, width: number, height: number } | null {
-    if (node.type === 'rect') return { x: node.x, y: node.y, width: Math.max(0, node.width), height: Math.max(0, node.height) };
+export function fillBox(node: FeatureNode): { x: number, y: number, width: number, height: number } | null {
+    if (node.type === 'rect') return { x: node.x!, y: node.y!, width: Math.max(0, node.width!), height: Math.max(0, node.height!) };
     if (node.type === 'circle') {
         const r = Math.max(0, node.r != null ? node.r : 5);
-        return { x: node.cx - r, y: node.cy - r, width: 2 * r, height: 2 * r };
+        return { x: node.cx! - r, y: node.cy! - r, width: 2 * r, height: 2 * r };
     }
     if (node.type === 'ellipse') {
         const rx = Math.max(0, node.rx != null ? node.rx : 5);
         const ry = Math.max(0, node.ry != null ? node.ry : 5);
-        return { x: node.cx - rx, y: node.cy - ry, width: 2 * rx, height: 2 * ry };
+        return { x: node.cx! - rx, y: node.cy! - ry, width: 2 * rx, height: 2 * ry };
     }
     if (node.type === 'path') {
-        const pts = (node.points || []).filter((p: any) => p && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+        const pts = (node.points || []).filter((p) => p && Number.isFinite(p[0]) && Number.isFinite(p[1]));
         if (!pts.length) return null;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const [px, py] of pts) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
@@ -115,33 +115,33 @@ export function imageTiles(
  * @param children `scene.children`
  */
 export function partitionScene(
-    children: any[],
+    children: FeatureNode[],
     opts: { clip?: boolean } = {},
 ): {
-  background: any[],
-  guideRegions: any[],
-  guideRegionsChrome: any[],
-  marks: any[],
-  chrome: any[],
-  guideFront: any[],
-  guideFrontChrome: any[],
-  effects: any[],
-  effectsChrome: any[],
-  top: any[],
-  topChrome: any[]
+  background: FeatureNode[],
+  guideRegions: FeatureNode[],
+  guideRegionsChrome: FeatureNode[],
+  marks: FeatureNode[],
+  chrome: FeatureNode[],
+  guideFront: FeatureNode[],
+  guideFrontChrome: FeatureNode[],
+  effects: FeatureNode[],
+  effectsChrome: FeatureNode[],
+  top: FeatureNode[],
+  topChrome: FeatureNode[]
 } {
     const clip = !!opts.clip;
-    const background: any[] = [];
-    const guideRegions: any[] = [];
-    const marks: any[] = [];
-    const guideFront: any[] = [];
-    const guideRegionsChrome: any[] = [];
-    const guideFrontChrome: any[] = [];
-    const effects: any[] = [];
-    const chrome: any[] = [];
-    const effectsChrome: any[] = [];
-    const top: any[] = [];
-    const topChrome: any[] = [];
+    const background: FeatureNode[] = [];
+    const guideRegions: FeatureNode[] = [];
+    const marks: FeatureNode[] = [];
+    const guideFront: FeatureNode[] = [];
+    const guideRegionsChrome: FeatureNode[] = [];
+    const guideFrontChrome: FeatureNode[] = [];
+    const effects: FeatureNode[] = [];
+    const chrome: FeatureNode[] = [];
+    const effectsChrome: FeatureNode[] = [];
+    const top: FeatureNode[] = [];
+    const topChrome: FeatureNode[] = [];
 
     for (const n of children || []) {
         if (!n) continue;
@@ -284,7 +284,7 @@ export function hasTouch(): boolean {
 }
 
 /** A wheel event's deltas in px, whatever unit the browser reports them in. */
-export function wheelDelta(event: any): { deltaX: number, deltaY: number } {
+export function wheelDelta(event: WheelEvent): { deltaX: number, deltaY: number } {
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
     return { deltaX: (event.deltaX || 0) * unit, deltaY: (event.deltaY || 0) * unit };
 }
@@ -298,8 +298,8 @@ export function wheelDelta(event: any): { deltaX: number, deltaY: number } {
  * @param y scene px
  */
 export function cursorBeneath(
-    children: any[],
-    clip: { x: number, y: number, width: number, height: number } | null,
+    children: FeatureNode[],
+    clip: ClipRect | null | undefined,
     x: number,
     y: number,
     planeCursor: string | null = null,
@@ -311,13 +311,13 @@ export function cursorBeneath(
 }
 
 /** The cursor a node asks for: an effect's, else its own when editable. */
-export function cursorOf(node: any): string {
+export function cursorOf(node: FeatureNode): string {
     if (node.effectStyle && node.effectStyle.cursor != null) return node.effectStyle.cursor;
     return node.editable ? (node.cursor || 'move') : 'default';
 }
 
 /** The same mark or handle from one frame to the next. */
-export const handleKeyOf = (n: any): string | null => (n ? `${n.featureId}:${n.index}:${n.channel ?? ''}:${n.side ?? ''}` : null);
+export const handleKeyOf = (n: FeatureNode): string | null => (n ? `${n.featureId}:${n.index}:${n.channel ?? ''}:${n.side ?? ''}` : null);
 
 /**
  * The cursor through a drag: that of the held node as this frame drew it, wherever
@@ -325,7 +325,7 @@ export const handleKeyOf = (n: any): string | null => (n ? `${n.featureId}:${n.i
  * @param children the scene's nodes
  * @param held the node the drag took
  */
-export function heldCursor(children: any[], held: any): string | null {
+export function heldCursor(children: FeatureNode[], held: FeatureNode): string | null {
     const key = handleKeyOf(held);
     const live = (children || []).find((n) => n && n.editable && handleKeyOf(n) === key);
     return live ? cursorOf(live) : null;
@@ -341,7 +341,9 @@ const ARROWS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { ArrowLeft: [-1, 0], A
  * takes no longer scrolls the page. Only `focusable` nodes answer.
  * @param event the keydown
  */
-export function keyGesture(event: any, node: any): any | null {
+export function keyGesture(
+    event: Pick<KeyboardEvent, 'key' | 'preventDefault'> & Partial<KeyboardEvent>, node: FeatureNode,
+): GestureEvent | null {
     if (!node || !node.focusable) return null;
     if (event.key === 'Enter' || event.key === ' ') {
         // A held key repeats; one press is one click.
@@ -357,7 +359,7 @@ export function keyGesture(event: any, node: any): any | null {
 }
 
 /** How a node shows to the keyboard and to a screen reader. */
-export function focusAttrs(node: any): { tabindex: 0 | null, role: string | null, label: string | null } {
+export function focusAttrs(node: FeatureNode): { tabindex: 0 | null, role: string | null, label: string | null } {
     return {
         tabindex: node.focusable ? 0 : null,
         role: node.clickable ? 'button' : node.focusable ? 'group' : null,

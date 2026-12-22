@@ -17,7 +17,7 @@
 import { encodeChannel, encodeValue } from './mark.ts';
 import { warn } from '../core/dev.ts';
 import { grabsNode } from '../edit/shared.ts';
-import type { MarkRequirement, ScaleMap } from '../types.ts';
+import type { Datum, MarkRequirement, ScaleMap } from '../types.ts';
 
 /** The `grip` values: handles on the line's ends, or one at `probe`. */
 export const GRIPS = ['end', 'probe'];
@@ -91,11 +91,11 @@ export function warnProbeIgnored(mark: string, handle: string, mount: string, pr
  * declared the bounds equal the line (a zero-width band).
  */
 export function readParams(
-    datum: any,
+    datum: Datum,
     channels: Record<string, any>,
     scales: ScaleMap,
     index?: number,
-    data?: any[],
+    data?: Datum[],
 ): { a: number, b: number, aLo: number, aHi: number, bLo: number, bHi: number } {
     const read = (name: string, fallback: number) => {
         const v = encodeChannel(scales, channels, name, datum, fallback, index, data);

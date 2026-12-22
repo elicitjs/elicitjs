@@ -54,11 +54,11 @@ function dominantBaselineOf(anchor: string): string {
 export function textNodeAt(
     scales: ScaleMap,
     channels: Record<string, any>,
-    d: any,
+    d: Datum,
     i: number,
     px: number,
     py: number,
-    opts: { format?: (v: any) => any, data?: Datum[], wrap?: number | ((d: any, i: number, data: any[]) => number), lineHeight?: number } = {},
+    opts: { format?: (v: any) => any, data?: Datum[], wrap?: number | ((d: Datum, i: number, data: Datum[]) => number), lineHeight?: number } = {},
 ): FeatureNode {
     const { format = (v: any) => v, data, wrap: wrapOpt, lineHeight } = opts;
     const wrap = typeof wrapOpt === 'function' ? wrapOpt(d, i, data || [d]) : wrapOpt;
@@ -130,7 +130,7 @@ export function text(options: any = {}): Mark {
     const avoidGap = avoidOverlap === true ? 4
         : (typeof avoidOverlap === 'number' && Number.isFinite(avoidOverlap) && avoidOverlap >= 0 ? avoidOverlap : null);
     /** The wrap width for one row, in px: `true` is the plot width. */
-    const wrapAt = (d: any, i: number, rows: any[], width: number) => {
+    const wrapAt = (d: Datum, i: number, rows: Datum[], width: number) => {
         const w = typeof wrapOpt === 'function' ? wrapOpt(d, i, rows) : wrapOpt;
         return w === true ? width : w;
     };
@@ -146,7 +146,7 @@ export function text(options: any = {}): Mark {
         ...positionalKeys(channels),
 
         build: (
-            currentData: any[],
+            currentData: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
@@ -172,7 +172,7 @@ export function text(options: any = {}): Mark {
          * The block this row's text occupies, so a label can be a network node.
          * Anchored, shifted and turned the way the text is drawn.
          */
-        nodeBox: (d: any, i: number, rows: any[], scales: ScaleMap, width: number, height: number): NodeBox => {
+        nodeBox: (d: Datum, i: number, rows: Datum[], scales: ScaleMap, width: number, height: number): NodeBox => {
             const at = anchorOf(d, i, rows, scales, width, height);
             const dx = +rawChannel(channels, 'dx', d, 0, i, rows) || 0;
             const dy = +rawChannel(channels, 'dy', d, 0, i, rows) || 0;
@@ -204,7 +204,7 @@ export function text(options: any = {}): Mark {
      * Where a row's label is anchored: each axis through its global scale, parked at
      * the centre when the axis isn't used (textX/textY force the counter-axis centre).
      */
-    function anchorOf(d: any, i: number, rows: any[], scales: ScaleMap, width: number, height: number) {
+    function anchorOf(d: Datum, i: number, rows: Datum[], scales: ScaleMap, width: number, height: number) {
         const forcedAxis = opts.orientation === 'vertical' ? 'y'
             : opts.orientation === 'horizontal' ? 'x' : null;
         const at = (axis: 'x' | 'y', park: number) => {
@@ -224,7 +224,7 @@ export function text(options: any = {}): Mark {
      * Does this row lack its position? A span lacks it only when every end it
      * binds is missing, as a rule's does.
      */
-    function unplaced(d: any) {
+    function unplaced(d: Datum) {
         return (['x', 'y'] as ('x' | 'y')[]).some((axis) => {
             if (!hasSpan(channels, axis)) return missingValue(channels, axis, d);
             const bound = [`${axis}1`, `${axis}2`].filter((c) => channels[c] && channels[c].field != null);
@@ -241,7 +241,7 @@ export function text(options: any = {}): Mark {
  */
 function placeNonOverlappingText(
     nodes: FeatureNode[],
-    currentData: any[],
+    currentData: Datum[],
     scales: ScaleMap,
     width: number,
     height: number,

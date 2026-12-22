@@ -7,7 +7,7 @@ import { makeEdit, numOf, acceptPick, acceptGesture, editOptions, DRAG_GESTURES,
 import { DEFAULT_MARGINS } from '../core/scene.ts';
 import { rescaled } from '../core/scales.ts';
 import { domainDirection } from '../core/encoding.ts';
-import type { DomainEditResult, Edit, EditContext } from '../types.ts';
+import type { DomainEditResult, Edit, EditContext, Scale } from '../types.ts';
 
 /**
  * A window [lo, hi] as a domain that runs the way `like` runs: high to low on a
@@ -22,7 +22,7 @@ export function orientedDomain(lo: number, hi: number, like: any[], temporal: bo
  * The fields whose domain the edit writes: `field` if given, else every field on
  * the axis's scale (`scale.fields`).
  */
-export function targetFields(scale: any, field: string | undefined): string[] {
+export function targetFields(scale: Scale, field: string | undefined): string[] {
     if (field) return [field];
     return (scale && scale.fields) || [];
 }

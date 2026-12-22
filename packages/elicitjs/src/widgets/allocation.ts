@@ -8,7 +8,7 @@ import { defineConstraint } from '../constraints/define.ts';
 import { remaining } from '../guides/remaining.ts';
 import { defineWidget } from './shared.ts';
 import { barWidget } from './bar.ts';
-import type { AllocationOptions, Constraint, ElicitSpec } from '../types.ts';
+import type { AllocationOptions, Constraint, Datum, ElicitSpec } from '../types.ts';
 
 /** A number written with no more decimals than `step` has. */
 const decimalsOf = (step: number) => {
@@ -31,7 +31,7 @@ function stepShares(step: number, total: number): Constraint {
     const toValue = (n: number) => Number((n * step).toFixed(places));
     return defineConstraint((ctx) => {
         const data = ctx.data, oldData = ctx.oldData, activeIndex = ctx.activeIndex, locked = ctx.locked;
-        const fixed: (d: any, i: number) => boolean = (d, i) => (!!locked && locked(d, i)) || typeof (d && d.share) !== 'number';
+        const fixed: (d: Datum, i: number) => boolean = (d, i) => (!!locked && locked(d, i)) || typeof (d && d.share) !== 'number';
         const before = oldData || [];
         // The rows that round: the dragged one, and those the sum moved.
         const moving = data.map((d, i) => i).filter((i) => i === activeIndex

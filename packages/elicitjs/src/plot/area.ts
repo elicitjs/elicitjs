@@ -4,7 +4,7 @@ import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, series
 import { areaGenerator } from '../core/curves.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { editReaches } from './trendGeometry.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, Edit, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 // area: one filled path per series, down to the baseline, plus optional handle
 // circles. Same series/ordering options as line.
@@ -32,8 +32,8 @@ const SINGLE = '__single__';
 function claimSpanEdges(
     group: string[] | null,
     channels: any,
-    edits: any[] | undefined,
-): { channels: any, edits: any[] | undefined } {
+    edits: Edit[] | undefined,
+): { channels: any, edits: Edit[] | undefined } {
     if (!group) return { channels, edits };
     const guarded: any = { ...channels };
     for (const ch of group) {
@@ -83,7 +83,7 @@ export function area(options: any = {}): Mark {
         seriesKey: seriesField,
         connect,
         supportsSeries: true,
-        build(currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
             // Decided at build time: a composite merges edits into a part after the factory runs.
             const editsNow = { edits: this && this.edits, channels: (this && this.channels) || channels };
             const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
@@ -92,7 +92,7 @@ export function area(options: any = {}): Mark {
             const valueAxis = resolveValueAxis(channels, scales, { orientation: opts.orientation, extent: 'value' });
             const spanMode = valueAxis === 'y' ? hasYSpan : hasXSpan;
 
-            const groups: Map<any, { d: any, i: number }[]> = new Map();
+            const groups: Map<any, { d: Datum, i: number }[]> = new Map();
             // Each series' tag: its first raw value, or SINGLE with no series field, as `line` tags its nodes.
             const tags: Map<any, any> = new Map();
             // Skip rows with no domain value rather than break the band there.
@@ -143,7 +143,7 @@ export function area(options: any = {}): Mark {
                 // value gives a null edge, which breaks the band (core/curves.ts `defined`).
                 let samples: any[];
                 /** @returns the near and far edge */
-                const edges = (d: any, i: number): [any, any] => (spanMode
+                const edges = (d: Datum, i: number): [any, any] => (spanMode
                     ? spanEnds(scales, channels, valueAxis, d, i, currentData,
                         { base: valueAxis === 'y' ? yBase : xBase, missing: null })
                     : [valueAxis === 'y' ? yBase : xBase, encodeChannel(scales, channels, valueAxis, d, null, i, currentData)]);

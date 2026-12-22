@@ -14,7 +14,7 @@ import { warn } from '../core/dev.ts';
 import { time as timeFormat } from '../format.ts';
 import { resolveFormat } from '../core/format.ts';
 import { numOf, degToRad } from '../core/util.ts';
-import type { ChartElement, FeatureNode, ScaleMap } from '../types.ts';
+import type { ChartElement, FeatureNode, Scale, ScaleMap } from '../types.ts';
 
 /**
  * `axis`'s option list, on top of the universal chart-element options
@@ -67,7 +67,7 @@ function baseTranslate(anchor: string, width: number, height: number): { x: numb
  * scale a string is a d3-time-format specifier (`"%b %Y"`); one with no `%`
  * directive would print the specifier itself, so it warns and is dropped.
  */
-function tickFormatter(scale: any, tickFormat: any): ((v: any) => string) | null {
+function tickFormatter(scale: Scale, tickFormat: any): ((v: any) => string) | null {
     if (typeof tickFormat === 'function') return tickFormat;
     if (typeof tickFormat !== 'string') return null;
     if (!(scale && scale.temporal)) return resolveFormat(tickFormat);
@@ -153,7 +153,7 @@ const linesOf = (label: any): string[] => String(label).split('\n');
  * else the axis-wide token. Shared by `measureTitle`, `build` and `axisRadial`.
  * @param o the axis options
  */
-export function chromeOf(o: any, scales: any, scale: any) {
+export function chromeOf(o: any, scales: ScaleMap, scale: Scale) {
     const thm = themeOf(scales);
     const tok = (name: string) => axisToken(thm, scale, name);
     const fontSize = o.fontSize ?? tok('fontSize');
@@ -303,7 +303,7 @@ export function axis(options: any = {}): ChartElement {
     const editable = edits.some((e) => e.pick === 'direct');
 
     /** Resolved chrome, tick data and label reach, read by measure and build. */
-    const layout = (scales: any, scale: any) => {
+    const layout = (scales: ScaleMap, scale: Scale) => {
         // Per-tick functions resolve per tick; the constant chrome uses the theme instead.
         const constant = { ...chromeOpts };
         for (const k of (['tickSize', 'fontWeight', 'stroke', 'fill'] as const)) {

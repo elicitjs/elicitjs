@@ -3,6 +3,7 @@ import { setsOf, membershipOf } from '../../sets.ts';
 import { layoutIO } from '../../fit.ts';
 import { easeRows } from '../../motion.ts';
 import type { PassContext } from '../render.ts';
+import type { Datum } from '../../../types.ts';
 
 /** A container that is changing size takes this much longer, so its contents are seen to move first. */
 const CONTAINER_LAG = 1.4;
@@ -23,7 +24,7 @@ function layoutSignature(ctx: PassContext, table: string) {
 function easedLayout(
     ctx: PassContext,
     table: string,
-    rows: any[],
+    rows: Datum[],
     flying: Set<number>,
     isContainer: (i: number) => boolean,
     snapAll: boolean,
@@ -101,7 +102,7 @@ export function liveTables(ctx: PassContext, snapAll: boolean) {
         const isHierarchy = table === hierarchyNodes;
         const isSets = table === setsNodes;
         const live = liveOf(table);
-        let rows: any[] | null = live && live.rows.length === committed.length ? live.rows : null;
+        let rows: Datum[] | null = live && live.rows.length === committed.length ? live.rows : null;
         if (!rows && chart.stroking && chart.strokeTable === table && chart.strokeNodes) {
             rows = strokeRows(ctx, table);
         }
@@ -111,7 +112,7 @@ export function liveTables(ctx: PassContext, snapAll: boolean) {
         const tree = isHierarchy ? treeOf(schemaSpec, chart.tables) : null;
         const setGraph = isSets ? setsOf(schemaSpec, chart.tables) : null;
         const roots = (isHierarchy || isSets) ? [...(inFlight() || [])] : [];
-        if (grabbed && grabbed.table === table && ui.grab.index != null) roots.push(ui.grab.index);
+        if (grabbed && grabbed.table === table && ui.grab!.index != null) roots.push(ui.grab!.index);
         const flying = new Set(roots.flatMap((i) => [
             i,
             ...(tree ? tree.descendantsOf(i) : []),

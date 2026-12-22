@@ -11,14 +11,15 @@
 import { defineConstraint } from '../constraints/define.ts';
 import { warn } from './dev.ts';
 import { seriesKeyOf } from './util.ts';
-import type { Actor, Constraint, ContextSpec, LockSpec } from '../types.ts';
+import type { Actor, Constraint, ContextSpec, Datum, FeatureNode, LockSpec } from '../types.ts';
+import type { Feature } from './engine/types.ts';
 
 /**
  * Canonical value key for a row: key-order independent (an edit rebuilds a datum
  * by spreading, which can reorder its keys) and stable for Dates (JSON gives the
  * ISO string). Rows are flat records, so this is a cheap deep-equal.
  */
-function rowKey(row: any): string {
+function rowKey(row: Datum): string {
     if (row == null || typeof row !== 'object') return JSON.stringify(row) || 'null';
     return JSON.stringify(Object.keys(row).sort().map((k) => [k, row[k]]));
 }
@@ -39,7 +40,7 @@ export function resolveLock(
     seedCount: () => number,
     table?: string,
     actor: Actor = 'person',
-): ((datum: any, index: number) => boolean) | null {
+): ((datum: Datum, index: number) => boolean) | null {
     if (lock == null || lock === false) return null;
     if (typeof lock === 'function') return (d, i) => !!lock(structuredClone(d), i, table, actor);
     if (lock === true || lock === 'seed') return (_d, i) => i < seedCount();
@@ -63,7 +64,7 @@ export function resolveLock(
 export function resolveContext(
     context: ContextSpec | undefined,
     table: string,
-): ((datum: any, index: number) => boolean) | null {
+): ((datum: Datum, index: number) => boolean) | null {
     if (context == null || context === false) return null;
     if (context === true) return () => true;
     if (typeof context === 'function') return (d, i) => !!context(structuredClone(d), i, table);
@@ -80,7 +81,7 @@ export function resolveContext(
  * The dataset invariant behind a lock: locked rows survive every edit as the same
  * row object, so identity-keyed state (the context set) survives too.
  */
-export function lockConstraint(isLocked: (datum: any, index: number) => boolean): Constraint {
+export function lockConstraint(isLocked: (datum: Datum, index: number) => boolean): Constraint {
     return defineConstraint(({ data, oldData }) => {
         if (!oldData || !oldData.length) return undefined;
 
@@ -111,9 +112,9 @@ export function lockConstraint(isLocked: (datum: any, index: number) => boolean)
  * value match is swapped back to the original object. `false` when one is gone.
  */
 function survives(
-    data: any[],
-    oldData: any[],
-    isLocked: (datum: any, index: number) => boolean,
+    data: Datum[],
+    oldData: Datum[],
+    isLocked: (datum: Datum, index: number) => boolean,
 ): any[] | false | undefined {
     const claimed: Set<number> = new Set();
     const keys: (string | undefined)[] = [];
@@ -145,10 +146,10 @@ function survives(
  * @param data the rows the scene was built from (preview or committed)
  */
 export function isNodeLocked(
-    node: any,
-    feature: any,
-    data: any[],
-    isLocked: (datum: any, index: number) => boolean,
+    node: FeatureNode,
+    feature: Feature,
+    data: Datum[],
+    isLocked: (datum: Datum, index: number) => boolean,
 ): boolean {
     if (node.index != null) {
         const row = data[node.index];

@@ -835,7 +835,7 @@ export function inferMeasureOfDomain(domain: any[]): MeasureType {
 }
 
 /** Every column name present across a bounded sample of rows. */
-function columnsOf(data: any[]): string[] {
+function columnsOf(data: Datum[]): string[] {
     const cols: Set<string> = new Set();
     for (const row of data.slice(0, SAMPLE_ROWS)) {
         if (row && typeof row === 'object') for (const k of Object.keys(row)) cols.add(k);
@@ -844,7 +844,7 @@ function columnsOf(data: any[]): string[] {
 }
 
 /** The non-null values of one column, from a bounded sample. */
-function valuesOf(data: any[], field: string): any[] {
+function valuesOf(data: Datum[], field: string): any[] {
     const out = [];
     for (const row of data.slice(0, SAMPLE_ROWS)) {
         const v = row ? row[field] : undefined;
@@ -857,7 +857,7 @@ function valuesOf(data: any[], field: string): any[] {
  * Derive a schema from rows, only for the paste-ready "data but no schema" warning;
  * never a runtime substitute for a declared schema.
  */
-function inferSchema(data: any[]): Record<string, FieldSchema> {
+function inferSchema(data: Datum[]): Record<string, FieldSchema> {
     const out: Record<string, FieldSchema> = {};
     if (!Array.isArray(data) || !data.length) return out;
     for (const field of columnsOf(data)) {
@@ -1112,7 +1112,7 @@ export function domainProblem(domain: any, field: FieldSchema | undefined): stri
             return 'a quantitative field takes [min, max], two numbers (null for no limit)';
         }
     } else if (type === 'temporal') {
-        const ok = (d: any) => (d instanceof Date && !Number.isNaN(d.getTime()))
+        const ok = (d: unknown) => (d instanceof Date && !Number.isNaN(d.getTime()))
             || (typeof d === 'number' && !Number.isNaN(d));
         if (domain.length !== 2 || !domain.every(ok)) return 'a temporal field takes [start, end], two Dates (null for no limit)';
     } else if (type === 'boolean') {
@@ -1156,7 +1156,7 @@ function outsideDomain(value: any, type: MeasureType, domain: any[]): boolean {
  */
 export function validateDataset(
     schema: Record<string, FieldSchema> | undefined,
-    data: any[],
+    data: Datum[],
     label: string = 'data',
     seedSchema: Record<string, FieldSchema> | undefined = undefined,
 ): void {

@@ -6,7 +6,7 @@
 import { resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, placeRow } from './mark.ts';
 import { MARK_OPTIONS, POINT_SHAPE as SHAPES } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
-import type { FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
 
 export function point(options: any = {}): Mark {
     const opts = normalizeMarkOptions(options, { mark: 'point', allow: MARK_OPTIONS.point });
@@ -32,9 +32,9 @@ export function point(options: any = {}): Mark {
          * for a row with no position.
          */
         nodeBox: (
-            d: any,
+            d: Datum,
             i: number,
-            rows: any[],
+            rows: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
@@ -44,7 +44,7 @@ export function point(options: any = {}): Mark {
             { cx: 0, cy: 0, hw: 0, hh: 0, round: shape !== 'square', angle: 0 },
             scales, channels, d, i, rows, width, height, markDefaults(scales, 'point', {}).size ?? 5),
 
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const pointDefaults = markDefaults(scales, 'point', { fill: themeOf(scales).ink });
             const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
             return currentData.flatMap((d, i) => {

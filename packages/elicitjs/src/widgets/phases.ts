@@ -19,7 +19,7 @@ import { measureBlock, measureText } from '../core/measure.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { COLORS, DIAGRAM, colorName, tintsFor, paintFor, swatchOf } from './palette.ts';
-import type { Chart, EditContext, ElicitSpec, PhasesOptions, UiPart, WidgetTokens } from '../types.ts';
+import type { Chart, Datum, EditContext, ElicitSpec, PhasesOptions, UiPart, WidgetTokens } from '../types.ts';
 
 const STATUSES = ['todo', 'doing', 'done'];
 const STATUS_LABELS = { todo: 'To do', doing: 'In progress', done: 'Done' };
@@ -95,7 +95,7 @@ export function seedPhases(phases: any[] = [], tasks: any[] = [], explicitLinks:
  * Paint for one task bar: its explicit colour, else a semantic tone from its
  * status (`doing` → accent tint, `done` → green tint, `todo` → crisp surface).
  */
-function barPaint(d: any, t: WidgetTokens) {
+function barPaint(d: Datum, t: WidgetTokens) {
     const table = tintsFor(t);
     if (d.color && d.color !== 'none') {
         return paintFor(d.color, { fill: t.surface, stroke: t.stroke, accent: t.accent, ink: t.question, muted: t.label }, t);
@@ -145,7 +145,7 @@ const build: (opts?: PhasesOptions) => ElicitSpec = defineWidget('phases', (opts
     const W = Math.max(width ?? 580, Math.ceil(columns * step) + sides);
     const wrap = Math.floor((W - sides) / columns * (1 - COL_PAD_X)) - inset;
     const rowHeight = (value: string) => measureBlock(value, { ...label, maxWidth: wrap }).height + 16;
-    const boardHeight = (data: any[]) => {
+    const boardHeight = (data: Datum[]) => {
         const tallest = Math.max(LINE + 16, ...data.map((d) => rowHeight(d.label)));
         return Math.max(height ?? 0, slots * (tallest + ROW_GAP) + ends);
     };
@@ -352,9 +352,9 @@ const build: (opts?: PhasesOptions) => ElicitSpec = defineWidget('phases', (opts
                         ],
                         channels: {
                             text: { field: 'label' },
-                            height: { fn: (d: any) => rowHeight(d.label), scale: null },
-                            fill: { fn: (d: any) => barPaint(d, t).fill, scale: null },
-                            stroke: { fn: (d: any) => barPaint(d, t).stroke, scale: null },
+                            height: { fn: (d: Datum) => rowHeight(d.label), scale: null },
+                            fill: { fn: (d: Datum) => barPaint(d, t).fill, scale: null },
+                            stroke: { fn: (d: Datum) => barPaint(d, t).stroke, scale: null },
                             // Left/right ports are completely free of resize handles.
                             ports: { value: { out: 'right', in: 'left' }, edit: network.connect({ name: 'link', table: 'links' }) },
                         },
@@ -365,8 +365,8 @@ const build: (opts?: PhasesOptions) => ElicitSpec = defineWidget('phases', (opts
                         wrap,
                         channels: {
                             text: { field: 'label' },
-                            fill: { fn: (d: any) => barPaint(d, t).ink, scale: null },
-                            dx: { fn: (d: any) => (d.status === 'todo' ? 0 : STATUS_SPACE / 2), scale: null },
+                            fill: { fn: (d: Datum) => barPaint(d, t).ink, scale: null },
+                            dx: { fn: (d: Datum) => (d.status === 'todo' ? 0 : STATUS_SPACE / 2), scale: null },
                         },
                     }),
                 ],
@@ -386,14 +386,14 @@ const build: (opts?: PhasesOptions) => ElicitSpec = defineWidget('phases', (opts
             const domain = cx.scale && typeof cx.scale.domain === 'function' ? cx.scale.domain() : [];
             if (!domain.length) return undefined;
             const phase = cx.scale.invertValue(p.x) || domain[0];
-            const used = ctx.data.map((d: any) => Number(d.order)).filter(Number.isFinite);
+            const used = ctx.data.map((d: Datum) => Number(d.order)).filter(Number.isFinite);
             const lastUsed = Math.max(0, ...used);
             let order = Number(cy.scale.invertValue(p.y));
             if (!Number.isFinite(order) || order > lastUsed + 1) order = lastUsed + 1;
             const taken = used.includes(order);
-            const moved = ctx.data.map((d: any) => (taken && Number(d.order) >= order ? { ...d, order: Number(d.order) + 1 } : d));
+            const moved = ctx.data.map((d: Datum) => (taken && Number(d.order) >= order ? { ...d, order: Number(d.order) + 1 } : d));
             const above = [...ctx.data].filter((d) => Number(d.order) < order).sort((a, b) => b.order - a.order)[0];
-            const ids = new Set(ctx.data.map((d: any) => d.id));
+            const ids = new Set(ctx.data.map((d: Datum) => d.id));
             let n = ctx.data.length + 1;
             while (ids.has(`task-${n}`)) n++;
             return [...moved, {
@@ -438,7 +438,7 @@ function phasesUi(chart: Chart): UiPart[] {
         ui.contextMenu({
             items: ({ view }: any) => {
                 const row = rowOf(view, 'tasks');
-                const sections = [...new Set((chart.getData() as any).tasks.map((d: any) => d.section).filter(Boolean))];
+                const sections = [...new Set((chart.getData() as any).tasks.map((d: Datum) => d.section).filter(Boolean))];
                 return [
                     { label: 'Add a task here', icon: 'plus', on: 'plane', onSelect: here('addTask') },
                     ...(row ? [

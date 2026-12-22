@@ -3,6 +3,7 @@
 // pad that takes the pointer for the chart.
 import { paintedBox } from './draw.ts';
 import type { CanvasOverlay } from './overlay.ts';
+import type { FeatureNode, RenderContext } from '../../types.ts';
 
 // The most the drawing may pass each edge, in px.
 const MAX_SPILL = 1000;
@@ -33,8 +34,8 @@ export class CanvasSpill {
      *   draw a view of the chart, in chart px, on a canvas
      */
     draw(
-        context: any,
-        children: any[],
+        context: RenderContext,
+        children: FeatureNode[],
         paint: (canvas: HTMLCanvasElement, view: { x: number, y: number, width: number, height: number }) => void,
     ) {
         const { width, height, margins, clip } = context;

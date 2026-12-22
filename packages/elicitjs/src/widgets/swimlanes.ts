@@ -18,10 +18,10 @@ import { resolveTheme } from '../core/theme.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, slug, uniqueIds } from './shared.ts';
 import { COLORS, DIAGRAM, colorName, colorChannels, colorPaint, tintsFor, inkChannel } from './palette.ts';
-import type { Chart, ElicitSpec, SwimlanesOptions, UiPart } from '../types.ts';
+import type { Chart, Datum, ElicitSpec, SwimlanesOptions, UiPart } from '../types.ts';
 
 const KINDS = ['step', 'decision', 'terminal'];
-const is = (kind: string) => (d: any) => d.kind === kind;
+const is = (kind: string) => (d: Datum) => d.kind === kind;
 
 /** A step's box, and the room between two steps along the flow, in px. */
 const STEP = { padding: 9, minWidth: 96, maxWidth: 120, fontSize: 11 };

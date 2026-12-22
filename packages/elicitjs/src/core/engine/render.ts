@@ -9,15 +9,19 @@ import { buildPass } from './render/build.ts';
 import { ghostPass } from './render/ghost.ts';
 import { pointerPass, guidePass } from './render/guides.ts';
 import { statePass } from './render/state.ts';
-import type { ChartSpec, Constraint, Edit, FieldSchema, Look, NodeBoxRule, SchemaSpec } from '../../types.ts';
+import type {
+    ChartSpec, Constraint, Datum, Edit, FeatureNode, FieldSchema, GestureEvent, Look, NodeBoxRule,
+    SchemaSpec, Theme,
+} from '../../types.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction } from './types.ts';
 
 export type RenderDeps = {
     features: any[];
     featureById: Map<string, any>;
-    ui: any;
+    ui: Interaction;
     spec: ChartSpec;
-    theme: any;
+    theme: Theme;
     effects: any;
     renderer: any;
     looks: Look[];
@@ -47,27 +51,27 @@ export type RenderDeps = {
     layoutTables: string[];
     boxHosts: any[];
     boxHostsOf: (table: string) => any[];
-    tableOf: (feature: any) => any[];
+    tableOf: (feature: Feature) => any[];
     /** a row as `getData()` counts it, as the engine does */
     rowIndexOf: (table: string, index: number) => number;
-    targetTableOf: (feature: any, edit: Edit) => string;
+    targetTableOf: (feature: Feature, edit: Edit) => string;
     primaryRows: () => any[];
-    isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null;
+    isLockedIn: (name: string) => ((d: Datum, i: number) => boolean) | null;
     constraintsIn: (table: string) => Constraint[];
     nodeBoxRule: () => NodeBoxRule | null;
-    nodePortsRule: ((row: any, i: number, rows: any[]) => Record<string, string> | null) | null;
+    nodePortsRule: ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null;
     /** which rows may hold others, in a chart that draws containers */
-    mayHold: ((row: any, i: number, rows: any[]) => boolean) | null;
+    mayHold: ((row: Datum, i: number, rows: Datum[]) => boolean) | null;
     /** settle at render time when this chart may (engine/nodes.ts) */
     settleOwn: () => boolean;
     /** that settle changed the rows: redraw the other charts */
     layoutMoved: () => void;
     /** a frame was drawn: tell the chart's `render` listeners */
     rendered: () => void;
-    settledNodes: (from: Record<string, any[]>, before: any[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[];
+    settledNodes: (from: Record<string, any[]>, before: Datum[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[];
     heldStill: () => Set<number> | null;
     inFlight: () => number[] | null;
-    activeEdits: (feature: any) => Edit[];
+    activeEdits: (feature: Feature) => Edit[];
     fold: ReturnType<typeof import('./fold.ts').createFold>;
     getStage: () => number;
     selectionIn: (table: string) => Set<number>;
@@ -79,11 +83,11 @@ export type RenderDeps = {
     hoverLink: () => true | false | 'receive';
     /** does a hover light its row in every mark over the table? */
     hoverWide: () => boolean;
-    portAvailable: (feature: any, node: any, geoCache?: Map<any, any> | null) => boolean;
+    portAvailable: (feature: Feature, node: FeatureNode, geoCache?: Map<any, any> | null) => boolean;
     handleKey: (node: any) => string;
     clipNow: () => any;
-    visibleAt: (nodes: any[], x: number, y: number) => any[];
-    handleEvent: (event: any) => any;
+    visibleAt: (nodes: FeatureNode[], x: number, y: number) => any[];
+    handleEvent: (event: GestureEvent) => any;
     /** ms an eased change takes to settle; 0 for none */
     motionDuration: number;
 };
@@ -100,7 +104,7 @@ export type PassContext = RenderDeps & {
   nodeMotion: ReturnType<typeof createNodeMotion>,
   layoutTracks: Map<string, any>,
   layoutSigs: Map<string, string>,
-  strokeMemos: Map<string, { key: any[], rows: any[] }>,
+  strokeMemos: Map<string, { key: any[], rows: Datum[] }>,
 };
 
 /** The font family an attached element inherits from the page, or null. */
@@ -120,7 +124,7 @@ export function createRender(chart: ChartState, deps: RenderDeps) {
     const {
         features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, dims, schemaSpec, tracksPointer, featureNodes, hasLayout, layoutTables, layoutMoved, activeEdits, handleKey, clipNow, motionDuration, rendered,
     } = deps;
-    const handleEvent = (event: any) => deps.handleEvent(event);
+    const handleEvent = (event: GestureEvent) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
     const container = document.createElement('div');
     if (typeof spec.id === 'string' && spec.id.trim()) container.dataset.elicitChart = spec.id.trim();
@@ -197,7 +201,7 @@ export function createRender(chart: ChartState, deps: RenderDeps) {
         frame = 0;
     };
     /** The stroke's settled rows per table, kept between frames while nothing they read changed (render/live.ts). */
-    const strokeMemos: Map<string, { key: any[], rows: any[] }> = new Map();
+    const strokeMemos: Map<string, { key: any[], rows: Datum[] }> = new Map();
 
     const ctx: PassContext = { ...deps, chart, scene, motion, fade, nodeMotion, layoutTracks, layoutSigs, strokeMemos };
 

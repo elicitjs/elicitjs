@@ -4,7 +4,7 @@
 // them: a link to a hidden row is drawn to it. Pure data: no scales, no pixels.
 
 import { treeOf, nestingOf } from './hierarchy.ts';
-import type { SchemaSpec } from '../types.ts';
+import type { Datum, SchemaSpec } from '../types.ts';
 
 export type FoldState = {
     /** shown rows that are folded */
@@ -21,7 +21,7 @@ export type FoldState = {
 export function foldOf(
     spec: SchemaSpec,
     tables: Record<string, any[]>,
-    isFolded: (row: any, i: number, rows: any[]) => boolean,
+    isFolded: (row: Datum, i: number, rows: Datum[]) => boolean,
 ): FoldState | null {
     const nesting = nestingOf(spec);
     if (!nesting) return null;
@@ -45,7 +45,7 @@ export function foldOf(
 
 export type FoldedLinks = {
     /** the links as drawn: an end on a hidden row names its stand-in */
-    rows: any[];
+    rows: Datum[];
     /** links not drawn: inside one folded node, or merged into another */
     hidden: Set<number>;
     /** a drawn link -> how many links it stands for, when more than one */
@@ -66,7 +66,7 @@ export type FoldedLinks = {
 export function foldLinks(
     links: any[],
     ends: { source: string, target: string },
-    nodes: any[],
+    nodes: Datum[],
     key: string,
     state: FoldState,
     unordered: boolean = false,
@@ -78,7 +78,7 @@ export function foldLinks(
         const holder = i === undefined ? undefined : state.standIn.get(i);
         return holder === undefined ? k : nodes[holder][key];
     };
-    const pairOf = (s: any, t: any) => (unordered && String(s) > String(t) ? `${t}\0${s}` : `${s}\0${t}`);
+    const pairOf = (s: unknown, t: unknown) => (unordered && String(s) > String(t) ? `${t}\0${s}` : `${s}\0${t}`);
 
     const rows = links.slice();
     const hidden: Set<number> = new Set();

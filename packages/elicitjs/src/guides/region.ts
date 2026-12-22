@@ -8,7 +8,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.ts';
 
 import { resolveGuideOptions, warnUnknownGuideOptions, placeable, guideLabelSize } from './shared.ts';
 import { isBand, bandStartOf, bandwidthOf } from '../core/scales.ts';
-import type { FeatureNode, Guide } from '../types.ts';
+import type { FeatureNode, Guide, Scale } from '../types.ts';
 
 /**
  * @param options
@@ -53,7 +53,7 @@ export function region(options: { x?: any, y?: any, fill?: any, opacity?: any, s
              * On a band scale it runs from the first band's start to the last
              * band's end, so the named categories are covered whole.
              */
-            const span = (axis: 'x' | 'y', scale: any, pair: any[]): [number, number] | null => {
+            const span = (axis: 'x' | 'y', scale: Scale, pair: any[]): [number, number] | null => {
                 if (!placeable('region', axis, scale, pair[0]) || !placeable('region', axis, scale, pair[1])) return null;
                 if (isBand(scale)) {
                     const a = bandStartOf(scale, pair[0]);

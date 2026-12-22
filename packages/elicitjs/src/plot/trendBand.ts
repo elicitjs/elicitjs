@@ -31,7 +31,7 @@ import {
     handleAt, edgeOf, dataX, bends, GRIPS
 } from './trendGeometry.ts';
 import { checkOneOf } from '../edit/shared.ts';
-import type { FeatureNode, Mark, ScaleMap, TrendBandOptions } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap, TrendBandOptions } from '../types.ts';
 
 const RENDERS = ['region', 'gradient', 'samples'];
 
@@ -75,7 +75,7 @@ export function trendBand(options: TrendBandOptions = {}): Mark {
         ...positionalKeys(channels),
         // build() bails to [] without both continuous axes; this says why.
         requires: trendRequires(),
-        build(currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
+        build(currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] {
             if (!scales.x || !scales.y) return [];
             // Read at build time: a composite merges edits into a part after the factory runs.
             const { handles, rowHandle } = handleRule(handlesOpt, { edits: (this && this.edits) || edits, channels });
@@ -89,7 +89,7 @@ export function trendBand(options: TrendBandOptions = {}): Mark {
             const bandDefaults = markDefaults(scales, 'trendBand',
                 { fill: bandInk, stroke: bandInk, fillOpacity: 0.18, strokeOpacity: 0.15 });
 
-            currentData.forEach((d: any, i: number) => {
+            currentData.forEach((d: Datum, i: number) => {
                 // No intercept or slope: no line, so no band about it.
                 if (missingValue(channels, 'intercept', d) || missingValue(channels, 'slope', d)) return;
                 const params = readParams(d, channels, scales, i, currentData);

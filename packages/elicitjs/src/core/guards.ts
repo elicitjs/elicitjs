@@ -12,12 +12,13 @@ import { isDatasetCreator, trendUnseeded, resolveChannels } from '../edit/route.
 import { warn, warningsEnabled, joinPath } from './dev.ts';
 import { warnOptionValues } from './optionValues.ts';
 import type { Edit, ScaleMap } from '../types.ts';
+import type { Feature } from './engine/types.ts';
 
 /**
  * How a mark is named in a dev message: the author's id, else the factory name
  * (`type`), else an anonymous form.
  */
-export function markLabel(feature: any): string {
+export function markLabel(feature: Feature): string {
     if (!feature) return '(unknown mark)';
     // An engine-assigned id (`autoId`) is just a position, so prefer the factory name.
     if (feature.id && !feature.autoId) return `"${feature.id}"`;
@@ -28,7 +29,7 @@ export function markLabel(feature: any): string {
 // Each edit scope names the mark capability it needs. A mismatch is a silent no-op
 // (the `when` gate never fires), so warn once per feature+edit. A new mark family
 // adds a row here.
-export const SCOPE_CAPABILITY: Record<NonNullable<Edit['scope']>, { flag?: string, test?: (f: any) => boolean, expects: string }> = {
+export const SCOPE_CAPABILITY: Record<NonNullable<Edit['scope']>, { flag?: string, test?: (f: Feature) => boolean, expects: string }> = {
     line: { flag: 'supportsSeries', expects: 'a line mark (line/area)' },
     geo: { flag: 'supportsGeo', expects: 'a geo* mark (geoPoint, geoLine, …)' },
     stack: { flag: 'supportsStack', expects: 'a stacked mark (bar with a `stack` channel, or arc/donut)' },
@@ -40,7 +41,7 @@ export const SCOPE_CAPABILITY: Record<NonNullable<Edit['scope']>, { flag?: strin
     legend: { flag: 'isLegend', expects: 'a legend element' },
     // Not a flag: any element that `views` a scale (axis, grid, legend) can take a
     // domain edit.
-    scale: { test: (f: any) => f.views === 'scale', expects: 'an axis or legend element' },
+    scale: { test: (f: Feature) => f.views === 'scale', expects: 'an axis or legend element' },
 };
 
 // What a scale `kind` satisfies. A mark declares the capability it needs, never a
@@ -56,7 +57,7 @@ const KIND_SATISFIES: Record<string, (kind: string) => boolean> = {
  * A mark that needs something from a scale says so (`Mark.requires`); report the
  * mismatch instead of letting the mark degrade silently with fallback geometry.
  */
-export function warnScaleRequirements(feature: any, scales: ScaleMap) {
+export function warnScaleRequirements(feature: Feature, scales: ScaleMap) {
     const reqs = feature && feature.requires;
     if (!Array.isArray(reqs)) return;
     for (const req of reqs) {
@@ -92,7 +93,7 @@ export function warnScaleRequirements(feature: any, scales: ScaleMap) {
  * A picture channel (`image`, `src`) on a mark that does not read it would be
  * dropped. A mark that draws one lists it in `rawChannels`.
  */
-export function warnImageSupport(feature: any) {
+export function warnImageSupport(feature: Feature) {
     if (!feature || !feature.channels) return;
     const reads = new Set(feature.rawChannels || []);
     if (feature.channels.image && !reads.has('image')) {
@@ -117,7 +118,7 @@ export function warnImageSupport(feature: any) {
  * other mark they would be dropped. A glyph part that only took them from its glyph
  * is left to the glyph (`composite`), which stamps it `trickled`.
  */
-export function warnOffsetSupport(feature: any) {
+export function warnOffsetSupport(feature: Feature) {
     if (!feature || !feature.channels) return;
     const reads = new Set(feature.rawChannels || []);
     const inherited = new Set(feature.trickled || []);
@@ -132,7 +133,7 @@ export function warnOffsetSupport(feature: any) {
     }
 }
 
-export function warnScopeMismatch(feature: any, edits: Edit[]) {
+export function warnScopeMismatch(feature: Feature, edits: Edit[]) {
     for (const e of edits) {
         if (!e.scope) continue;
         const cap = SCOPE_CAPABILITY[e.scope];
@@ -150,7 +151,7 @@ export function warnScopeMismatch(feature: any, edits: Edit[]) {
  * A projection chart replaces x/y placement for geo marks. Mixing ordinary
  * cartesian x/y channels on the same chart is unsupported in v1.
  */
-export function warnProjectionCartesianMix(features: any[], scales: ScaleMap) {
+export function warnProjectionCartesianMix(features: Feature[], scales: ScaleMap) {
     if (!(scales as any).projection) return;
     const offenders = features.filter((f) => {
         if (f.supportsGeo || f.views === 'scale') return false;
@@ -170,9 +171,9 @@ export function warnProjectionCartesianMix(features: any[], scales: ScaleMap) {
 // same table each declaring `create()` append twice per click. Grouped by the table
 // each edit writes: marks over different tables are not duplicates.
 export function warnDuplicatePlaneEdits(
-    features: any[],
-    editsOf: (f: any) => Edit[],
-    tableOfEdit: (f: any, e: Edit) => string,
+    features: Feature[],
+    editsOf: (f: Feature) => Edit[],
+    tableOfEdit: (f: Feature, e: Edit) => string,
 ) {
     const byTable: Record<string, any[]> = {};
     for (const f of features) {
@@ -207,10 +208,10 @@ export function warnDuplicatePlaneEdits(
 // several rows and nothing selected a click writes nothing, which is normally a
 // waiting state. It is a bug only when nothing can ever arm it: no `row`, several
 // rows, and no mark over that table with a selection edit.
-export function warnUnreachableLegendRow(features: any[], editsOf: (f: any) => Edit[], rowsOf: (f: any) => any[]) {
+export function warnUnreachableLegendRow(features: Feature[], editsOf: (f: Feature) => Edit[], rowsOf: (f: Feature) => any[]) {
     // Only an edit that writes a row needs one. Domain and selection edits (those
     // with a `target`) are armed by the scale alone.
-    const picks = (f: any) => editsOf(f).filter((e) => !e.target);
+    const picks = (f: Feature) => editsOf(f).filter((e) => !e.target);
     const legends = features.filter((f) => f && f.isLegend && picks(f).length && f.row == null);
     if (!legends.length) return;
     const canSelect = new Set(
@@ -235,7 +236,7 @@ export function warnUnreachableLegendRow(features: any[], editsOf: (f: any) => E
  * it there. On a mark with no drag edit of its own the node never leaves its spot,
  * so the pointer is the only thing that moves and the drop reads as a teleport.
  */
-export function warnNestAlone(feature: any, edits: Edit[]): void {
+export function warnNestAlone(feature: Feature, edits: Edit[]): void {
     const setsDrag = ['sets.assign', 'sets.join', 'sets.leave'];
     if (edits.some(e => e.type === 'hierarchy.nest') && !edits.some(e => e.type !== 'hierarchy.nest' && e.gesture === 'drag')) {
         warn(
@@ -261,7 +262,7 @@ export function warnNestAlone(feature: any, edits: Edit[]): void {
 // under the pointer, so connect sees a release on itself and does nothing. The fix
 // is `when`: `move({ when: when.noShift })` beside `connect({ when: when.shift })`.
 // A commit-gesture connect answers no pointer, so no drag reaches it.
-export function warnConnectConflict(feature: any, edits: Edit[]) {
+export function warnConnectConflict(feature: Feature, edits: Edit[]) {
     const connects = edits.filter(e => e.type === 'network.connect' && !e.when && e.gesture !== 'commit');
     if (!connects.length) return;
     const rivals = edits.filter(e =>
@@ -285,7 +286,7 @@ export function warnConnectConflict(feature: any, edits: Edit[]) {
  * creator's channels as a field, or on one whose positional channels cannot invert.
  * @param fields the mark's table's schema fields
  */
-export function warnCreateOnNonMark(feature: any, edits: Edit[], scales: ScaleMap, fields?: Record<string, any>) {
+export function warnCreateOnNonMark(feature: Feature, edits: Edit[], scales: ScaleMap, fields?: Record<string, any>) {
     for (const e of edits) {
         if (!isDatasetCreator(e)) continue;
         const key = `${markLabel(feature)}:nomark:${e.type}`;
@@ -382,7 +383,7 @@ export function warnCreateEmptyExtent(feature: any, edits: Edit[], schema: Recor
  * An edit whose `pick` names no registered driver is silently dead (a typo, or a
  * custom driver never registered). Report once per feature+pick.
  */
-export function warnUnclaimedPick(feature: any, edits: Edit[]) {
+export function warnUnclaimedPick(feature: Feature, edits: Edit[]) {
     for (const e of edits) {
         if (!e.pick || e.pick === 'direct') continue;
         if (driverFor(e)) continue;
@@ -400,7 +401,7 @@ export function warnUnclaimedPick(feature: any, edits: Edit[]) {
  * keys its vocabulary did not account for; the driver's declared `options` are
  * subtracted before reporting.
  */
-export function warnUnknownEditOptions(feature: any, edits: Edit[]) {
+export function warnUnknownEditOptions(feature: Feature, edits: Edit[]) {
     for (const e of edits) {
         const keys = (e as any)[UNVERIFIED];
         if (!keys || !keys.length) continue;
@@ -449,7 +450,7 @@ export function describe(v: any): string {
  * alive. Reports per dead channel, so a live x does not hide a dead y.
  * Creators are covered by `warnCreateOnNonMark`.
  */
-export function warnDeadEditChannels(feature: any, edits: Edit[], scales: ScaleMap) {
+export function warnDeadEditChannels(feature: Feature, edits: Edit[], scales: ScaleMap) {
     const markChannels = feature.channels || {};
     for (const e of edits) {
         // Only an edit that runs the pointer back through a scale can die here;
@@ -541,7 +542,7 @@ export function warnMissingEditChannels(feature: any, edits: Edit[]) {
  * finds nothing and the chart reads as inert. `handles: 'hit'` is the spelling
  * for invisible-but-targetable.
  */
-export function warnHiddenHandles(feature: any, edits: Edit[]) {
+export function warnHiddenHandles(feature: Feature, edits: Edit[]) {
     if (feature.handles !== false) return;
     if (!needsPlaneOnTop(edits)) return;
     const types = [...new Set(edits.filter((e) => e.pick !== 'direct' && e.pick !== 'plane').map((e) => e.type))];
@@ -696,7 +697,7 @@ export function warnRendererSupport(
  * does nothing, so say so once per mark.
  * @param edit the mark's `inline` edit
  */
-export function warnNoTextEditor(feature: any, edit: Edit, renderer: any): void {
+export function warnNoTextEditor(feature: Feature, edit: Edit, renderer: any): void {
     if (renderer && renderer.supports && renderer.supports.textEditor) return;
     warn(
         'renderer-unsupported', `${markLabel(feature)}:renderer:textEditor`,

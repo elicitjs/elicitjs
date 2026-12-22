@@ -10,10 +10,11 @@ import { containerAt, nestedRows } from '../../edit/hierarchy.ts';
 import { containersAt, setMembershipRows } from '../../edit/sets.ts';
 import { warn } from '../dev.ts';
 import type {
-    Actor, Constraint, DomainEditResult, Edit, EditResult, NodeBoxRule, ProjectionContext, ScaleMap,
-    SchemaSpec,
+    Actor, Constraint, Datum, DomainEditResult, Edit, EditResult, FeatureNode, GestureEvent,
+    NodeBoxRule, ProjectionContext, ScaleMap, SchemaSpec, Session,
 } from '../../types.ts';
 import type { ChartState } from './state.ts';
+import type { Feature, Interaction } from './types.ts';
 
 /**
  * Runs an edit from gesture to commit. `editContext` builds apply()'s ctx,
@@ -26,31 +27,31 @@ export function createCompute(
     deps: {
   schemaSpec: SchemaSpec,
   seedSchemaSpec: SchemaSpec,
-  ui: any,
+  ui: Interaction,
   featureNodes: Record<string, any[]>,
   hierarchyNodes: string | null,
   setsNodes?: string | null,
   layoutTables: string[],
   layoutTableFor: (table: string) => string | null,
   boxHosts: any[],
-  fitAxesAt: (table: string, row: any, i: number, rows: any[]) => { x: boolean, y: boolean },
-  markContainsGate: ((nestRows: any[], nodeRows: any[]) => boolean) | null,
+  fitAxesAt: (table: string, row: Datum, i: number, rows: Datum[]) => { x: boolean, y: boolean },
+  markContainsGate: ((nestRows: Datum[], nodeRows: Datum[]) => boolean) | null,
   contained: boolean,
   setsContained?: boolean,
-  tableOf: (feature: any) => any[],
-  targetTableOf: (feature: any, edit: Edit) => string,
-  isLockedIn: (name: string, actor?: Actor) => ((d: any, i: number) => boolean) | null,
-  checkRows: (table: string, rows: any[], context?: any, extra?: Constraint[]) => any[] | null,
+  tableOf: (feature: Feature) => any[],
+  targetTableOf: (feature: Feature, edit: Edit) => string,
+  isLockedIn: (name: string, actor?: Actor) => ((d: Datum, i: number) => boolean) | null,
+  checkRows: (table: string, rows: Datum[], context?: any, extra?: Constraint[]) => any[] | null,
   activeActor?: () => Actor | undefined,
   nodeBoxRule: () => NodeBoxRule | null,
-  nodePortsRule: ((row: any, i: number, rows: any[]) => Record<string, string> | null) | null,
-  containsRule: ((row: any, i: number, rows: any[]) => boolean) | null,
-  setsContainsRule?: ((row: any, i: number, rows: any[]) => boolean) | null,
+  nodePortsRule: ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null,
+  containsRule: ((row: Datum, i: number, rows: Datum[]) => boolean) | null,
+  setsContainsRule?: ((row: Datum, i: number, rows: Datum[]) => boolean) | null,
   channelsDrawing: (name: string) => Record<string, any> | null,
-  settleNodes: (before?: any[] | null, frozen?: Set<number> | null, dodge?: any, table?: string | null) => void,
-  settledNodes: (from: Record<string, any[]>, before: any[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
+  settleNodes: (before?: Datum[] | null, frozen?: Set<number> | null, dodge?: any, table?: string | null) => void,
+  settledNodes: (from: Record<string, any[]>, before: Datum[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
   heldStill: () => Set<number> | null,
-  activeEdits: (feature: any) => Edit[],
+  activeEdits: (feature: Feature) => Edit[],
   fold?: ReturnType<typeof import('./fold.ts').createFold>,
   selectionPrimary: () => number | null,
   selectionList?: (table?: string) => number[],
@@ -85,11 +86,11 @@ export function createCompute(
      * @param node the node a direct-pick gesture landed on, if any
      * @param index the datum, for a gesture that carries no node
      */
-    const frameScalesFor = (feature: any, node: any, index?: number | null): ScaleMap | null => {
+    const frameScalesFor = (feature: Feature, node: FeatureNode | null | undefined, index?: number | null): ScaleMap | null => {
         let framed = node && node.frame ? node : null;
         if (!framed && index != null && feature) {
             framed = (featureNodes[feature.id] || []).find(
-                (n: any) => n && n.index === index && n.frame
+                (n: FeatureNode) => n && n.index === index && n.frame
             ) || null;
         }
         return framed ? { ...chart.scales, ...framed.frame } : null;
@@ -105,14 +106,14 @@ export function createCompute(
      * @param nodeGeo shared nodeGeometry cache within a probe
      */
     const editContext = (
-        feature: any,
+        feature: Feature,
         edit: Edit,
-        event: any,
+        event: GestureEvent,
         index: number | null,
         preview: boolean = false,
         sessionOverride: any = undefined,
         nodeGeo: Map<any, any> | null = null,
-    ): { ctx: any, targetTable: string, currentData: any[], resolved: any[], derivedOnly: boolean } => {
+    ): { ctx: any, targetTable: string, currentData: Datum[], resolved: any[], derivedOnly: boolean } => {
         // The touched table and the written table differ for a cross-table edit
         // (`connect` sits on a node mark but writes a link row).
         const sourceRows = tableOf(feature);
@@ -125,7 +126,7 @@ export function createCompute(
         // edit (pan) reads the live ones.
         const held = ui.strokeScales && edit.target !== 'domain' && !event.editName && !event.nudge
             && (event.type === 'drag' || event.type === 'dragend');
-        const editScales = frameScalesFor(feature, event.node, index) || (held ? ui.strokeScales : chart.scales);
+        const editScales = frameScalesFor(feature, event.node, index) || (held ? ui.strokeScales! : chart.scales);
         let resolved = resolveChannels(edit.channels, markChannels, editScales, feature);
         let derivedOnly = false;
         // A container's fitted size is derived from its contents, so drop those
@@ -216,11 +217,11 @@ export function createCompute(
 
     // Did external control name this edit (`event.editName`)? `when` arbitrates
     // between pointer gestures, so a named edit is not asked.
-    const addressed = (edit: Edit, event: any) => !!event && addressedEdit(edit, event.editName);
+    const addressed = (edit: Edit, event: GestureEvent) => !!event && addressedEdit(edit, event.editName);
 
     // Does this edit's structural `accepts` and author `when` accept the gesture?
     // Asked before a plane gesture reaches the drivers, so a declined edit never consumes it.
-    const arbitrates = (feature: any, edit: Edit, event: any): boolean => {
+    const arbitrates = (feature: Feature, edit: Edit, event: GestureEvent): boolean => {
         if ((!edit.accepts && !edit.when) || addressed(edit, event)) return true;
         // A gesture on a mark is asked about that mark's row.
         const index = event && event.node && event.node.index != null ? event.node.index : null;
@@ -230,7 +231,7 @@ export function createCompute(
     };
 
     const computeEdit = (
-        feature: any,
+        feature: Feature,
         edit: Edit,
         event: any,
         index: number | null,
@@ -252,7 +253,7 @@ export function createCompute(
         if (result === undefined) return null;
 
         // The touched datum in the proposed rows, read from the declared cardinality.
-        const activeIndexOf = (rows: any[]): number | null => (edit.cardinality === 'append' ? rows.length - 1
+        const activeIndexOf = (rows: Datum[]): number | null => (edit.cardinality === 'append' ? rows.length - 1
             : edit.cardinality === 'delete' ? null
                 : (index as number | null));
 
@@ -264,7 +265,7 @@ export function createCompute(
          * @returns the repaired rows, or null if rejected
          */
         const runInvariants = (
-            rows: any[],
+            rows: Datum[],
             forTable: string = targetTable,
             tablesOverlay: Record<string, any[]> | undefined = undefined,
         ): any[] | null => {
@@ -364,7 +365,7 @@ export function createCompute(
      * A node row an edit just appended at a point inside set container(s): joins
      * every enclosing set under the sets table's invariants.
      */
-    const joinedSets = (edit: Edit, event: any, table: string, rows: any[]): any[] | null => {
+    const joinedSets = (edit: Edit, event: GestureEvent, table: string, rows: Datum[]): any[] | null => {
         if (!setsContained || !setsSpec || table !== setsNodes || edit.cardinality !== 'append') return null;
         if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return null;
         const nodeBox = foldedBoxes(nodeBoxRule());
@@ -394,7 +395,7 @@ export function createCompute(
      * @param table the table the edit wrote
      * @param rows its rows, the new one last
      */
-    const joinedNesting = (edit: Edit, event: any, table: string, rows: any[]): any[] | null => {
+    const joinedNesting = (edit: Edit, event: GestureEvent, table: string, rows: Datum[]): any[] | null => {
         if (!contained || !nesting || table !== hierarchyNodes || edit.cardinality !== 'append') return null;
         if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return null;
         const nodeBox = foldedBoxes(nodeBoxRule());
@@ -414,7 +415,7 @@ export function createCompute(
     };
 
     // Commits an edit's proposal and notifies. Returns whether data changed.
-    const runEdit = (feature: any, edit: Edit, event: any, index: number | null): boolean => {
+    const runEdit = (feature: Feature, edit: Edit, event: GestureEvent, index: number | null): boolean => {
         const proposed = computeEdit(feature, edit, event, index);
         if (!proposed) return false;
         if (event.feedback) event.feedback.accepted = true;
@@ -560,9 +561,9 @@ export function createCompute(
      *   waits for the commit, so the nodes don't jump on every keystroke.
      */
     const previewEdit = (
-        feature: any,
+        feature: Feature,
         edit: Edit,
-        event: any,
+        event: GestureEvent,
         index: number | null,
         live: boolean = false,
     ): boolean => {
@@ -650,11 +651,11 @@ export function createCompute(
      *   edit declares no targets
      */
     const reachableKeys = (
-        feature: any,
+        feature: Feature,
         edit: Edit,
         index: number | null,
-        node: any,
-        session?: any,
+        node: FeatureNode | null | undefined,
+        session?: Session,
         editName?: string,
         any: boolean = false,
         geoCache: Map<any, any> | null = null,
@@ -705,7 +706,7 @@ export function createCompute(
     // click, or a commit that writes no channel. A value edit, a drag and a typed
     // edit are not asked: they need a value or a pointer to say. A trial commit
     // (apply and invariants) as a preview, so the edit says nothing.
-    const stepFires = (feature: any, edit: Edit, node: any): boolean => {
+    const stepFires = (feature: Feature, edit: Edit, node: FeatureNode): boolean => {
         if (edit.pick !== 'direct' || edit.inline || !node || node.index == null) return true;
         if (!['click', 'dblclick', 'commit'].includes(edit.gesture)) return true;
         if (edit.gesture === 'commit' && resolveChannels(edit.channels, feature.channels || {}, chart.scales, feature).length) return true;
@@ -722,7 +723,7 @@ export function createCompute(
         return ok;
     };
 
-    const portAvailable = (feature: any, node: any, geoCache: Map<any, any> | null = null): boolean => {
+    const portAvailable = (feature: Feature, node: any, geoCache: Map<any, any> | null = null): boolean => {
         freshTables();
         const key = `${feature.id}\u0000${node.index}\u0000${node.side}`;
         const hit = availCache.get(key);

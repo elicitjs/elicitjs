@@ -8,8 +8,9 @@
 import { nearestMark, pickThreshold, edgeInsetOf } from '../pick.ts';
 import { encodeChannel } from '../../plot/mark.ts';
 import { axisOf } from '../../core/encoding.ts';
-import type { Edit, ScaleMap } from '../../types.ts';
+import type { Datum, Edit, ScaleMap } from '../../types.ts';
 import type { Driver } from './index.ts';
+import type { Feature } from '../../core/engine/types.ts';
 
 /**
  * Classify a grab against the mark's current span: near the low edge, near the
@@ -17,9 +18,9 @@ import type { Driver } from './index.ts';
  * from pixels since x1 may hold the larger value after a crossover.
  */
 function classifyZone(
-    feature: any,
+    feature: Feature,
     scales: ScaleMap,
-    datum: any,
+    datum: Datum,
     channelNames: string[],
     px: number,
     py: number,
@@ -54,7 +55,7 @@ export function brushDrag(
     session: any,
     event: { x: number, y: number },
     edit: Edit,
-    runEdit: (edit: any, index: number) => any,
+    runEdit: (edit: Edit, index: number) => any,
 ) {
     const info = session.get();
     if (!info) return;
@@ -67,7 +68,7 @@ export function brushDrag(
  * Dragend tick: run the edit once with the zone forced to 'canonicalize', then
  * release the row. Returns the session info, for a driver with more to reset.
  */
-export function brushRelease(session: any, edit: Edit, runEdit: (edit: any, index: number) => any): any | null {
+export function brushRelease(session: any, edit: Edit, runEdit: (edit: Edit, index: number) => any): any | null {
     const info = session.get();
     if (!info) return null;
     if (info.activeIndex != null && info.zone) {

@@ -15,13 +15,13 @@ import { valueDomain } from '../core/schema.ts';
 import { warnUnknownKeys } from '../core/dev.ts';
 import { CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
 import { warnOptionValues } from '../core/optionValues.ts';
-import type { Constraint, ConstraintContext, ConstraintSpec } from '../types.ts';
+import type { Constraint, ConstraintContext, ConstraintSpec, Datum, ScaleMap } from '../types.ts';
 
 /**
  * The limit on a field's values, from the scale of the channel that encodes it:
  * its `limit` under a zoom (the declared domain), else its domain.
  */
-function domainOfField(field: string | undefined, scales: any, markChannels: any): number[] | undefined {
+function domainOfField(field: string | undefined, scales: ScaleMap, markChannels: any): number[] | undefined {
   if (!field || !scales || !markChannels) return undefined;
   for (const key of Object.keys(markChannels)) {
     const spec = markChannels[key];
@@ -100,7 +100,7 @@ export function changedCells(ctx: ConstraintContext): { i: number, field: string
 /** Normalize a constraint spec into the descriptor (the counterpart of `makeEdit`). */
 function makeConstraint(spec: { type: string, field?: string | string[], options?: Record<string, any>,
   table?: string, guide?: (ctx: any) => any[], audit?: (ctx: ConstraintContext) => number[],
-  holds?: (row: any, i: number, rows: any[]) => boolean,
+  holds?: (row: Datum, i: number, rows: Datum[]) => boolean,
   apply: (ctx: ConstraintContext) => any }): ConstraintSpec {
   return {
     type: spec.type,
@@ -123,7 +123,7 @@ export function defineConstraint(
     reducer: (ctx: ConstraintContext) => any,
     meta: { type?: string, field?: string | string[], options?: Record<string, any>,
   table?: string, guide?: (ctx: any) => any[], audit?: (ctx: ConstraintContext) => number[],
-  holds?: (row: any, i: number, rows: any[]) => boolean } = {},
+  holds?: (row: Datum, i: number, rows: Datum[]) => boolean } = {},
 ): ConstraintSpec {
   // A built-in rule has checked its own options.
   if (!meta.type || !CONSTRAINT_OPTIONS[meta.type]) warnOptionValues('constraints', 'custom', meta, CONSTRAINT_UNIVERSAL_OPTIONS, meta.type || 'custom');
@@ -138,8 +138,8 @@ export function defineConstraint(
  */
 export function applyConstraint(
     constraint: Constraint,
-    newData: any[],
-    oldData: any[],
+    newData: Datum[],
+    oldData: Datum[],
     context: any,
 ): any[] | boolean | undefined {
   if (typeof constraint === 'function') return constraint(newData, oldData, context || {});
@@ -149,7 +149,7 @@ export function applyConstraint(
   // With no `field` of its own, the rule covers every column the edit writes
   // (`context.fields`); `field` stays the first of them.
   const written = Array.isArray(context.fields) && context.fields.length
-    ? context.fields.filter((f: any) => f != null)
+    ? context.fields.filter((f: string) => f != null)
     : (context.field != null ? [context.field] : []);
   const field = own != null ? own : (context.field != null ? context.field : written[0]);
 

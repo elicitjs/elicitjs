@@ -47,7 +47,7 @@ const DEFAULT_IN = { slot: 'containers', dodge: 'all', tidy: 'all' };
 export function scopeTakes(
     layout: LayoutSpec,
     parentIndex: number | null,
-    rows: any[],
+    rows: Datum[],
     isHierarchy: boolean,
 ): boolean {
     const given = layout.options ? layout.options.in : undefined;
@@ -500,15 +500,15 @@ export type SettleOptions = {
     /** row indices whose box must hold still (the ancestors of a row in mid-drag — see the nest driver) */
     frozen?: Set<number> | null;
     /** read-only rows */
-    locked?: ((row: any, i: number) => boolean) | null;
+    locked?: ((row: Datum, i: number) => boolean) | null;
     /** container geometry (padding + fitted axes) per row */
-    containOf?: ((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null;
+    containOf?: ((row: Datum, i: number, rows: Datum[]) => { padding: Sides, fit: FitAxes } | null) | null;
     /** slot arrangement for a container's children (`parentIndex >= 0`) or roots (`parentIndex === null`) */
-    arrangeOf?: ((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null, stretch?: boolean } | null) | null;
+    arrangeOf?: ((parentIndex: number | null, rows: Datum[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: Datum, i: number, rows: Datum[]) => boolean) | null, stretch?: boolean } | null) | null;
     /** the gap a row keeps from its siblings, or null for none */
-    dodges?: ((row: any, i: number, rows: any[], parentIndex: number | null) => number | null) | null;
+    dodges?: ((row: Datum, i: number, rows: Datum[], parentIndex: number | null) => number | null) | null;
     /** each `layout.custom` pass, and the rows it may change `layout.custom` passes, run after the built-in passes */
-    custom?: { fn: (ctx: LayoutContext) => any, where: ((d: any, i: number, rows: any[]) => boolean) | null }[] | null;
+    custom?: { fn: (ctx: LayoutContext) => any, where: ((d: Datum, i: number, rows: Datum[]) => boolean) | null }[] | null;
     /** push rows apart and put slotted contents in their slots. Off mid-stroke: rows must not scatter under a carried node */
     spacing?: boolean;
     /** containers that just lost their last child: their fitted size returns to the schema `default` */
@@ -524,21 +524,21 @@ export type SettleOptions = {
     /** the `yields` rows are still being dragged, so they pass over a container instead of giving way to it */
     passing?: boolean;
     /** which rows may hold others */
-    holds?: ((row: any, i: number, rows: any[]) => boolean) | null;
+    holds?: ((row: Datum, i: number, rows: Datum[]) => boolean) | null;
     /** the space a row takes as a whole (a composite: every part, label included). Used to space rows and to fit containers round them. Omit to use the drawn box */
-    extents?: ((row: any, i: number, rows: any[]) => any) | null;
+    extents?: ((row: Datum, i: number, rows: Datum[]) => any) | null;
     /** the box a row is pushed apart by, when it differs from the space it takes (a folded node). Null for the row's own extent */
-    spaceBox?: ((i: number, rows: any[]) => any) | null;
+    spaceBox?: ((i: number, rows: Datum[]) => any) | null;
     /** whether this chart draws the dataset's sets table as containers */
     setsContained?: boolean;
     /** padding and fit axes per set container row */
-    setsContainOf?: ((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null;
+    setsContainOf?: ((row: Datum, i: number, rows: Datum[]) => { padding: Sides, fit: FitAxes } | null) | null;
     /** `layout.sets.arrange(...)` rules on this table */
     setsArrange?: LayoutSpec[] | null;
     /** the sets table name, when setsContained or setsArrange is active */
     setsTable?: string | null;
     /** the network layouts and tidy passes on this table, the links between its rows by index (`[source, target, link row]`, ends lifted to the rows `takes` picks), and the size of a link's label */
-    graph?: { layouts: LayoutSpec[], edgesOf: ((layout: LayoutSpec, tables: Record<string, any[]>, rows: any[], takes?: ((i: number) => boolean) | null) => [number, number, number][]) | null, labelOf?: ((layout: LayoutSpec, link: number, tables: Record<string, any[]>) => { w: number, h: number } | null) | null } | null;
+    graph?: { layouts: LayoutSpec[], edgesOf: ((layout: LayoutSpec, tables: Record<string, any[]>, rows: Datum[], takes?: ((i: number) => boolean) | null) => [number, number, number][]) | null, labelOf?: ((layout: LayoutSpec, link: number, tables: Record<string, any[]>) => { w: number, h: number } | null) | null } | null;
 };
 
 /**
@@ -940,7 +940,7 @@ export function settleLayout({
         box: { cx: number, cy: number, hw: number, hh: number },
         pad: Sides,
         grows: { x: boolean, y: boolean },
-        arr: { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null, stretch?: boolean },
+        arr: { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: Datum, i: number, rows: Datum[]) => boolean) | null, stretch?: boolean },
     ) => {
         const live: { k: number, cx: number, cy: number, hw: number, hh: number, round: boolean, moved: boolean, made: boolean }[] = [];
         for (const k of kids) {

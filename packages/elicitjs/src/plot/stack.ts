@@ -12,7 +12,7 @@ import { categoryOf } from './mark.ts';
 import { fieldsOf } from '../core/schema.ts';
 import { isDiscreteMeasure } from '../core/encoding.ts';
 import { warn } from '../core/dev.ts';
-import type { FieldSchema } from '../types.ts';
+import type { Datum, FieldSchema } from '../types.ts';
 
 /**
  * The field that names each part of a whole: the `stack` channel's field, or null.
@@ -63,7 +63,7 @@ export function checkStackChannel(
  * The stack field's category order: its declared schema domain, then the other
  * values in first-seen order across the data (the order an open domain takes).
  */
-export function stackOrder(data: any[], field: string, fieldSchema: FieldSchema | undefined): any[] {
+export function stackOrder(data: Datum[], field: string, fieldSchema: FieldSchema | undefined): any[] {
     const declared = fieldSchema && Array.isArray(fieldSchema.domain) ? fieldSchema.domain : [];
     const seen = new Set(declared);
     for (const d of data) if (d) seen.add(d[field]);
@@ -76,7 +76,7 @@ export function stackOrder(data: any[], field: string, fieldSchema: FieldSchema 
  * sorts last (`stackOrder` lists every value in the data). With no field, data order.
  * @param members global row indices, in data order
  */
-export function orderMembers(members: number[], data: any[], field: string | null, order: any[]): number[] {
+export function orderMembers(members: number[], data: Datum[], field: string | null, order: any[]): number[] {
     if (!field) return members;
     const rank = new Map(order.map((v, i) => [v, i]));
     const at = (gi: number) => {
@@ -99,7 +99,7 @@ export function orderMembers(members: number[], data: any[], field: string | nul
  * @returns groups, in first-seen order
  */
 export function groupByPosition(
-    data: any[],
+    data: Datum[],
     channels: Record<string, any>,
     keys: string[],
     fallbackKeys: Record<string, string | undefined> = {},
@@ -132,7 +132,7 @@ export function groupByPosition(
  */
 export function stackLayout(
     members: number[],
-    data: any[],
+    data: Datum[],
     field: string | undefined,
 ): { mags: number[], total: number, bounds: [number, number][] } {
     const mags = members.map((gi) => {

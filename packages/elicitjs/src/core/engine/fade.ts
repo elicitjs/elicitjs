@@ -6,6 +6,7 @@
 
 import { color as d3color, interpolateRgb, interpolateString } from 'd3';
 import type { Motion } from '../motion.ts';
+import type { FeatureNode } from '../../types.ts';
 
 /** A weight runs 0..SCALE, so the track's rest threshold (0.25) is a fine step. */
 const SCALE = 100;
@@ -50,7 +51,7 @@ const BLENDED = ['filter', 'opacity', 'fill', 'stroke', 'strokeWidth'];
  * layer that sets a property wins.
  */
 export function blendStyle(
-    node: any,
+    node: FeatureNode,
     layers: { props: Record<string, any>, w: number }[],
     cursor: string | null | undefined,
 ): Record<string, any> | null {
@@ -70,7 +71,7 @@ export function blendStyle(
     return any ? out : null;
 }
 
-function baseOf(node: any, key: string) {
+function baseOf(node: FeatureNode, key: string) {
     if (key === 'opacity') return node.opacity != null ? Number(node.opacity) : 1;
     if (key === 'strokeWidth') return node.strokeWidth != null ? Number(node.strokeWidth) : 1;
     if (key === 'filter') return null;

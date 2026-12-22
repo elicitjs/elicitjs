@@ -9,8 +9,9 @@ import { putAttr, putStyle, putPath, joinNodes, sceneOrder, writeAttr, writeStyl
 import { SvgGestures } from "./gestures.ts";
 import { SvgDefs } from "./defs.ts";
 import { TextEditor } from "../editor.ts";
-import type { RendererSupports } from '../../types.ts';
+import type { ClipRect, FeatureNode, RenderContext, RendererSupports, Theme } from '../../types.ts';
 import type { EditorHost } from '../editor.ts';
+import type { Drawn } from "./dom.ts";
 
 // camelCase effect property -> CSS property name. Effects are CSS properties,
 // not SVG attributes, so removing one restores the mark's own paint.
@@ -23,7 +24,7 @@ const EFFECT_CSS: [string, string][] = ELEMENT_EFFECT_PROPS.filter((k) => k !== 
 const { background: BG, marks: MARKS, guide: GUIDE, effect: EFFECT } = LAYER_PAINT;
 
 /** A path node's `d`: its own, else its points through its curve. */
-const pathD = (d: any) => d.d || lineGenerator(d.curve, d.closed)(d.points || []);
+const pathD = (d: FeatureNode) => d.d || lineGenerator(d.curve, d.closed)(d.points || []);
 
 /**
  * The joins of an inert layer, in join order: `[node type, class]`, where a
@@ -43,10 +44,10 @@ const EFFECT_JOINS = inertJoins(["circle", "rect", "ellipse", "line", "path"].ma
 // else this default) and the cursor an editable node shows. Rects, circles and
 // ellipses are hit inside whatever their fill, as the canvas hit test takes
 // them; a path is inert unless it is editable or hoverable.
-const eventsOr = (fallback: string) => (d: any) => d.pointerEvents || fallback;
+const eventsOr = (fallback: string) => (d: FeatureNode) => d.pointerEvents || fallback;
 const VISIBLE = eventsOr("visible");
 const AUTO = eventsOr("auto");
-const MARK_JOINS: Record<string, { selector: string, cls: string, events: (d: any) => string, cursor: string }> = {
+const MARK_JOINS: Record<string, { selector: string, cls: string, events: (d: FeatureNode) => string, cursor: string }> = {
   path: { selector: "path.mark-line", cls: "mark-line", events: (d) => d.pointerEvents || (d.editable || d.hoverable ? "auto" : "none"), cursor: "pointer" },
   rect: { selector: "rect.mark", cls: "mark", events: VISIBLE, cursor: "move" },
   circle: { selector: "circle.mark", cls: "mark", events: VISIBLE, cursor: "move" },
@@ -55,21 +56,24 @@ const MARK_JOINS: Record<string, { selector: string, cls: string, events: (d: an
   text: { selector: "text.mark", cls: "mark", events: AUTO, cursor: "move" },
 };
 
+/** The groups a scene is drawn into, bottom to top. */
+type LayerName = 'bg' | 'guideBack' | 'marks' | 'chrome' | 'guideFront' | 'effects' | 'top' | 'topChrome' | 'editor';
+
 export class D3Renderer extends SvgGestures {
     declare STYLE_ATTRS: [string, string][];
     declare _defs: SvgDefs;
     declare _editor: TextEditor;
-    declare _host: any;
+    declare _host: HTMLElement | null;
     declare _focused: any;
     declare _focusVisible: boolean;
     declare _forcedColors: MediaQueryList | undefined;
     declare _focusEffect: any;
     declare _refreshFocus: () => void;
-    declare _layersFor: any;
-    declare _layersCache: any;
-    declare _subLayers: Map<any, Map<string, any>>;
+    declare _layersFor: Element | null;
+    declare _layersCache: Record<LayerName, Drawn> | null;
+    declare _subLayers: Map<Element, Map<string, Drawn>>;
     declare _sceneSpan: { x0: number; x1: number; } | undefined;
-    declare _theme: any;
+    declare _theme: Theme | null | undefined;
     declare _clipUrl: string | null | undefined;
 
   constructor() {
@@ -116,7 +120,7 @@ export class D3Renderer extends SvgGestures {
     this._unbindGestures(g);
   }
 
-  _editText(event: any, d: any) {
+  _editText(event: MouseEvent, d: FeatureNode) {
     if (this._onEvent) this._editor.open(event, d);
   }
 
@@ -126,8 +130,8 @@ export class D3Renderer extends SvgGestures {
    */
   _editorHost(): EditorHost {
     /** the `<text>` elements hidden under the open editor */
-    let hidden: any = null;
-    const drawnAs = (labels: any[]) => this._sceneG.selectAll("text").filter((n: any) => labels.includes(n));
+    let hidden: Drawn | null = null;
+    const drawnAs = (labels: FeatureNode[]): Drawn => this._sceneG!.selectAll("text").filter((n: any) => labels.includes(n));
     return {
       container: () => (this._sceneG ? this._host : null),
       theme: () => this._theme,
@@ -142,13 +146,13 @@ export class D3Renderer extends SvgGestures {
         if (typeof getComputedStyle !== "function") return {};
         const el = label ? drawnAs([label]).node() : null;
         if (el) return getComputedStyle(el);
-        return { fontFamily: getComputedStyle(this._sceneG.node().ownerSVGElement).fontFamily };
+        return { fontFamily: getComputedStyle(this._sceneG!.node().ownerSVGElement).fontFamily };
       },
       mount: () => {
-        const fo = this._sceneG.select(":scope > g.editor-layer").append("foreignObject").attr("class", "text-editor");
+        const fo = this._sceneG!.select(":scope > g.editor-layer").append("foreignObject").attr("class", "text-editor");
         return {
-          element: fo.node(),
-          root: fo.append("xhtml:div").node(),
+          element: fo.node()!,
+          root: fo.append<HTMLElement>("xhtml:div").node()!,
           place: (box, turn) => fo
             .attr("x", box.x).attr("y", box.y).attr("width", box.width).attr("height", box.height)
             .attr("transform", turn ? `rotate(${-turn.angle} ${turn.cx} ${turn.cy})` : null),
@@ -164,7 +168,7 @@ export class D3Renderer extends SvgGestures {
     return (this._theme && this._theme.font && this._theme.font.size) || 10;
   }
 
-  render(context: any) {
+  render(context: RenderContext) {
     const {
       container,
       scene,
@@ -197,7 +201,7 @@ export class D3Renderer extends SvgGestures {
     // A focus listener on an SVG group gives the group its own Tab stop in Chromium.
     if (this._host !== container) {
       if (this._host) d3.select(this._host).on(".keyboardFocus", null);
-      d3.select(container).on("focusin.keyboardFocus", (e: any) => this._drawFocus(e.target))
+      d3.select(container).on("focusin.keyboardFocus", (e: FocusEvent) => this._drawFocus(e.target as Element))
         .on("focusout.keyboardFocus", () => this._drawFocus(null))
         .on("keydown.keyboardFocus", () => this._drawFocus(this._focused))
         // Pressing the already focused mark can leave :focus-visible set.
@@ -223,7 +227,7 @@ export class D3Renderer extends SvgGestures {
       writeStyle(svgEl, "background", (this._theme && this._theme.background) || null);
     }
 
-    const pointer = (event: any) => d3.pointer(event, g.node());
+    const pointer = (event: Event) => d3.pointer(event, g.node());
 
     this._bindPlaneGestures(plane, pointer, onEvent, planeOnTop, planeGated);
     this._bindPointerTracking(svg, pointer, onEvent, !!context.tracksPointer);
@@ -310,7 +314,7 @@ export class D3Renderer extends SvgGestures {
       const topNode = layers.top.node();
       if (parent && topNode && topNode.previousElementSibling !== effectsNode) parent.insertBefore(effectsNode, topNode);
       // Empty space shows what a click there does (create → crosshair).
-      plane.style("cursor", planeCursor || null);
+      plane.style("cursor", (planeCursor || null)!);
     }
     // A frame drawn while the editor is open repaints the text it covers, and
     // may resize the box it types in (a draft).
@@ -327,7 +331,7 @@ export class D3Renderer extends SvgGestures {
    */
   _drawFocus(el: any, visible: boolean = el?.matches(":focus-visible")) {
     const previous = this._focused;
-    if (!this._focusOutline || !el?.__data__?.focusable || !this._sceneG.node().contains(el)) el = null;
+    if (!this._focusOutline || !el?.__data__?.focusable || !this._sceneG!.node().contains(el)) el = null;
     if (!previous && !el) return;
     if (previous !== el) {
       if (previous) writeStyle(previous, "outline", this._focusOutline ? null : "none");
@@ -337,7 +341,7 @@ export class D3Renderer extends SvgGestures {
     }
     this._focused = el;
     this._focusVisible = !!el && visible;
-    const layer = this._subLayer(this._sceneG.select("g.effects-layer"), "effects-focus");
+    const layer = this._subLayer(this._sceneG!.select("g.effects-layer"), "effects-focus");
     const trace = this._focusVisible && !this._forcedColors?.matches
       ? focusNodes(el.__data__, this._focusEffect)
       : [];
@@ -349,7 +353,7 @@ export class D3Renderer extends SvgGestures {
 
   /** Create (once) and size the svg, scene group and interaction plane. */
   _ensureScene(
-    container: any,
+    container: HTMLElement,
     {
       width,
       height,
@@ -359,9 +363,9 @@ export class D3Renderer extends SvgGestures {
       responsive = "fixed",
       overflow = "hidden",
       clip = null,
-    }: { width: number, height: number, margins: any, innerWidth: number, innerHeight: number, responsive?: string, overflow?: string, clip?: { x: number, y: number, width: number, height: number } | null },
-  ): { svg: any, g: any, plane: any } {
-    let svg: any = d3.select(container).select("svg");
+    }: { width: number, height: number, margins: { top: number, right: number, bottom: number, left: number }, innerWidth: number, innerHeight: number, responsive?: string, overflow?: string, clip?: ClipRect | null },
+  ): { svg: Drawn, g: Drawn, plane: Drawn } {
+    let svg: Drawn = d3.select(container).select("svg");
     if (svg.empty()) {
       svg = d3
         .select(container)
@@ -424,13 +428,13 @@ export class D3Renderer extends SvgGestures {
    * Reorders only when a group is created; re-appending would blur a focused mark.
    * @param g scene container
    */
-  _sceneLayers(g: any): { bg: any, guideBack: any, marks: any, chrome: any, guideFront: any, effects: any, top: any, topChrome: any, editor: any } {
+  _sceneLayers(g: Drawn): Record<LayerName, Drawn> {
     const gNode = g.node();
     if (this._layersFor === gNode && this._layersCache) return this._layersCache;
     const hadMarkLayer = !g.select("g.mark-layer").empty();
     const created: string[] = [];
     const ensure = (cls: string) => {
-      let layer = g.select(`g.${cls}`);
+      let layer: Drawn = g.select(`g.${cls}`);
       if (layer.empty()) {
         layer = g.append("g").attr("class", cls);
         created.push(cls);
@@ -480,7 +484,7 @@ export class D3Renderer extends SvgGestures {
   }
 
   /** A named child group of a layer, created once (in call order) and reused. */
-  _subLayer(layer: any, cls: string): any {
+  _subLayer(layer: Drawn, cls: string): Drawn {
     const parent = layer.node();
     let map = this._subLayers.get(parent);
     if (map) {
@@ -490,7 +494,7 @@ export class D3Renderer extends SvgGestures {
       map = new Map();
       this._subLayers.set(parent, map);
     }
-    let sub = layer.select(`:scope > g.${cls}`);
+    let sub: Drawn = layer.select(`:scope > g.${cls}`);
     if (sub.empty()) sub = layer.append("g").attr("class", cls);
     map.set(cls, sub);
     return sub;
@@ -500,7 +504,7 @@ export class D3Renderer extends SvgGestures {
    * Reorder mark-layer children to scene order. Restores focus if the sort
    * moved the active element.
    */
-  _orderMarkLayer(markLayer: any, marks: any[]) {
+  _orderMarkLayer(markLayer: Drawn, marks: FeatureNode[]) {
     const drawn = markLayer.selectAll(".mark, path.mark-line, .effect").nodes();
     const active = typeof document !== "undefined" ? document.activeElement : null;
     if (
@@ -516,11 +520,11 @@ export class D3Renderer extends SvgGestures {
   // -- style + geometry primitives -----------------------------------------
 
   /** Apply STYLE_ATTRS to a selection: node value, else `defaults[field]`, else none. */
-  _applyStyle(sel: any, defaults: Record<string, any> = {}): any {
+  _applyStyle(sel: Drawn, defaults: Record<string, any> = {}): any {
     const styleAttrs = this.STYLE_ATTRS;
     const nAttrs = styleAttrs.length;
     const defs = this._defs;
-    sel.each((d: any, i: number, nodes: any) => {
+    sel.each((d: FeatureNode, i: number, nodes: any) => {
       const el = nodes[i];
       for (let k = 0; k < nAttrs; k++) {
         const pair = styleAttrs[k];
@@ -543,8 +547,8 @@ export class D3Renderer extends SvgGestures {
    * falls back to the mark's own.
    * @param cursorDefault the join's own cursor for an editable node
    */
-  _applyEffectStyle(sel: any, cursorDefault: string = "move"): any {
-    sel.each((d: any, i: number, nodes: any) => {
+  _applyEffectStyle(sel: Drawn, cursorDefault: string = "move"): any {
+    sel.each((d: FeatureNode, i: number, nodes: any) => {
       const el = nodes[i];
       const fx = d.effectStyle || null;
       // Most nodes are in no state: nothing to write, and nothing left to
@@ -570,14 +574,14 @@ export class D3Renderer extends SvgGestures {
    * SVG rotate for a node's math-degree `angle` (CCW), negated for SVG's
    * clockwise rotate. Pivots on markCenter.
    */
-  _angleTransform(d: any): string | null {
+  _angleTransform(d: FeatureNode): string | null {
     if (d == null || d.angle == null || d.angle === 0) return null;
     const c = markCenter(d);
     if (!c) return null;
     return `rotate(${-d.angle} ${c.cx} ${c.cy})`;
   }
 
-  _geomRect(sel: any) {
+  _geomRect(sel: Drawn) {
     sel.each((d: any, i: number, nodes: any) => {
       const el = nodes[i];
       writeAttr(el, "x", d.x);
@@ -590,8 +594,8 @@ export class D3Renderer extends SvgGestures {
     });
   }
 
-  _geomCircle(sel: any) {
-    sel.each((d: any, i: number, nodes: any) => {
+  _geomCircle(sel: Drawn) {
+    sel.each((d: FeatureNode, i: number, nodes: any) => {
       const el = nodes[i];
       writeAttr(el, "cx", d.cx);
       writeAttr(el, "cy", d.cy);
@@ -600,8 +604,8 @@ export class D3Renderer extends SvgGestures {
     });
   }
 
-  _geomEllipse(sel: any) {
-    sel.each((d: any, i: number, nodes: any) => {
+  _geomEllipse(sel: Drawn) {
+    sel.each((d: FeatureNode, i: number, nodes: any) => {
       const el = nodes[i];
       writeAttr(el, "cx", d.cx);
       writeAttr(el, "cy", d.cy);
@@ -611,8 +615,8 @@ export class D3Renderer extends SvgGestures {
     });
   }
 
-  _geomLine(sel: any) {
-    sel.each((d: any, i: number, nodes: any) => {
+  _geomLine(sel: Drawn) {
+    sel.each((d: FeatureNode, i: number, nodes: any) => {
       const el = nodes[i];
       writeAttr(el, "x1", d.x1);
       writeAttr(el, "x2", d.x2);
@@ -622,28 +626,28 @@ export class D3Renderer extends SvgGestures {
     });
   }
 
-  _geomText(sel: any, anchorDefault: string = "start") {
+  _geomText(sel: Drawn, anchorDefault: string = "start") {
     // A stroke on text is a halo behind the glyphs.
     sel.call(putStyle, "paint-order", "stroke");
     sel
-      .call(putAttr, "x", (d: any) => d.x)
-      .call(putAttr, "y", (d: any) => d.y)
+      .call(putAttr, "x", (d: FeatureNode) => d.x)
+      .call(putAttr, "y", (d: FeatureNode) => d.y)
       .call(putAttr, "text-anchor",
-        (d: any) => d.textAnchor || anchorDefault,
+        (d: FeatureNode) => d.textAnchor || anchorDefault,
       )
       // Vertical anchor (`lineAnchor` → dominant-baseline).
       .call(putAttr, "dominant-baseline",
-        (d: any) => d.dominantBaseline || null,
+        (d: FeatureNode) => d.dominantBaseline || null,
       )
-      .call(putAttr, "font-size", (d: any) =>
+      .call(putAttr, "font-size", (d: FeatureNode) =>
         d.fontSize != null ? d.fontSize : this._themeFontSize(),
       )
-      .call(putAttr, "font-weight", (d: any) => (d.fontWeight != null ? d.fontWeight : null))
+      .call(putAttr, "font-weight", (d: FeatureNode) => (d.fontWeight != null ? d.fontWeight : null))
       // Unset inherits the root svg's theme family.
-      .call(putAttr, "font-family", (d: any) => (d.fontFamily != null ? d.fontFamily : null))
-      .call(putAttr, "font-style", (d: any) => (d.fontStyle != null ? d.fontStyle : null))
+      .call(putAttr, "font-family", (d: FeatureNode) => (d.fontFamily != null ? d.fontFamily : null))
+      .call(putAttr, "font-style", (d: FeatureNode) => (d.fontStyle != null ? d.fontStyle : null))
       // Math degrees on the node; _angleTransform converts to SVG rotate.
-      .call(putAttr, "transform", (d: any) => this._angleTransform(d));
+      .call(putAttr, "transform", (d: FeatureNode) => this._angleTransform(d));
 
     // A wrapped label paints `lines` as tspans; `text` stays the whole string.
     sel.each(function (this: SVGTextElement, d: any) {
@@ -683,7 +687,7 @@ export class D3Renderer extends SvgGestures {
    * Write a join's geometry by its node type.
    * @param paint the type's LAYER_PAINT row
    */
-  _geom(sel: any, type: string, paint: Record<string, any>) {
+  _geom(sel: Drawn, type: string, paint: Record<string, any>) {
     switch (type) {
       case "rect": this._geomRect(sel); break;
       case "circle": this._geomCircle(sel); break;
@@ -702,20 +706,20 @@ export class D3Renderer extends SvgGestures {
    * are sorted to scene order.
    * @param nodes the background nodes, in scene order
    */
-  _drawBackground(bgLayer: any, nodes: any[]) {
+  _drawBackground(bgLayer: Drawn, nodes: FeatureNode[]) {
     const imgSel = bgLayer
       .selectAll("image")
-      .data(nodes.filter((n: any) => n.type === "image"), (d: any) => d.key)
+      .data(nodes.filter((n: FeatureNode) => n.type === "image"), (d: any) => d.key)
       .join("image")
       .call(putStyle, "pointer-events", "none")
-      .call(putAttr, "x", (d: any) => d.x)
-      .call(putAttr, "y", (d: any) => d.y)
-      .call(putAttr, "width", (d: any) => d.width)
-      .call(putAttr, "height", (d: any) => d.height)
-      .call(putAttr, "transform", (d: any) => this._angleTransform(d))
+      .call(putAttr, "x", (d: FeatureNode) => d.x)
+      .call(putAttr, "y", (d: FeatureNode) => d.y)
+      .call(putAttr, "width", (d: FeatureNode) => d.width)
+      .call(putAttr, "height", (d: FeatureNode) => d.height)
+      .call(putAttr, "transform", (d: FeatureNode) => this._angleTransform(d))
       .call(putAttr, "preserveAspectRatio", "none")
-      .call(putAttr, "href", (d: any) => d.href)
-      .call(putAttr, "opacity", (d: any) =>
+      .call(putAttr, "href", (d: FeatureNode) => d.href)
+      .call(putAttr, "opacity", (d: FeatureNode) =>
         d.opacity != null ? d.opacity : null,
       );
     imgSel.lower();
@@ -730,15 +734,15 @@ export class D3Renderer extends SvgGestures {
    * @param paint the layer's LAYER_PAINT row
    */
   _drawInert(
-      layer: any,
-      nodes: any[],
+      layer: Drawn,
+      nodes: FeatureNode[],
       joins: ReturnType<typeof inertJoins>,
       paint: Record<string, Record<string, any>>,
   ) {
     // Nothing to draw and nothing drawn: skip the joins.
     if (!nodes.length && !layer.node().firstChild) return;
     for (const [type, cls, selector] of joins.rows) {
-      const own = nodes.filter((n: any) => n.type === type);
+      const own = nodes.filter((n: FeatureNode) => n.type === type);
       const sel = joinNodes(layer, selector, type, own);
       if (!own.length) continue;
       if (cls) sel.call(putAttr, "class", cls);
@@ -755,13 +759,13 @@ export class D3Renderer extends SvgGestures {
    * hit and touch targets beneath, then the elements in scene order.
    * @param nodes the layer's nodes, in scene order
    */
-  _drawMarkLayer(layer: any, nodes: any[]) {
+  _drawMarkLayer(layer: Drawn, nodes: FeatureNode[]) {
     // Nothing to draw and nothing drawn: skip the joins (the chrome and top layers are mostly empty).
     if (!nodes.length && !layer.node().firstChild) return;
     // A glyph part's outline (`inPlace`) is drawn here too, in its own join so
     // the marks keep their elements.
-    const outlines = nodes.filter((n: any) => n.effect);
-    const own = outlines.length ? nodes.filter((n: any) => !n.effect) : nodes;
+    const outlines = nodes.filter((n: FeatureNode) => n.effect);
+    const own = outlines.length ? nodes.filter((n: FeatureNode) => !n.effect) : nodes;
     const byType: Record<string, any[]> = { path: [], rect: [], circle: [], ellipse: [], line: [], text: [] };
     for (const n of own) if (byType[n.type]) byType[n.type].push(n);
     this._drawMarkJoin(layer, "path", byType.path);
@@ -780,7 +784,7 @@ export class D3Renderer extends SvgGestures {
    * One join of mark nodes, interactive or not (`MARK_JOINS`). Only `editable`
    * nodes show a drag cursor; z-order is fixed later by `_orderMarkLayer`.
    */
-  _drawMarkJoin(layer: any, type: string, nodes: any[]) {
+  _drawMarkJoin(layer: Drawn, type: string, nodes: FeatureNode[]) {
     const { selector, cls, events, cursor } = MARK_JOINS[type];
     const paint = MARKS[type];
     const sel = joinNodes(layer, selector, type, nodes);
@@ -799,10 +803,10 @@ export class D3Renderer extends SvgGestures {
    * min-sized hit rect (rectHitBox) with the same drag/click. Keys stay on the bar.
    * On a touch screen the minimum is a finger's target.
    */
-  _drawHitRects(layer: any, markRects: any[]) {
+  _drawHitRects(layer: Drawn, markRects: FeatureNode[]) {
     const minGrab = hasTouch() ? Math.max(MIN_GRAB, 2 * this._touchReach) : MIN_GRAB;
     const hitRects = markRects.filter(
-      (d: any) =>
+      (d: FeatureNode) =>
         d.editable &&
         !d.locked &&
         d.pointerEvents !== "none" &&
@@ -815,14 +819,14 @@ export class D3Renderer extends SvgGestures {
       .call(putAttr, "class", "mark-hit")
       .call(putStyle, "pointer-events", "all")
       .call(putStyle, "fill", "transparent")
-      .call(putStyle, "cursor", (d: any) => d.cursor || "move")
-      .call(putAttr, "x", (d: any) => rectHitBox(d, minGrab).x)
-      .call(putAttr, "y", (d: any) => rectHitBox(d, minGrab).y)
-      .call(putAttr, "width", (d: any) => rectHitBox(d, minGrab).w)
-      .call(putAttr, "height", (d: any) => rectHitBox(d, minGrab).h)
+      .call(putStyle, "cursor", (d: FeatureNode) => d.cursor || "move")
+      .call(putAttr, "x", (d: FeatureNode) => rectHitBox(d, minGrab).x)
+      .call(putAttr, "y", (d: FeatureNode) => rectHitBox(d, minGrab).y)
+      .call(putAttr, "width", (d: FeatureNode) => rectHitBox(d, minGrab).w)
+      .call(putAttr, "height", (d: FeatureNode) => rectHitBox(d, minGrab).h)
       // rectHitBox is unrotated; follow the bar's rotation.
-      .call(putAttr, "transform", (d: any) => this._angleTransform(d))
-      .call((s: any) => this._wire(s, false));
+      .call(putAttr, "transform", (d: FeatureNode) => this._angleTransform(d))
+      .call((s: Drawn) => this._wire(s, false));
     // Keep the hit rect at the bottom: it is a fallback and must not cover real
     // nodes (e.g. stack boundary handles). Never raise() it.
     hitSel.lower();
@@ -837,24 +841,24 @@ export class D3Renderer extends SvgGestures {
    * - on a touch screen, each small editable circle, ellipse, line and path,
    *   `TOUCH_REACH` around, so a finger can take it.
    */
-  _drawTouchTargets(layer: any, nodes: any[]) {
+  _drawTouchTargets(layer: Drawn, nodes: FeatureNode[]) {
     const touchReach = hasTouch() ? this._touchReach : 0;
-    const active = (d: any) => d.editable && !d.locked && d.pointerEvents !== "none";
+    const active = (d: FeatureNode) => d.editable && !d.locked && d.pointerEvents !== "none";
     const hasVisiblePort = nodes.some((d) => d.portRole && active(d));
     const portReach = hasVisiblePort ? PORT_MOUSE_REACH / Math.min(1, this._measureScale()) : 0;
-    const radius = (d: any) =>
+    const radius = (d: FeatureNode) =>
       d.type === "circle"
         ? (d.r != null ? d.r : 5)
         : Math.max(d.rx != null ? d.rx : 5, d.ry != null ? d.ry : 5);
-    const dotReach = (d: any) => (d.portRole ? Math.max(touchReach, portReach) : touchReach);
+    const dotReach = (d: FeatureNode) => (d.portRole ? Math.max(touchReach, portReach) : touchReach);
     const dots = (touchReach > 0 || portReach > 0)
       ? nodes.filter((d) => (d.type === "circle" || d.type === "ellipse") && active(d) && radius(d) < dotReach(d))
       : [];
     // A row with a wide `hit` line of its own (a link) needs no target under its thin one.
-    const rowOf = (d: any) => `${d.featureId}:${d.index}`;
+    const rowOf = (d: FeatureNode) => `${d.featureId}:${d.index}`;
     const wide = new Set(nodes.filter((d) => d.hit && d.type === "path").map(rowOf));
     // How far a stroke answers either side of its middle.
-    const strokeReach = (d: any) => {
+    const strokeReach = (d: FeatureNode) => {
       const half = (d.strokeWidth || 1) / 2;
       const near = d.hit || wide.has(rowOf(d)) ? half : half + HIT_TOLERANCE;
       return active(d) ? Math.max(near, touchReach) : near;
@@ -863,16 +867,16 @@ export class D3Renderer extends SvgGestures {
       (d.type === "line" || (d.type === "path" && (d.d || d.points))) &&
       (active(d) || (d.hoverable && d.pointerEvents !== "none")) && (d.strokeWidth || 1) / 2 < strokeReach(d));
 
-    const wire = (sel: any) => sel
+    const wire = (sel: Drawn) => sel
       .call(putAttr, "class", "mark-hit")
-      .call(putStyle, "cursor", (d: any) => d.cursor || "move")
-      .call((s: any) => this._wire(s, false))
+      .call(putStyle, "cursor", (d: FeatureNode) => d.cursor || "move")
+      .call((s: Drawn) => this._wire(s, false))
       .lower();
 
     if (dots.length || !layer.select("circle.mark-hit").empty()) {
       layer.selectAll("circle.mark-hit").data(dots).join("circle")
-        .call(putAttr, "cx", (d: any) => d.cx)
-        .call(putAttr, "cy", (d: any) => d.cy)
+        .call(putAttr, "cx", (d: FeatureNode) => d.cx)
+        .call(putAttr, "cy", (d: FeatureNode) => d.cy)
         .call(putAttr, "r", dotReach)
         .call(putStyle, "fill", "transparent")
         .call(putStyle, "pointer-events", "all")
@@ -881,9 +885,9 @@ export class D3Renderer extends SvgGestures {
 
     if (strokes.length || !layer.select("line.mark-hit, path.mark-hit").empty()) {
       layer.selectAll("line.mark-hit").data(strokes.filter((d) => d.type === "line")).join("line")
-        .call((sel: any) => this._geomLine(sel))
+        .call((sel: Drawn) => this._geomLine(sel))
         .call(putStyle, "stroke", "transparent")
-        .call(putStyle, "stroke-width", (d: any) => 2 * strokeReach(d))
+        .call(putStyle, "stroke-width", (d: FeatureNode) => 2 * strokeReach(d))
         .call(putStyle, "stroke-linecap", "round")
         .call(putStyle, "pointer-events", "stroke")
         .call(wire);
@@ -892,7 +896,7 @@ export class D3Renderer extends SvgGestures {
         .call(putPath, pathD)
         .call(putStyle, "fill", "none")
         .call(putStyle, "stroke", "transparent")
-        .call(putStyle, "stroke-width", (d: any) => 2 * strokeReach(d))
+        .call(putStyle, "stroke-width", (d: FeatureNode) => 2 * strokeReach(d))
         .call(putStyle, "stroke-linecap", "round")
         .call(putStyle, "stroke-linejoin", "round")
         .call(putStyle, "pointer-events", "stroke")

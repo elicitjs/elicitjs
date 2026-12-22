@@ -11,7 +11,10 @@ import { barOfTrack } from '../plot/trackGeometry.ts';
 import { annotateGuide, gestureText } from '../guides/annotate.ts';
 import { GUIDE_OPTIONS } from '../vocabulary.ts';
 import { warn, warnUnknownKeys } from '../core/dev.ts';
-import type { Constraint, ConstraintSpec, Edit, FeatureNode, Guide, ResolvedChannel } from '../types.ts';
+import type {
+    Constraint, ConstraintSpec, Datum, Edit, FeatureNode, Guide, ResolvedChannel,
+} from '../types.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 const DEFAULT_CONSTRAINT_COLOR = '#e4572e';
 
@@ -105,7 +108,7 @@ export function resolveGuide(edit: Edit, ctx: any): { bounds: any, catchment: an
  * or a selecting driver's edit with `guide` omitted. `guide: false` draws nothing.
  * @returns guides (`views: 'state'`, read-only)
  */
-export function autoEditGuides(features: any[]): Guide[] {
+export function autoEditGuides(features: Feature[]): Guide[] {
     const out: any[] = [];
     const seen: Set<string> = new Set();
     for (const feature of features) {
@@ -140,7 +143,7 @@ export function autoEditGuides(features: any[]): Guide[] {
  * An edit's own annotation (`guide: { annotate }`), pointed at its mark: `true` says the
  * gesture, a string is the text, an object is `guides.annotate`'s options with `text`.
  */
-function annotationOf(feature: any, edit: Edit): Guide | null {
+function annotationOf(feature: Feature, edit: Edit): Guide | null {
     const raw = (edit.guide && typeof edit.guide === 'object' ? edit.guide.annotate : null) as any;
     if (!raw) return null;
     const { text: own, ...options } = typeof raw === 'object' ? raw : {};
@@ -158,7 +161,7 @@ function annotationOf(feature: any, edit: Edit): Guide | null {
     return annotateGuide(text, options, { owner: { featureId: feature.id, edit } });
 }
 
-function buildEditGuide(feature: any, edit: Edit, ctx: any): FeatureNode[] {
+function buildEditGuide(feature: Feature, edit: Edit, ctx: any): FeatureNode[] {
     const { scales, width, height } = ctx;
     // Read the mark's own table and that table's constraints.
     const data = ctx.tableOf ? ctx.tableOf(feature) : ctx.data;
@@ -215,7 +218,7 @@ function buildEditGuide(feature: any, edit: Edit, ctx: any): FeatureNode[] {
  * the descriptor `linearInvert` uses).
  * @param style the resolved `track` guide config
  */
-function trackGuide(feature: any, edit: Edit, ctx: any, style: any): FeatureNode[] {
+function trackGuide(feature: Feature, edit: Edit, ctx: any, style: any): FeatureNode[] {
     const marks = (ctx.featureNodes && ctx.featureNodes[feature.id]) || [];
     // If the edit names channels, draw only their tracks.
     const claims = edit.channels && edit.channels.length ? edit.channels : null;
@@ -408,7 +411,7 @@ function clampBoxGuide(invariants: Constraint[], resolved: ResolvedChannel[], gc
 function maintainSumGuide({ total }: { total?: number }, gctx: any): FeatureNode[] {
     if (typeof total !== 'number') return [];
     const { feature, scales, primary, color } = gctx;
-    const data = gctx.isContext ? gctx.data.filter((d: any) => !gctx.isContext(d)) : gctx.data;
+    const data = gctx.isContext ? gctx.data.filter((d: Datum) => !gctx.isContext(d)) : gctx.data;
     const valueName = primary.name;
     const valueAxis = axisOf(valueName) || (valueName === 'x' ? 'x' : 'y');
     const catName = valueAxis === 'y' ? 'x' : 'y';
@@ -422,7 +425,7 @@ function maintainSumGuide({ total }: { total?: number }, gctx: any): FeatureNode
     const band = catScale.bandwidth();
     const nodes: FeatureNode[] = [];
 
-    data.forEach((d: any) => {
+    data.forEach((d: Datum) => {
         const sumOthers = data.reduce(
             (s: number, o: any) => (o[catKey] === d[catKey] ? s : s + (o[valueKey] || 0)), 0
         );
@@ -467,7 +470,7 @@ export function catchmentRing(
  * The catchment ring for one feature, styled by the edit's resolved `guide.catchment`.
  * @param spec the resolved catchment part, or null when it is off
  */
-function catchmentGuide(feature: any, driverName: string, ctx: any, spec: any): FeatureNode[] {
+function catchmentGuide(feature: Feature, driverName: string, ctx: any, spec: any): FeatureNode[] {
     if (!spec) return [];
     return catchmentRing(driverSessionOf(ctx.ui, feature.id, driverName), spec);
 }

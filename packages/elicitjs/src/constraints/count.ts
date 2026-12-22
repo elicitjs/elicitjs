@@ -2,7 +2,7 @@ import { defineConstraint, constraintOptions } from './define.ts';
 import { acceptsAll, checkStrategy } from './shared.ts';
 import { COUNT_STRATEGY } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
-import type { Constraint, CountOptions } from '../types.ts';
+import type { Constraint, CountOptions, Datum } from '../types.ts';
 
 // count: keeps the number of rows within `max`. It judges an edit that adds rows;
 // rows that were already over the limit (the seed) are left as they are. Context
@@ -25,7 +25,7 @@ export function count(options: CountOptions = {}): Constraint {
 
     return defineConstraint(
         ({ data, oldData, isContext, locked }) => {
-            const inContext = (d: any) => !!isContext && isContext(d);
+            const inContext = (d: Datum) => !!isContext && isContext(d);
             // Context rows are locked, so a proposal keeps every one of them.
             const context = (oldData || []).filter(inContext).length;
             const rows = data.length - context;
@@ -69,9 +69,9 @@ export function count(options: CountOptions = {}): Constraint {
  * or one an in-place edit replaced at its own index (the lock restores it later).
  */
 function lockedRows(
-    data: any[],
-    oldData: any[] | undefined,
-    locked: ((row: any, i: number) => boolean) | null | undefined,
+    data: Datum[],
+    oldData: Datum[] | undefined,
+    locked: ((row: Datum, i: number) => boolean) | null | undefined,
 ): Set<number> {
     const out: Set<number> = new Set();
     if (!locked || !oldData) return out;

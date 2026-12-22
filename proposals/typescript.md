@@ -31,7 +31,16 @@ messages.
    option lists of all but three factories are still written by hand, held to the types by
    `check:exports`. The widget contracts ([widget-contracts.md](./widget-contracts.md)) can
    build on the table.
-5. **Remove `any`.** The conversion typed what the compiler could not infer as `any`. Count
-   them in CI and let the number only fall, starting with the shared contexts (`Session`,
-   the driver context, `FeatureNode`). `noUncheckedIndexedAccess` adds about 1,900 errors and
-   `exactOptionalPropertyTypes` about 160: turn on the second first.
+5. **Remove `any`.** In progress. The conversion typed what the compiler could not infer as
+   `any`, 3,856 times. `npm run typecheck` now counts them against `scripts/any-count.json`,
+   and the number only falls. The first pass left 2,626: the engine's shared state
+   (`src/core/engine/types.ts`), the driver context, the marks' `build` and the two renderers
+   have types. `FeatureNode`, `Mark` and `GestureEvent` still take any key
+   (`[key: string]: any`), which hides a wrong label. Delete those lines for a moment and run
+   `tsc`: the 235 errors are fields the marks and the engine share and `types.ts` does not
+   declare (`category`, `specPath`, `portHost`). Declare them first. Then: `src/agent` and `src/json`, the scales, and the options in `types.ts`
+   typed `any` (`fill`, `stroke`, `text`), which step 4 cannot check until they have a type.
+   A type that compiles can still be wrong, since a caller that passes `any` hides it: read
+   each one. The compiled `lib/` should not change, since types are erased, so compare it
+   before and after. Then `exactOptionalPropertyTypes` (about 160 errors), and
+   `noUncheckedIndexedAccess` (about 1,900) last.

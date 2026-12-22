@@ -1,6 +1,6 @@
 import { refTargetOf, isRefType } from './schema.ts';
 import { nestingOf, treeOf } from './hierarchy.ts';
-import type { SchemaSpec } from '../types.ts';
+import type { Datum, SchemaSpec } from '../types.ts';
 
 /** Does this schema link rows to one another (a `ref` column, or nesting)? */
 export function hasNeighbours(spec: SchemaSpec): boolean {
@@ -29,7 +29,7 @@ function refsOf(spec: SchemaSpec): { table: string, field: string, target: { tab
 const fieldIndexCache: WeakMap<any[], Map<string, Map<any, number[]>>> = new WeakMap();
 
 /** Row indices in `rows` whose `field` equals `value`, indexed lazily per `(rows, field)`. */
-function matchingIndices(rows: any[], field: string, value: any): number[] {
+function matchingIndices(rows: Datum[], field: string, value: any): number[] {
     if (!rows || !rows.length || value == null) return [];
     let byField = fieldIndexCache.get(rows);
     if (!byField) fieldIndexCache.set(rows, (byField = new Map()));
@@ -111,7 +111,7 @@ function namedBy(
     refs: { table: string, field: string, target: { table: string, field: string } }[],
     tables: Record<string, any[]>,
     table: string,
-    row: any,
+    row: Datum,
     out: { table: string, index: number }[],
 ) {
     for (const ref of refs) {

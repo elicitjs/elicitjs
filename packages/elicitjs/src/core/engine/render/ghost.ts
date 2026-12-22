@@ -1,13 +1,14 @@
 import { paintOrder } from '../../scene.ts';
 import { drawsRows } from '../../util.ts';
 import type { PassContext } from '../render.ts';
+import type { FeatureNode } from '../../../types.ts';
 
 /**
  * Dim a ghost-preview node in place: scale its opacity by theme.ghost's and apply
  * any ghost fill/stroke/dash.
  * @param ghost the theme.ghost tokens
  */
-function applyGhostStyle(node: any, ghost: any) {
+function applyGhostStyle(node: FeatureNode, ghost: any) {
     const g = ghost || {};
     const base = node.opacity != null ? node.opacity : 1;
     node.opacity = base * (g.opacity != null ? g.opacity : 0.45);
@@ -32,7 +33,7 @@ export function ghostPass(ctx: PassContext) {
         // edit can propose rows for another table (connect proposes a link row).
         const proposals = Object.values(ui.preview);
         const sole = proposals.length === 1 ? proposals[0] : null;
-        const ghostBuilt: { glyph?: string, nodes: any[] }[] = [];
+        const ghostBuilt: { glyph?: string, nodes: FeatureNode[] }[] = [];
         for (const feature of features) {
             // Chart elements and chrome draw no rows: no ghost.
             if (!drawsRows(feature)) continue;
@@ -61,7 +62,7 @@ export function ghostPass(ctx: PassContext) {
                 contains: mayHold,
             });
             const hiddenRows = chart.folding ? chart.folding.hidden[feature.table] : null;
-            const kept = ghostNodes.filter((node: any) => {
+            const kept = ghostNodes.filter((node: FeatureNode) => {
                 const keep = node.index != null ? changedIdx.has(node.index) && !(hiddenRows && hiddenRows.has(node.index)) : true;
                 if (!keep) return false;
                 node.ghost = true;
@@ -73,6 +74,6 @@ export function ghostPass(ctx: PassContext) {
             });
             ghostBuilt.push({ glyph: feature.glyph, nodes: kept });
         }
-        paintOrder(ghostBuilt).forEach((node: any) => scene.add(node));
+        paintOrder(ghostBuilt).forEach((node: FeatureNode) => scene.add(node));
     }
 }

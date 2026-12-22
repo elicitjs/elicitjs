@@ -15,6 +15,7 @@ import { warn, warnUnknownKeys } from '../core/dev.ts';
 import { GUIDE_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
 import { warnOptionValues } from '../core/optionValues.ts';
 import { isDiscrete } from '../core/scales.ts';
+import type { Theme } from '../types.ts';
 
 /**
  * A guide's options for this frame: each one given as a function is called with
@@ -39,7 +40,7 @@ export function resolveGuideOptions(options: Record<string, any>, ctx: any, keep
  * the theme's `font.labelSize`, else one px above its base font size.
  * @param theme the resolved theme (`ctx.theme`)
  */
-export function guideLabelSize(theme: any): number {
+export function guideLabelSize(theme: Theme): number {
     const font = (theme && theme.font) || {};
     return font.labelSize ?? ((font.size || 10) + 1);
 }
@@ -95,12 +96,12 @@ export function plainValue(v: any, scale: number): string {
 export function placeable(guide: string, axis: 'x' | 'y', scale: any, value: any): boolean {
     if (value == null) return false;
     if (isDiscrete(scale)) {
-        const known = scale.domain().some((d: any) => d === value || String(d) === String(value));
+        const known = scale.domain().some((d: unknown) => d === value || String(d) === String(value));
         if (!known) {
             warn(
                 'out-of-domain', `guides.${guide}:${axis}:${String(value)}`,
                 `guides.${guide}({ ${axis}: … }): ${JSON.stringify(value)} is not in the ${axis} scale's domain ` +
-                `(${scale.domain().map((d: any) => JSON.stringify(d)).join(', ')}), so there is nowhere to draw it.`, { at: axis }
+                `(${scale.domain().map((d: unknown) => JSON.stringify(d)).join(', ')}), so there is nowhere to draw it.`, { at: axis }
             );
         }
         return known;

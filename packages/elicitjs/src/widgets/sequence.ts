@@ -21,7 +21,9 @@ import { resolveTheme } from '../core/theme.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins } from './shared.ts';
 import { COLORS, DIAGRAM, colorName, colorChannels, swatchOf } from './palette.ts';
-import type { Chart, ElicitSpec, FieldSchema, SequenceOptions, UiPart } from '../types.ts';
+import type {
+    Chart, Datum, ElicitSpec, FeatureNode, FieldSchema, SequenceOptions, UiPart,
+} from '../types.ts';
 
 const PARTICIPANTS = ['participant', 'actor', 'database', 'queue'];
 const MESSAGES = ['sync', 'async', 'reply'];
@@ -46,10 +48,10 @@ const LOOP_R = 5;
 const loopPath = (inset: number) => `M0,${-LOOP_H} L${LOOP_W - LOOP_R},${-LOOP_H} Q${LOOP_W},${-LOOP_H} ${LOOP_W},${-LOOP_H + LOOP_R} `
     + `L${LOOP_W},${LOOP_H - LOOP_R} Q${LOOP_W},${LOOP_H} ${LOOP_W - LOOP_R},${LOOP_H} L${inset},${LOOP_H} `
     + `M${-LOOP_W},${-LOOP_H} M${-LOOP_W},${LOOP_H}`;
-const self = (d: any) => d.source === d.target;
+const self = (d: Datum) => d.source === d.target;
 
 /** A name no participant has yet. */
-function freshName(rows: any[]) {
+function freshName(rows: Datum[]) {
     const taken = new Set(rows.map((d) => d.name));
     let n = rows.length + 1;
     while (taken.has(`Participant ${n}`)) n++;
@@ -188,7 +190,7 @@ const build: (opts?: SequenceOptions) => ElicitSpec = defineWidget('sequence', (
         const sx = scales.x, sy = scales.y;
         if (!sx || !sy) return [];
         const drawn = (featureNodes && featureNodes['message/label']) || [];
-        const msgs = drawn.map((n: any) => n.data).filter(Boolean);
+        const msgs = drawn.map((n: FeatureNode) => n.data).filter(Boolean);
         const step = typeof sy.bandwidth === 'function' ? sy.bandwidth() : ROW;
         const yOf = (o: any) => sy.encode(o);
         const out: any[] = [];
@@ -238,8 +240,8 @@ const build: (opts?: SequenceOptions) => ElicitSpec = defineWidget('sequence', (
     });
 
     // Meaningful dash: solid for calls (sync/async), dashed strictly for replies.
-    const dash = { fn: (d: any) => (d.kind === 'reply' ? '5 4' : null), scale: null };
-    const lineStroke = { fn: (d: any) => (d.kind === 'reply' ? replyInk : callInk), scale: null };
+    const dash = { fn: (d: Datum) => (d.kind === 'reply' ? '5 4' : null), scale: null };
+    const lineStroke = { fn: (d: Datum) => (d.kind === 'reply' ? replyInk : callInk), scale: null };
     const order = rank({ name: 'reorder', channels: ['y'], cursor: 'ns-resize' });
     /** A drag on one end moves it to the lifeline under the pointer. */
     const endHandle = (end: 'source' | 'target') => point({
@@ -372,11 +374,11 @@ const build: (opts?: SequenceOptions) => ElicitSpec = defineWidget('sequence', (
                             x1: { field: 'source' },
                             x2: { field: 'target' },
                             text: { field: 'label' },
-                            fill: { fn: (d: any) => (d.kind === 'reply' ? t.label : t.question), scale: null },
-                            dx: { fn: (d: any) => (self(d) ? LOOP_W + 7 : 0), scale: null },
-                            dy: { fn: (d: any) => (self(d) ? 0 : -8), scale: null },
-                            textAnchor: { fn: (d: any) => (self(d) ? 'start' : 'middle'), scale: null },
-                            lineAnchor: { fn: (d: any) => (self(d) ? 'middle' : 'bottom'), scale: null },
+                            fill: { fn: (d: Datum) => (d.kind === 'reply' ? t.label : t.question), scale: null },
+                            dx: { fn: (d: Datum) => (self(d) ? LOOP_W + 7 : 0), scale: null },
+                            dy: { fn: (d: Datum) => (self(d) ? 0 : -8), scale: null },
+                            textAnchor: { fn: (d: Datum) => (self(d) ? 'start' : 'middle'), scale: null },
+                            lineAnchor: { fn: (d: Datum) => (self(d) ? 'middle' : 'bottom'), scale: null },
                         },
                     }),
                     endHandle('source'),
@@ -402,11 +404,11 @@ const build: (opts?: SequenceOptions) => ElicitSpec = defineWidget('sequence', (
             if (k < 0) return undefined;
             const target = domain.length === 1 ? source : domain[k + 1] ?? domain[k - 1];
             let at = Number(cy.scale.invertValue(p.y));
-            const used = ctx.data.map((d: any) => Number(d.order)).filter(Number.isFinite);
+            const used = ctx.data.map((d: Datum) => Number(d.order)).filter(Number.isFinite);
             const lastUsed = Math.max(0, ...used);
             if (!Number.isFinite(at) || at > lastUsed + 1) at = lastUsed + 1;
             const taken = used.includes(at);
-            const moved = ctx.data.map((d: any) => (taken && Number(d.order) >= at ? { ...d, order: Number(d.order) + 1 } : d));
+            const moved = ctx.data.map((d: Datum) => (taken && Number(d.order) >= at ? { ...d, order: Number(d.order) + 1 } : d));
             return [...moved, { source, target, label: 'message', kind: 'sync', order: at }];
         }, { name: 'addMessage', gesture: 'commit', pick: 'plane', channels: ['x1', 'y'] });
     }

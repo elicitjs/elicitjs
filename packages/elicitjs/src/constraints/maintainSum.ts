@@ -1,7 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { acceptsAll, oneField, proposedRows, checkStrategy, warnInvalid } from './shared.ts';
 import { clamp } from '../core/util.ts';
-import type { Constraint, ConstraintContext } from '../types.ts';
+import type { Constraint, ConstraintContext, Datum } from '../types.ts';
 
 // maintainSum: holds the sum of `field` to `total`.
 //   'cap' (default)  bound the touched row by the remaining budget
@@ -17,14 +17,14 @@ import type { Constraint, ConstraintContext } from '../types.ts';
 // off, 'cap' and 'redistribute' refuse it: nothing says which row to hold.
 
 /** A cell's share of the sum, or null for an unset cell (null, or not a number). */
-function share(row: any, field: string): number | null {
+function share(row: Datum, field: string): number | null {
     if (!row || row[field] == null) return null;
     const n = Number(row[field]);
     return Number.isFinite(n) ? n : null;
 }
 
 /** The sum of a column over the rows `take` accepts; unset cells add nothing. */
-function sumOf(data: any[], field: string, take?: (row: any, i: number) => boolean): number {
+function sumOf(data: Datum[], field: string, take?: (row: Datum, i: number) => boolean): number {
     let sum = 0;
     data.forEach((d, i) => {
         if (take && !take(d, i)) return;
@@ -35,17 +35,17 @@ function sumOf(data: any[], field: string, take?: (row: any, i: number) => boole
 }
 
 /** Is a row a context row? Those are left out of the sum. */
-function contextOf(ctx: ConstraintContext): (row: any) => boolean {
+function contextOf(ctx: ConstraintContext): (row: Datum) => boolean {
     const { isContext } = ctx;
     return (row) => !!isContext && isContext(row);
 }
 
 /** The rows whose share a proposal changed (a new row with a share counts). */
 function changedShares(
-    data: any[],
-    oldData: any[] | undefined,
+    data: Datum[],
+    oldData: Datum[] | undefined,
     field: string,
-    inContext: (row: any) => boolean,
+    inContext: (row: Datum) => boolean,
 ): number[] {
     return proposedRows(data, oldData)
         .filter(({ row, before }) => !inContext(row) && share(row, field) !== (before ? share(before, field) : null))
@@ -59,7 +59,7 @@ function changedShares(
 function wholeTable(
     ctx: ConstraintContext,
     holds: (sum: number) => boolean,
-    atRow: (data: any[], i: number, value: any, field: string, locked: any, inContext: (row: any) => boolean) => any[] | undefined,
+    atRow: (data: Datum[], i: number, value: any, field: string, locked: any, inContext: (row: Datum) => boolean) => any[] | undefined,
 ): any[] | false | undefined {
     const { data, oldData, field, locked } = ctx;
     if (field == null) return undefined;
@@ -94,7 +94,7 @@ export function maintainSum(options: { total?: number, field?: string, strategy?
                 const { data, field, locked } = ctx;
                 if (field == null) return undefined;
                 const inContext = contextOf(ctx);
-                const fixed = (d: any, i: number) => !!locked && locked(d, i);
+                const fixed = (d: Datum, i: number) => !!locked && locked(d, i);
                 // Locked rows keep their share; the free rows are scaled to the rest.
                 // Context rows are in neither.
                 const held = sumOf(data, field, (d, i) => !inContext(d) && fixed(d, i));
@@ -113,16 +113,16 @@ export function maintainSum(options: { total?: number, field?: string, strategy?
 
     if (strategy === 'redistribute') {
         const atRow = (
-            data: any[],
+            data: Datum[],
             activeIndex: number,
             value: any,
             field: string,
             locked: any,
-            inContext: (row: any) => boolean,
+            inContext: (row: Datum) => boolean,
         ) => {
             if (value == null) return undefined;
             // Context rows are out of the sum: they neither hold a share nor give way.
-            const fixed = (d: any, i: number) => inContext(d) || (!!locked && locked(d, i));
+            const fixed = (d: Datum, i: number) => inContext(d) || (!!locked && locked(d, i));
             // The lock will put a locked row back, so nothing gives way for it.
             if (fixed(data[activeIndex], activeIndex)) return undefined;
             // What the free rows share: the total less the locked rows' part.
@@ -132,7 +132,7 @@ export function maintainSum(options: { total?: number, field?: string, strategy?
             const lo = Math.min(0, budget), hi = Math.max(0, budget);
             const held = clamp(Number(value) || 0, lo, hi);
             // The rows that give way: free, set, and not the one edited.
-            const gives = (d: any, i: number) =>
+            const gives = (d: Datum, i: number) =>
                 i !== activeIndex && !fixed(d, i) && share(d, field) != null;
             const others = sumOf(data, field, gives);
             const givers = data.filter(gives).length;
@@ -159,11 +159,11 @@ export function maintainSum(options: { total?: number, field?: string, strategy?
 
     // strategy === 'cap' (default)
     const capped = (
-        data: any[],
+        data: Datum[],
         activeIndex: number,
         value: any,
         field: string,
-        inContext: (row: any) => boolean,
+        inContext: (row: Datum) => boolean,
     ): number | undefined => {
         // A context row is locked: the lock puts it back.
         if (value == null || inContext(data[activeIndex])) return undefined;

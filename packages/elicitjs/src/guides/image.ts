@@ -13,10 +13,10 @@ import { warn } from '../core/dev.ts';
 // in CSS.
 
 import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.ts';
-import type { FillImage, Guide, ImageGuideOptions } from '../types.ts';
+import type { FillImage, Guide, ImageGuideOptions, Scale } from '../types.ts';
 
 /** One axis's pixel span: the [lo, hi] pair through the scale, else the full extent. */
-function spanOf(span: any, scale: any, full: number, axis: 'x' | 'y'): [number, number] | null {
+function spanOf(span: any, scale: Scale, full: number, axis: 'x' | 'y'): [number, number] | null {
     if (span == null) return [0, full];
     if (!Array.isArray(span) || span.length !== 2) {
         warn('invalid-value', `guides.image:${axis}`, `guides.image({ ${axis}: … }) takes a [lo, hi] pair in data units; ` +

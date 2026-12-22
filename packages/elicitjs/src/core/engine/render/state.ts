@@ -7,6 +7,7 @@ import { blendStyle } from '../fade.ts';
 import { drawsRows } from '../../util.ts';
 import { allSessions, featureSessions } from '../../../edit/drivers/index.ts';
 import type { PassContext } from '../render.ts';
+import type { FeatureNode } from '../../../types.ts';
 
 // Do the effects fade this frame? `effects.motion` says; unset, they do when a
 // highlight changes other rows too: a mute, neighbours, or a linked hover.
@@ -95,8 +96,8 @@ export function statePass(ctx: PassContext) {
     const grabbedNear: Record<string, Set<number>> = {};
     const grabbedFeature = ui.grab ? featureById.get(ui.grab.featureId) : null;
     if (effects.grabbed && effects.grabbed.enabled !== false && effects.grabbed.neighbours
-        && grabbedFeature && grabbedFeature.table != null && ui.grab.index != null) {
-        addRow(grabbedNear, grabbedFeature.table, ui.grab.index);
+        && grabbedFeature && grabbedFeature.table != null && ui.grab!.index != null) {
+        addRow(grabbedNear, grabbedFeature.table, ui.grab!.index);
         withNeighbours(effects.grabbed, grabbedNear);
     }
     // During a connect/rewire drag, the ports a release could land on
@@ -215,7 +216,7 @@ export function statePass(ctx: PassContext) {
             ? marks.find((m) => m && !m.ghost && handleKey(m) === handleKey(hoverRef)) || null
             : null;
         /** A sibling handle of the hovered one: same row, a different channel. */
-        const isOtherHandle = (node: any) => !!hoverHandle && node.channel != null
+        const isOtherHandle = (node: FeatureNode) => !!hoverHandle && node.channel != null
             && node.index === hoverHandle.index && node.channel !== hoverHandle.channel;
 
         // Restyle: merge every state a datum is in onto its nodes' `effectStyle`.
@@ -361,7 +362,7 @@ export function statePass(ctx: PassContext) {
         // A glyph part's outline paints in place, right after the part, so the
         // parts drawn after it cover it as they cover the part.
         const inPlace = !!feature.glyph;
-        const place = (source: any, node: any) => {
+        const place = (source: any, node: FeatureNode) => {
             if (!inScene) inScene = new Set(scene.children);
             if (!source || !inScene.has(source)) { scene.add(node); return; }
             node.inPlace = true;
@@ -390,7 +391,7 @@ export function statePass(ctx: PassContext) {
                 const overlays = handle ? outlineNodes(handle, state) : stateEffectNodes(nodesOf(i), [i], state);
                 const w = weights ? into[s].get(i) || 0 : 1;
                 const source = inPlace ? handle || nodesOf(i).find((m) => !m.ghost) : null;
-                overlays.forEach((node: any) => {
+                overlays.forEach((node: FeatureNode) => {
                     if (w < 1) node.opacity = (node.opacity != null ? node.opacity : 1) * w;
                     node.guide = true;
                     if (inPlace) place(source, node);

@@ -24,7 +24,7 @@ import { undock, insideOutline, sideLength } from '../plot/linkDock.ts';
 import { isDirected, linkRulesOf, linksIn } from '../core/schema.ts';
 import { warn } from '../core/dev.ts';
 import type { DockBox } from '../plot/linkDock.ts';
-import type { Edit, EditContext, NodeBox } from '../types.ts';
+import type { Datum, Edit, EditContext, FeatureNode, NodeBox } from '../types.ts';
 
 /** How near the pointer must come to a node's CENTRE for a drag to land on it, when no mark declares the node's box. */
 const CONNECT_THRESHOLD = 28;
@@ -54,7 +54,7 @@ const SNAPS = [0, -0.25, 0.25];
 const PRESS_SLOP = 3;
 
 /** The table the written links join: its name, schema, rows and key column. */
-function nodesOf(ctx: EditContext): { name: string, table: any, rows: any[], key: string } | null {
+function nodesOf(ctx: EditContext): { name: string, table: any, rows: Datum[], key: string } | null {
     const spec = (ctx as any).schemaSpec;
     if (!spec) return null;
     const links = linksIn(spec, (ctx as any).table);
@@ -129,7 +129,7 @@ function warnRefs(edit: string) {
  */
 function nodeGeometry(
     ctx: EditContext,
-    nodes: { table: any, rows: any[] },
+    nodes: { table: any, rows: Datum[] },
 ): { boxed: boolean, ported: boolean, boxes: (NodeBox | null)[], declared: boolean[], roles: (Record<string, string> | null)[] } {
     const cache = (ctx as any)._nodeGeo;
     if (cache) {
@@ -141,7 +141,7 @@ function nodeGeometry(
     // Which rows a mark gives a box; the others get a stand-in about their position.
     const declared: boolean[] = [];
     const noted = rule
-        ? (row: any, i: number, rows: any[]) => {
+        ? (row: Datum, i: number, rows: Datum[]) => {
             const box = rule(row, i, rows);
             declared[i] = !!box && [box.cx, box.cy, box.hw, box.hh].every(Number.isFinite);
             return box;
@@ -168,10 +168,10 @@ const allowedSides = (roles: Record<string, string> | null, end: 'source' | 'tar
  * else a node's body, else (a node no mark gives a box) the node whose centre is
  * within the edit's `threshold`.
  */
-export type Landing = { row: any, index: number, side: string | null, offset: number | null, on: 'port' | 'edge' | 'body' };
+export type Landing = { row: Datum, index: number, side: string | null, offset: number | null, on: 'port' | 'edge' | 'body' };
 function landingOf(
     ctx: EditContext,
-    nodes: { name: string, table: any, rows: any[] },
+    nodes: { name: string, table: any, rows: Datum[] },
     end: 'source' | 'target',
     exclude: number | null,
     self: { index: number, side: string | null, body: boolean } | null = null,
@@ -381,7 +381,7 @@ export function rewire(options: any = {}): Edit {
         scope: 'network',
         channels: endsAllowed,
         // It acts on the end handles it may move, not the link body.
-        grabs: (node: any) => endsAllowed.includes(node.channel),
+        grabs: (node: FeatureNode) => endsAllowed.includes(node.channel),
         // Ports the moved end could land on, excluding the other end's node
         // (a drop there removes the link).
         targets: (ctx: EditContext) => {

@@ -22,8 +22,9 @@ import { LINK_SIDES } from './linkRouter.ts';
 import { dock } from './linkDock.ts';
 import { isDirected, tableNamed } from '../core/schema.ts';
 import { warn } from '../core/dev.ts';
-import type { FeatureNode, Mark, MarkBuildContext, ScaleMap, SchemaSpec } from '../types.ts';
+import type { Datum, Edit, FeatureNode, Mark, MarkBuildContext, ScaleMap, SchemaSpec } from '../types.ts';
 import type { DockBox } from './linkDock.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 /**
  * Which way a link may use each edge of one node, from a `ports` value: a map from
@@ -93,7 +94,7 @@ export function portRolesOf(
 export function portRule(
     feature: any,
     schema: SchemaSpec,
-): (row: any, index: number, rows: any[]) => Record<string, 'out' | 'in' | 'both'> | null {
+): (row: Datum, index: number, rows: Datum[]) => Record<string, 'out' | 'in' | 'both'> | null {
     const directed = portsDirected(feature, schema);
     return (row, index, rows) => portRolesOf(rawChannel(feature.channels, 'ports', row, false, index, rows), directed);
 }
@@ -135,8 +136,8 @@ export function roleAllows(role: 'out' | 'in' | 'both' | undefined, end: 'source
  * `connect` edit writes, else the only links table.
  * @param feature a port feature
  */
-export function portsDirected(feature: any, schema: SchemaSpec): boolean | undefined {
-    const edit = (feature.edits || []).find((e: any) => e && e.table != null);
+export function portsDirected(feature: Feature, schema: SchemaSpec): boolean | undefined {
+    const edit = (feature.edits || []).find((e: Edit) => e && e.table != null);
     return isDirected(schema, edit ? tableNamed(schema, edit.table).table : undefined);
 }
 
@@ -150,7 +151,7 @@ export function portsDirected(feature: any, schema: SchemaSpec): boolean | undef
 export function portFeature(host: any, spec: any): Mark {
     const { edit, ...value } = spec || {};
     const channels = { ports: value };
-    const feature: any = {
+    const feature: Feature = {
         id: `${host.id}/ports`,
         type: 'port',
         // Same table and glyph as its node, so it paints with it.
@@ -165,7 +166,7 @@ export function portFeature(host: any, spec: any): Mark {
         portHost: host,
 
         build: (
-            currentData: any[],
+            currentData: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,

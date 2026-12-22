@@ -29,9 +29,10 @@ import { warnUnknownSpecKeys, warnRendererSupport } from './guards.ts';
 import { resolveLooks } from './looks.ts';
 import { drawsRows } from './util.ts';
 import type {
-    Chart, ChartGroup, ChartSpec, DataFor, Dataset, DatasetSpec, ElicitSpec, FieldSchema, MultiChartSpec,
-    Renderer, SchemaInput,
+    Chart, ChartGroup, ChartSpec, DataFor, Dataset, DatasetSpec, ElicitSpec, FeatureNode,
+    FieldSchema, GestureEvent, MultiChartSpec, Renderer, SchemaInput,
 } from '../types.ts';
+import type { Interaction } from './engine/types.ts';
 
 /**
  * A dataset and one chart over it, from one spec: `Elicit.dataset(spec).chart(spec)`.
@@ -207,7 +208,10 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
     //              recorded only when a guide `tracksPointer`; never dispatched
     //   acting     is the pointer on something it can act on, or pressing? (guides.annotate yields)
     //   used       per feature, the edits that changed the data (guides.annotate's `until-used`)
-    const ui: { session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any, edits?: any[] } | null, planeHover: Record<string, any[]>, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[], strokeScales: any, acting: boolean, used: Map<string, Set<any>> } = { session: {}, preview: null, selection: dataset.selection, hover: null, planeHover: {}, grab: null, pointer: null, hit: null, hits: [], strokeScales: null, acting: false, used: new Map() };
+    const ui: Interaction = {
+        session: {}, preview: null, selection: dataset.selection, hover: null, planeHover: {}, grab: null,
+        pointer: null, hit: null, hits: [], strokeScales: null, acting: false, used: new Map(),
+    };
 
     // This chart's way into the dataset (attached below, once the chart is built).
     // Commits made through it are this chart's.
@@ -315,7 +319,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
     { const problem = clipProblem(spec.clip); if (problem) warn('invalid-value', 'spec:clip', problem, { path: 'clip' }); }
     const clipNow = () => clipRect(spec.clip, clipAuto, chart.innerWidth, chart.innerHeight);
     // Past the clip rect only `unclipped` nodes are hit-testable, matching what is drawn.
-    const visibleAt = (nodes: any[], x: number, y: number) => clipVisible(nodes, x, y, clipNow());
+    const visibleAt = (nodes: FeatureNode[], x: number, y: number) => clipVisible(nodes, x, y, clipNow());
 
     // Does the last built scene carry any `onHover` node (a port)? Then a hover
     // change must re-render even when the `hovered` effect paints nothing.
@@ -324,7 +328,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
      * Which handle of a row a node is, by the tags marks use to tell their handles
      * apart — stable across rebuilds, which object identity is not.
      */
-    const handleKey = (node: any) => (node
+    const handleKey = (node: FeatureNode) => (node
         ? `${node.index}\0${node.channel ?? ''}\0${node.side ?? ''}`
         : '');
 
@@ -396,7 +400,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),
-        handleEvent: (event: any) => handleEvent(event),
+        handleEvent: (event: GestureEvent) => handleEvent(event),
     });
 
     // A destroyed chart draws nothing more.
@@ -484,7 +488,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
         dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, seedSchemaSpec, setDomains: dataset.setDomains, mode,
         container: container as HTMLDivElement,
         stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion,
-        handleEvent: (event: any) => handleEvent(event),
+        handleEvent: (event: GestureEvent) => handleEvent(event),
         update: () => update(),
         drawNow: () => drawNow(),
         retire: () => { alive = false; clearTimeout(first); },

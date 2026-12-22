@@ -4,6 +4,7 @@
 import { warn, joinPath } from '../core/dev.ts';
 import { scaleFor } from '../core/scales.ts';
 import type { Edit, ResolvedChannel, ScaleMap } from '../types.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 /** Looks like an Edit descriptor (gesture + apply) rather than a ChannelSpec. */
 function looksLikeEdit(v: any): boolean {
@@ -100,7 +101,7 @@ export function trendUnseeded(feature: any, edit: Edit, fields: Record<string, a
  * leaves it out of `activeEdits`, and `warnCreateOnNonMark` reports it.
  * @param fields the written table's schema fields
  */
-export function creatorNeverFires(feature: any, edit: Edit, fields: Record<string, any> | undefined): boolean {
+export function creatorNeverFires(feature: Feature, edit: Edit, fields: Record<string, any> | undefined): boolean {
     if (!isDatasetCreator(edit)) return false;
     return feature.views === 'scale' || trendUnseeded(feature, edit, fields).length > 0;
 }
@@ -110,7 +111,7 @@ export function creatorNeverFires(feature: any, edit: Edit, fields: Record<strin
  * is an Edit), or an edit on a channel with no field to write.
  * @param label how to name the mark in the message
  */
-export function warnMisplacedEdits(feature: any, label?: (f: any) => string) {
+export function warnMisplacedEdits(feature: Feature, label?: (f: Feature) => string) {
     const channels = feature.channels || {};
     const name_ = label ? label(feature) : `"${feature.id || '?'}"`;
     const fid = feature.id || feature.type || '?';

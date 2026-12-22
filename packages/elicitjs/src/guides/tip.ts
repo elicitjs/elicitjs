@@ -8,6 +8,7 @@ import { measureText } from '../core/measure.ts';
 import { markCenter } from '../edit/shared.ts';
 import { resolveFormat } from '../core/format.ts';
 import type { Guide, TipGuideOptions } from '../types.ts';
+import type { Feature } from '../core/engine/types.ts';
 
 // Read when the guide is made: the mark it reads, and two functions that are
 // the value itself (`text` takes the row, `format` the number).
@@ -48,7 +49,7 @@ export function tip(options: TipGuideOptions = {}): Guide {
                 anchor = 'pointer', dx = 12, dy = 12, fill, stroke, fontSize = guideLabelSize(ctx.theme), touch = true,
             } = resolveGuideOptions(options, ctx, KEEP);
             if (pointer.touch && !touch) return [];
-            const feature = (ctx.features || []).find((f: any) => f.id === hit.featureId);
+            const feature = (ctx.features || []).find((f: Feature) => f.id === hit.featureId);
             const row = feature && hit.index != null ? (ctx.tableOf(feature) || [])[hit.index]
                 : (hit.node.data != null ? hit.node.data : null);
             if (!row) return [];

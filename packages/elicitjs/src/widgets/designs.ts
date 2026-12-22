@@ -45,7 +45,7 @@ export function labelNode(
   fontSize?: number, fontWeight?: number | string } = {},
 ): FeatureNode {
     const fontSize = o.fontSize != null ? o.fontSize : t.labelSize;
-    const node: any = {
+    const node: FeatureNode = {
         type: 'text', x, y, text: String(text),
         textAnchor: o.anchor || 'middle', lineAnchor: 'middle', dominantBaseline: 'central',
         fontSize, fill: o.fill != null ? o.fill : t.label,
@@ -118,7 +118,7 @@ const ring: WidgetDesign = {
     list: false,
     tiles: false,
     option: (o, t) => {
-        const nodes: any[] = [];
+        const nodes: FeatureNode[] = [];
         if (o.layout === 'cell') {
             nodes.push({ type: 'rect', x: o.x, y: o.y, width: o.width, height: o.height,
                 fill: t.cellFill, stroke: t.cellStroke, strokeWidth: 1 });
@@ -212,7 +212,7 @@ const box: WidgetDesign = {
 const block: WidgetDesign = {
     extends: 'box',
     option: (o, t) => {
-        const nodes: any[] = [{ type: 'rect', x: o.x, y: o.y, width: o.width, height: o.height, rx: t.corner, fill: t.soft }];
+        const nodes: FeatureNode[] = [{ type: 'rect', x: o.x, y: o.y, width: o.width, height: o.height, rx: t.corner, fill: t.soft }];
         if (o.layout === 'cell') {
             if (o.selected) nodes.push(checkNode(o.cx, o.cy + 0.5, t));
             return nodes;

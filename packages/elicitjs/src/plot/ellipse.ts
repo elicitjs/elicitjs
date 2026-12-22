@@ -8,7 +8,7 @@ import {
     encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions,
     themeOf, markDefaults, positionalKeys, markCommon, placeRow } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
-import type { FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
 
 export function ellipse(options: any = {}): Mark {
     const opts = normalizeMarkOptions(options, { mark: 'ellipse', allow: MARK_OPTIONS.ellipse });
@@ -28,9 +28,9 @@ export function ellipse(options: any = {}): Mark {
          * ellipse keeps its unrotated box. None for a row with no position.
          */
         nodeBox: (
-            d: any,
+            d: Datum,
             i: number,
-            rows: any[],
+            rows: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
@@ -43,7 +43,7 @@ export function ellipse(options: any = {}): Mark {
             return box;
         },
 
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const defaults = markDefaults(scales, 'ellipse', { fill: themeOf(scales).ink });
             const at = { cx: 0, cy: 0, angle: 0 };
             return currentData.flatMap((d, i) => {

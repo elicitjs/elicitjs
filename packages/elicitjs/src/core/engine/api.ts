@@ -7,10 +7,11 @@ import { warn } from '../dev.ts';
 import { driverFor } from '../../edit/drivers/index.ts';
 import { computeZoomWrites, computePanWrites, viewStateOf, viewResetRefs, viewOptionsOf } from '../../edit/view.ts';
 import type {
-    Actor, Chart, ChartView, ControlResult, Dataset, Edit, EditInfo, Point, Renderer, ScaleMap,
-    SchemaSpec, ViewZoomByOptions,
+    Actor, Chart, ChartView, ControlResult, Dataset, Edit, EditInfo, FeatureNode, GestureEvent,
+    Point, Renderer, ScaleMap, SchemaSpec, Theme, ViewZoomByOptions,
 } from '../../types.ts';
 import type { ChartState } from './state.ts';
+import type { Feature } from './types.ts';
 
 // Encoding a value and inverting the resulting pixel can cost a few ULPs.
 function sameValue(a: any, b: any) {
@@ -27,12 +28,12 @@ export type ApiDeps = {
     /** detach the chart from its dataset */
     detach: () => void;
     renderer: Renderer;
-    features: any[];
+    features: Feature[];
     listeners: { stage: Set<Function>, render: Set<Function>, destroy: Set<Function> };
     /** the read surface (engine/view.ts) */
     view: ReturnType<typeof import('./view.ts').createView>;
     /** the resolved theme */
-    theme: any;
+    theme: Theme;
     featureNodes: Record<string, any[]>;
     schemaSpec: SchemaSpec;
     seedSchemaSpec: SchemaSpec;
@@ -40,16 +41,16 @@ export type ApiDeps = {
     mode: 'fixed' | 'scale' | 'reflow';
     container: HTMLDivElement;
     stages: ReturnType<typeof import('./stages.ts').createStages>;
-    tableOf: (feature: any) => any[];
+    tableOf: (feature: Feature) => any[];
     rowIndexOf: (name: string, i: number) => number;
-    frameScalesFor: (feature: any, node: any, index?: number | null) => ScaleMap | null;
+    frameScalesFor: (feature: Feature, node: any, index?: number | null) => ScaleMap | null;
     rowTargeted: (edit: Edit) => boolean;
     /** abort the gesture in flight, uncommitted */
     abortGesture: () => void;
     measure: () => boolean;
     /** cancel a pending animation frame */
     stopMotion: () => void;
-    handleEvent: (event: any) => void;
+    handleEvent: (event: GestureEvent) => void;
     update: () => void;
     /** draw now if a held transaction left a draw waiting */
     drawNow: () => void;
@@ -72,7 +73,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
     const { nodeOf: viewNodeOf, bindingOf, ...viewRead } = view;
     const nodeOf = fresh(viewNodeOf);
     const read = Object.fromEntries(Object.entries(viewRead).map(([k, fn]) => [k, fresh(fn)])) as Omit<typeof view, 'nodeOf' | 'bindingOf'>;
-    const handleEvent = (event: any) => { deps.drawNow(); deps.handleEvent(event); };
+    const handleEvent = (event: GestureEvent) => { deps.drawNow(); deps.handleEvent(event); };
     const update = () => deps.update();
 
     // After destroy() the chart is inert: a call that would drive it warns.
@@ -90,7 +91,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
 
     // An event as dispatch takes it, or null after a warning. A view from
     // `scene()` / `hit()` given as `node` stands for the node it was read from.
-    const eventOf = (event: any, call: string, scoped = false) => {
+    const eventOf = (event: GestureEvent, call: string, scoped = false) => {
         if (!event || typeof event !== 'object' || typeof event.type !== 'string') {
             warn('bad-call', 'emit:event', `${call}: an event is an object with a \`type\`, such as { type: "click", x, y } in inner pixels. Nothing was sent.`);
             return null;
@@ -110,18 +111,18 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
 
     // Injects a renderer-shaped event: { type, node?, x?, y?, value?, nudge?, rawEvent? },
     // with `x`/`y` in inner (margin-subtracted) pixels.
-    const emit = (event: any) => {
+    const emit = (event: GestureEvent) => {
         if (gone('emit')) return;
         const e = eventOf(event, 'chart.emit(event)');
         if (e) handleEvent(e);
     };
     // A control's own events.
-    const dispatch = (event: any) => { if (!gone('control')) handleEvent(event); };
+    const dispatch = (event: GestureEvent) => { if (!gone('control')) handleEvent(event); };
 
     // Finds the (feature, edit) with this `name`, preferring one active at the
     // current stage. Scanned each call to track stages.
     const findNamedEdit = (name: string) => {
-        let hit: { feature: any, edit: any, active: boolean } | null = null;
+        let hit: { feature: Feature, edit: Edit, active: boolean } | null = null;
         // Count distinct edits by `apply`, which survives collectEdits' copy. One
         // edit on several glyph parts (a face's two eyes) is not a collision.
         const distinct: Set<any> = new Set();
@@ -142,7 +143,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
 
     // The scene node an edit acts on for a row (`nodeForRow`). Not cached; nodes
     // rebuild each update.
-    const nodeFor = (feature: any, edit: any, row: number, ref: any = null) => {
+    const nodeFor = (feature: Feature, edit: Edit, row: number, ref: any = null) => {
         deps.drawNow();
         return nodeForRow(featureNodes[feature.id], edit, row, ref);
     };
@@ -150,7 +151,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
     // The open begin()…end() stroke per edit name, shared by every handle, so
     // `control(n).begin()` and a later `control(n).end()` pair up.
     // `at` is where the stroke's pointer last was, so `end()` releases there.
-    const strokes: Map<string | symbol | Edit, { row: number, node: any, at: { x: number, y: number } | null }> = new Map();
+    const strokes: Map<string | symbol | Edit, { row: number, node: FeatureNode, at: { x: number, y: number } | null }> = new Map();
 
     // A handle bound to an edit placement or name and a datum. It routes by the edit's `gesture`;
     // the engine dispatch never knows a controller exists. `target` is a row
@@ -180,7 +181,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
             ? binding.index === index && binding.datum != null ? binding.datum
                 : tableOf(binding.feature)[rowIndexOf(table, index)] : null;
         const identity = key && datum?.[key];
-        const rowOf = (feature: any) => {
+        const rowOf = (feature: Feature) => {
             if (!binding || table == null) return rowIndexOf(feature ? feature.table : schemaSpec.primary, index);
             if (!datum) return -1;
             const rows = tableOf(feature);
@@ -203,7 +204,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
         };
 
         // The edit, row and node a call drives, or null after a warning that says why.
-        const resolve = (method: string): { feature: any, edit: any, row: number, node: any } | null => {
+        const resolve = (method: string): { feature: Feature, edit: Edit, row: number, node: FeatureNode } | null => {
             const found = find();
             if (!found) return null;
             const { feature, edit } = found;
@@ -240,7 +241,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
         // Encodes a value to the pointer that would set it, through the scales the
         // edit inverts. Untouched axes keep the datum's current pixel. `encoded` is
         // false when no channel could carry the value.
-        const dragPointer = (t: { feature: any, edit: any, row: number, node: any }, value: any) => {
+        const dragPointer = (t: { feature: Feature, edit: Edit, row: number, node: FeatureNode }, value: any) => {
             const { feature, edit, row, node } = t;
             const center = markCenter(node);
             const datum = tableOf(feature)[row];
@@ -402,7 +403,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
             // Raw passthrough to this edit alone, auto-scoped to the node it acts on
             // for the datum. A plane edit gets no node, so its `x`/`y` route through
             // the plane.
-            emit(event: any) {
+            emit(event: GestureEvent) {
                 const given = eventOf(event, `chart.control("${name}").emit(event)`, true);
                 if (!given) return;
                 event = given;

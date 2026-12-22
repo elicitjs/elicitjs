@@ -7,7 +7,7 @@
 
 import { themeOf } from './mark.ts';
 import { treeOf } from '../core/hierarchy.ts';
-import type { Edit, FeatureNode, ScaleMap } from '../types.ts';
+import type { Datum, Edit, FeatureNode, ScaleMap } from '../types.ts';
 
 /** The button's radius, and how far its centre sits in from the box's right edge, in pixels. */
 const RADIUS = 7;
@@ -31,7 +31,7 @@ export function foldButton(host: any, channel: Record<string, any>, edit: Edit):
         foldHost: host,
 
         build: (
-            currentData: any[],
+            currentData: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,

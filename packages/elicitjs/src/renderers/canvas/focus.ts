@@ -5,16 +5,17 @@ import { DEFAULT_EFFECTS, focusNodes } from '../../core/effects.ts';
 import { focusAttrs, keyGesture } from '../shared.ts';
 import { sceneOrder, writeAttr } from '../d3-renderer/dom.ts';
 import { focusBox } from './draw.ts';
+import type { FeatureNode, RenderContext } from '../../types.ts';
 
 /** The same mark from one frame to the next. */
-const keyOf = (n: any) => `${n.featureId}:${n.index}:${n.type}:${n.channel ?? ''}:${n.side ?? ''}:${n.category ?? ''}`;
+const keyOf = (n: FeatureNode) => `${n.featureId}:${n.index}:${n.type}:${n.channel ?? ''}:${n.side ?? ''}:${n.category ?? ''}`;
 
 /** A node's paint layer, for the Tab order: marks, chrome, then what sits on top. */
-const layerOf = (n: any, clip: boolean) => (n.atop ? 2 : 0) + (clip && n.unclipped ? 1 : 0);
+const layerOf = (n: FeatureNode, clip: boolean) => (n.atop ? 2 : 0) + (clip && n.unclipped ? 1 : 0);
 
 export class CanvasFocus {
     declare _canvas: HTMLCanvasElement;
-    declare _getCtx: () => any;
+    declare _getCtx: () => RenderContext;
     declare _on: { repaint: () => void, reveal: (box: { x: number, y: number, width: number, height: number }) => void };
     declare _stops: Map<string, any>;
     declare _focused: any;
@@ -25,13 +26,13 @@ export class CanvasFocus {
     declare _onIn: (e: any) => void;
     declare _onOut: () => void;
     declare _onKey: (e: any) => void;
-    declare _onClick: (e: any) => void;
+    declare _onClick: (e: PointerEvent) => void;
     declare _onForced: () => void;
 
     /** @param getCtx the latest render context, or null */
     constructor(
         canvas: HTMLCanvasElement,
-        getCtx: () => any,
+        getCtx: () => RenderContext,
         on: { repaint: () => void, reveal: (box: { x: number, y: number, width: number, height: number }) => void },
     ) {
         this._canvas = canvas;
@@ -80,7 +81,7 @@ export class CanvasFocus {
     /** Give each focusable node of the frame its stop, in paint order. */
     sync() {
         const { scene, clip } = this._getCtx();
-        let nodes: any[] = [];
+        let nodes: FeatureNode[] = [];
         let layers = 0;
         for (const n of scene.children || []) {
             if (!n || !n.focusable || n.background || n.guide || n.effect) continue;
@@ -130,7 +131,7 @@ export class CanvasFocus {
      * takes the focus from any other.
      * @param node the pressed node, or null for empty space
      */
-    press(node: any) {
+    press(node: FeatureNode) {
         const el = node && node.focusable ? this._stops.get(keyOf(node)) : null;
         if (!el) {
             if (this._focused) this._focused.blur();
@@ -167,7 +168,7 @@ export class CanvasFocus {
         if (!node || (this._forced && this._forced.matches)) return [];
         const effects = this._getCtx().effects || DEFAULT_EFFECTS;
         return focusNodes(node, effects.hovered)
-            .map((n: any) => ({ ...n, effect: true, inPlace: false, unclipped: true }));
+            .map((n: FeatureNode) => ({ ...n, effect: true, inPlace: false, unclipped: true }));
     }
 
     /**

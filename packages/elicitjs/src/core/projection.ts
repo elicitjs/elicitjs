@@ -7,6 +7,7 @@
 
 import * as d3 from 'd3';
 import { warn, warningsEnabled } from './dev.ts';
+import type { Feature } from './engine/types.ts';
 
 export type ProjectionContext = {
   apply: (p: [number, number]) => [number, number] | null,

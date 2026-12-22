@@ -12,9 +12,9 @@ import { isDiscrete } from '../core/scales.ts';
 import { moveOptions, MOVE_MODE, EDIT_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
 import { warnOptionValues } from '../core/optionValues.ts';
 import type {
-    BrushRectOptions, BrushSelectOptions, BrushSpanOptions, CreateOptions, DuplicateOptions, Edit,
-    EditContext, EditOptions, EditTextOptions, MoveOptions, RemoveOptions, ResolvedChannel,
-    RotateOptions, SelectEditOptions, ToggleOptions,
+    BrushRectOptions, BrushSelectOptions, BrushSpanOptions, CreateOptions, Datum, DuplicateOptions,
+    Edit, EditContext, EditOptions, EditTextOptions, FeatureNode, MoveOptions, RemoveOptions,
+    ResolvedChannel, RotateOptions, SelectEditOptions, ToggleOptions,
 } from '../types.ts';
 
 const warnRelativePaired = () => warn(
@@ -83,7 +83,7 @@ function writeToSelection(ctx: any, field: string, value: any) {
     const group = selectedGroup(ctx);
     if (!group) return { ...ctx.datum, [field]: value };
     const set = new Set(group);
-    return ctx.data.map((d: any, i: number) =>
+    return ctx.data.map((d: Datum, i: number) =>
         (set.has(i) && !(ctx.locked && ctx.locked(d, i)) ? { ...d, [field]: value } : d));
 }
 
@@ -500,7 +500,7 @@ export function slide(options: EditOptions & { axis?: 'x'|'y', increase?: 'left'
     // Where on its track the row's value sits: the pointer a keyboard step starts
     // from, so it steps from the value instead of the mark's centre. Added after
     // makeEdit: it is the edit's own inverse, not an option.
-    const pointerAt = (ctx: { channels: ResolvedChannel[], datum: any, node: any }) => {
+    const pointerAt = (ctx: { channels: ResolvedChannel[], datum: Datum, node: FeatureNode }) => {
         const ch = ctx.channels[0];
         const c = markCenter(ctx.node);
         const v = ch && ctx.datum ? numOf(ctx.datum[ch.field]) : null;
@@ -593,7 +593,7 @@ export function rotate(options: RotateOptions = {}): Edit {
             const scale = ch && ch.scale;
             if (!scale || !scale.invertible) return undefined;
             const deg = pointerAngle(ctx);
-            const writeOne = (d: any) => {
+            const writeOne = (d: Datum) => {
                 if (!relativeTo) {
                     return { ...d, [ch.field]: scale.invertValue(deg) };
                 }

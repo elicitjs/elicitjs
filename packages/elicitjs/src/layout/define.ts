@@ -12,7 +12,7 @@
 import { warn, warnUnknownKeys } from '../core/dev.ts';
 import { LAYOUT_UNIVERSAL_OPTIONS, LAYOUT_OPTIONS } from '../vocabulary.ts';
 import { warnOptionValues } from '../core/optionValues.ts';
-import type { LayoutContext, LayoutPass, LayoutSpec } from '../types.ts';
+import type { Datum, LayoutContext, LayoutPass, LayoutSpec } from '../types.ts';
 
 /** Mistaken layout option keys, with the correction to show. */
 const MISTAKEN_LAYOUT_OPTIONS: Record<string, string> = {
@@ -54,7 +54,7 @@ export function scopeOption(type: string, scope: any) {
 }
 
 /** A row predicate (`where`), or undefined with a warning when it is not a function. */
-export function rowTest(type: string, where: any): ((d: any, i: number, rows: any[]) => boolean) | undefined {
+export function rowTest(type: string, where: any): ((d: Datum, i: number, rows: Datum[]) => boolean) | undefined {
     if (where === undefined || typeof where === 'function') return where;
     warn(
         'invalid-value', `layout:${type}:where`,
@@ -103,7 +103,7 @@ export function makeLayout(spec: { type: string, pass: LayoutPass, options?: Rec
  */
 export function defineLayout(
     fn: (ctx: LayoutContext) => void,
-    options: { table?: string, where?: (d: any, i: number, rows: any[]) => boolean } = {},
+    options: { table?: string, where?: (d: Datum, i: number, rows: Datum[]) => boolean } = {},
 ): LayoutSpec {
     const { table, where } = layoutOptions('custom', options);
     const test = rowTest('custom', where);

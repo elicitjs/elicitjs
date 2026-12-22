@@ -1,7 +1,7 @@
 // Helpers shared by the constraints.
 import { warn } from '../core/dev.ts';
 import { defineConstraint, changedCells } from './define.ts';
-import type { Constraint, ConstraintContext } from '../types.ts';
+import type { Constraint, ConstraintContext, Datum } from '../types.ts';
 
 /**
  * A rule built without an option it needs: warns `missing-option` and accepts
@@ -79,11 +79,11 @@ export function repairCells(ctx: ConstraintContext, fix: (n: number, field: stri
  * @returns the copy, when any run changed it
  */
 export function eachSeriesRun(
-    data: any[],
+    data: Datum[],
     series: string | null,
     field: string,
-    orderOf: (row: any, i: number) => number,
-    eachRun: (run: number[], next: any[]) => boolean,
+    orderOf: (row: Datum, i: number) => number,
+    eachRun: (run: number[], next: Datum[]) => boolean,
 ): any[] | undefined {
     const groups = groupRows(data, (d) => (series ? d[series] : null));
     const next = data.map((d) => ({ ...d }));
@@ -107,8 +107,8 @@ export function lockedFrom(
     run: number[],
     at: number,
     step: 1 | -1,
-    data: any[],
-    locked: (row: any, i: number) => boolean,
+    data: Datum[],
+    locked: (row: Datum, i: number) => boolean,
 ): number {
     for (let k = at + step; k >= 0 && k < run.length; k += step) if (locked(data[run[k]], run[k])) return k;
     return -1;
@@ -120,7 +120,7 @@ export function lockedFrom(
  * neighbour already settled. Changes `next`; says whether anything moved.
  */
 export function sweepOut(
-    next: any[],
+    next: Datum[],
     run: number[],
     field: string,
     pivot: number,
@@ -163,7 +163,7 @@ export function oneField(type: string, field: any): string | undefined {
  * @param active the proposed row
  * @param before the same row before this edit, if any
  */
-export function movedFields(fields: string[], active: any, before: any): string[] {
+export function movedFields(fields: string[], active: any, before: Datum): string[] {
     if (!active || !before) return [];
     return fields.filter((f) => numOf(before[f]) !== numOf(active[f]));
 }
@@ -186,9 +186,9 @@ export function rewrap(prev: any, n: number): any {
  * @param accept rows to include (default all)
  */
 export function groupRows(
-    data: any[],
-    keyOf: (row: any) => any,
-    accept?: (row: any) => boolean,
+    data: Datum[],
+    keyOf: (row: Datum) => any,
+    accept?: (row: Datum) => boolean,
 ): Map<any, number[]> {
     const groups: Map<any, number[]> = new Map();
     data.forEach((d, i) => {
@@ -214,11 +214,11 @@ export function shifted(v: any, delta: number): any {
  * @param data the proposed rows
  * @param oldData the committed rows
  */
-export function proposedRows(data: any[], oldData: any[] | undefined): { i: number, row: any, before: any }[] {
+export function proposedRows(data: Datum[], oldData: Datum[] | undefined): { i: number, row: Datum, before: Datum }[] {
     const old = new Set(oldData || []);
     const kept = new Set(data);
     const aligned = !!oldData && data.length >= oldData.length;
-    const out: { i: number, row: any, before: any }[] = [];
+    const out: { i: number, row: Datum, before: any }[] = [];
     data.forEach((row, i) => {
         if (!row || old.has(row)) return;
         const prev = aligned && oldData && i < oldData.length ? oldData[i] : undefined;

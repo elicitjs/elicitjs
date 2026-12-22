@@ -459,8 +459,9 @@ export interface EditContext {
   datum?: Datum;
   index?: number | null;
   pointer: { x: number; y: number };
-  node: any | null;
-  event: any;
+  node: FeatureNode | null;
+  // The DOM event behind the gesture. Undefined for one made by `chart.control`.
+  event: MouseEvent | KeyboardEvent | TouchEvent | undefined;
   // A wheel gesture's travel in pixels, normalized by the renderer (edit.view.zoom reads deltaY).
   deltaX?: number;
   deltaY?: number;
@@ -3711,7 +3712,7 @@ export interface GestureEvent {
   type: 'dragstart' | 'drag' | 'dragend' | 'click' | 'dblclick' | 'commit' | 'draft' | 'wheel' | 'pointermove' | 'pointerleave' | (string & {});
   // The scene node the gesture landed on. Present -> direct-pick dispatch to that
   // node's feature; absent -> plane dispatch fans to every feature.
-  node?: any;
+  node?: FeatureNode | null;
   x?: number;
   y?: number;
   // A non-pixel payload (a typed string, a picked value) read as `ctx.value` — how

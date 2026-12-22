@@ -17,12 +17,12 @@ import * as ui from '../ui/index.ts';
 import { measureBlock } from '../core/measure.ts';
 import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
-import type { CardSortOptions, Chart, ElicitSpec, UiPart } from '../types.ts';
+import type { CardSortOptions, Chart, Datum, ElicitSpec, UiPart } from '../types.ts';
 
-const isPile = (d: any) => d.kind === 'pile';
-const isCategory = (d: any) => d.kind === 'category';
-const isCard = (d: any) => d.kind === 'card';
-const holdsCards = (d: any) => isPile(d) || isCategory(d);
+const isPile = (d: Datum) => d.kind === 'pile';
+const isCategory = (d: Datum) => d.kind === 'category';
+const isCard = (d: Datum) => d.kind === 'card';
+const holdsCards = (d: Datum) => isPile(d) || isCategory(d);
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** The pile's id: its cards' `parent`. */
@@ -178,8 +178,8 @@ const build: (opts?: CardSortOptions) => ElicitSpec = defineWidget('cardSort', (
                 fontWeight: 600,
                 fill: t.question,
                 textAnchor: 'start',
-                dx: (d: any) => -d.w / 2 + 12,
-                dy: (d: any) => -d.h / 2 + 18,
+                dx: (d: Datum) => -d.w / 2 + 12,
+                dy: (d: Datum) => -d.h / 2 + 18,
                 edits: nameEdits,
                 channels: { text: { field: 'label' } },
             }),

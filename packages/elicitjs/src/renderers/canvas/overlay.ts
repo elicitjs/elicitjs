@@ -1,15 +1,16 @@
+import type { RenderContext } from '../../types.ts';
 // A layer of HTML in front of a canvas, in the scene's own pixels: the text editor
 // and what is drawn past the chart's edge live in it. It takes no room and no
 // pointer of its own.
 
 export class CanvasOverlay {
     declare _canvas: HTMLCanvasElement;
-    declare _getCtx: () => any;
+    declare _getCtx: () => RenderContext;
     declare _anchor: HTMLElement | null;
     declare _plane: HTMLElement | null;
 
     /** @param getCtx the latest render context */
-    constructor(canvas: HTMLCanvasElement, getCtx: () => any) {
+    constructor(canvas: HTMLCanvasElement, getCtx: () => RenderContext) {
         this._canvas = canvas;
         this._getCtx = getCtx;
         /** in the flow after the canvas, so it scrolls with it */

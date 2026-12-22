@@ -14,6 +14,7 @@
 
 import { warn } from './dev.ts';
 import { blendRoutes, shiftRoute, fractionNear, easeOut, endMove, moveBy } from './morph.ts';
+import type { Datum, FeatureNode } from '../types.ts';
 
 /** How long a change takes to settle, in ms. */
 const DEFAULT_DURATION = 220;
@@ -275,9 +276,9 @@ export function createMotion(duration: number): Motion {
  */
 export function easeRows(
     track: Track,
-    rows: any[],
+    rows: Datum[],
     columns: { field: string, encode: (v: any) => number, invert: (px: number) => any }[],
-    { keyOf, snap, fixed, slow }: { keyOf: (row: any, i: number) => any, snap?: boolean, fixed?: (i: number) => boolean,
+    { keyOf, snap, fixed, slow }: { keyOf: (row: Datum, i: number) => any, snap?: boolean, fixed?: (i: number) => boolean,
   slow?: (i: number, was: Record<string, number>, goal: Record<string, number>) => number },
 ): any[] {
     const goals: Map<any, Record<string, number>> = new Map();
@@ -333,7 +334,7 @@ const NODE_GEOMETRY: Record<string, string[]> = {
 const PLACED = ['cx', 'cy'];
 
 /** The fields that place this node, or undefined when it cannot be eased. */
-export function geometryOf(node: any): string[] | undefined {
+export function geometryOf(node: FeatureNode): string[] | undefined {
     if (!node) return undefined;
     // A node that rides a route (a link's line, marker, label) moves only with it (`morphNodes`).
     if (node.rides) return [];
@@ -361,11 +362,11 @@ const SATELLITES = ['editBox', 'effectShape'];
  */
 export function easeNodes(
     track: Track,
-    nodes: any[],
-    { keyOf, snap, fixed, shift, redraw }: { keyOf: (node: any, n: number) => any, snap?: boolean,
-  fixed?: (node: any) => boolean,
-  shift?: (node: any) => { x?: number, y?: number } | null | undefined,
-  redraw?: (node: any) => void },
+    nodes: FeatureNode[],
+    { keyOf, snap, fixed, shift, redraw }: { keyOf: (node: FeatureNode, n: number) => any, snap?: boolean,
+  fixed?: (node: FeatureNode) => boolean,
+  shift?: (node: FeatureNode) => { x?: number, y?: number } | null | undefined,
+  redraw?: (node: FeatureNode) => void },
 ): Set<any> {
     const goals: Map<any, Record<string, number>> = new Map();
     const nodeOf: Map<any, any> = new Map();
@@ -435,10 +436,10 @@ export function easeNodes(
  */
 export function morphNodes(
     morph: Morph,
-    nodes: any[],
+    nodes: FeatureNode[],
     { snap, fixed }: { snap?: boolean, fixed?: (index: number) => boolean },
 ) {
-    const rows: Map<number, { route: any, label: any, nodes: any[] }> = new Map();
+    const rows: Map<number, { route: any, label: any, nodes: FeatureNode[] }> = new Map();
     for (const node of nodes) {
         if (!node || !node.rides || typeof node.index !== 'number') continue;
         let row = rows.get(node.index);

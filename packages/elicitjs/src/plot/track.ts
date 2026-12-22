@@ -20,7 +20,7 @@ import { unitShape, placeShape } from './shapes.ts';
 import { routeOf, alongRoute, pathOfLines } from './trackGeometry.ts';
 import { HIT_WIDTH } from './hitpath.ts';
 import { clamp } from '../core/util.ts';
-import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
 
 const JOINS = ['round', 'straight', 'none'];
 
@@ -48,7 +48,7 @@ export function track(options: any = {}): Mark {
     const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
 
     /** The route of one row, in pixels. */
-    const routeFor = (d: any, i: number, rows: any[], scales: ScaleMap, width: number, height: number) => {
+    const routeFor = (d: Datum, i: number, rows: Datum[], scales: ScaleMap, width: number, height: number) => {
         const spec = typeof path === 'function' ? path(d, i, rows) : path;
         if (spec == null) return null;
         let pathD = String(spec);
@@ -73,7 +73,7 @@ export function track(options: any = {}): Mark {
         discreteScale: 'point',
         ...positionalKeys(channels),
 
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const defaults = markDefaults(scales, 'track', { stroke: themeOf(scales).ink, strokeWidth: 2 });
             const rows: FeatureNode[][] = [];
             currentData.forEach((d, i) => {

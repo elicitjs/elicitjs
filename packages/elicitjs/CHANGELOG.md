@@ -14,6 +14,7 @@ The library is now written in TypeScript. The import paths and the API are the s
 - The package holds compiled files in `lib/` where it held `src/`. Code that imported a file by path from `elicitjs/src` must use a public entry point: `elicitjs`, `elicitjs/authoring`, `elicitjs/agent` or `elicitjs/dist`.
 - The compiler now checks every export against its declared type, so the declarations match what the library does.
 - `elicitjs-mcp` and the json-render, A2UI and OpenUI adapters need this version.
+- In TypeScript, a custom edit's `ctx.node` is `FeatureNode | null` and `ctx.event` is the DOM event, or undefined for a gesture made by `chart.control`. Both were `any`.
 
 **Fixed**
 - `waffle({ unit: 0 })` hung the page. A `unit` that is not a positive number warns and counts as 1.

@@ -8,8 +8,8 @@ import { createHistory } from './engine/history.ts';
 import { createSelection } from './engine/selection.ts';
 import { createHover } from './engine/hover.ts';
 import type {
-    Actor, ApplyOptions, ChangeInfo, ChangeSource, Chart, ChartSpec, DatasetSpec, RowOp, SchemaSpec,
-    TouchedEntry,
+    Actor, ApplyOptions, ChangeInfo, ChangeSource, Chart, ChartSpec, DatasetSpec, Datum, RowOp,
+    SchemaSpec, TouchedEntry,
 } from '../types.ts';
 
 /**
@@ -635,7 +635,7 @@ export function createDataset(spec: DatasetSpec, makeChart: (dataset: any, spec:
                     return -1;
                 };
 
-                let proposed: any[] | null = null;
+                let proposed: Datum[] | null = null;
                 let activeIndex: number | null = null;
                 let field: string | undefined;
                 let fields: string[] | undefined;

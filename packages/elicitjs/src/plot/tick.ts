@@ -1,7 +1,7 @@
 import { isBand, bandSpan } from '../core/scales.ts';
 import { encodeChannel, categoryOf, categorySlot, encodeAngle, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds, oriented } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
-import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, Scale, ScaleMap } from '../types.ts';
 
 // tick: a line segment at a value on one axis, spanning the other axis (a
 // category band, or the full extent for a rug).
@@ -19,10 +19,10 @@ import type { Datum, FeatureNode, Mark, ScaleMap } from '../types.ts';
  */
 function resolveSpan(
     spanAxis: 'x' | 'y',
-    scale: any,
+    scale: Scale,
     channels: Record<string, any>,
     scales: ScaleMap,
-    datum: any,
+    datum: Datum,
     key: string,
     fullLength: number,
     inset: number,
@@ -62,7 +62,7 @@ export function tick(options: any = {}): Mark {
         discreteScale: 'band',
         xKey,
         yKey,
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const { x: xScale, y: yScale } = scales;
 
             // The value axis: explicit wins; otherwise the axis that isn't the
@@ -81,7 +81,7 @@ export function tick(options: any = {}): Mark {
             });
             return out;
 
-            function tickNode(d: any, i: number) {
+            function tickNode(d: Datum, i: number) {
                 const style = resolveStyle(scales, channels, d, tickDefaults, i, currentData);
 
                 const angle = encodeAngle(scales, channels, 'angle', d, 0, i, currentData);

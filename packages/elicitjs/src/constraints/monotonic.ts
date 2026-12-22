@@ -1,7 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { eachSeriesRun, lockedFrom, sweepOut, numOf, rewrap, oneField } from './shared.ts';
 import { warn } from '../core/dev.ts';
-import type { Constraint } from '../types.ts';
+import type { Constraint, Datum } from '../types.ts';
 
 // monotonic: a field only goes one way along `along`, per series.
 //
@@ -47,7 +47,7 @@ export function monotonic(options: { field?: string, along?: string, direction?:
             }
 
             // One run per series, ordered by `along`, else by row order.
-            const orderOf = along != null ? (d: any) => numOf(d[along]) : (_d: any, i: number) => i;
+            const orderOf = along != null ? (d: Datum) => numOf(d[along]) : (_d: any, i: number) => i;
             return eachSeriesRun(data, series, field, orderOf, (run, next) => {
                 // Sweep out from the moved point so it keeps its value; with no
                 // moved point in this series, sweep from the start.

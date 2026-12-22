@@ -13,10 +13,10 @@ import { prompt } from './theme.ts';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.ts';
 import { addBar, ADD_BAR } from './addBar.ts';
 import { DIAGRAM } from './palette.ts';
-import type { Chart, ElicitSpec, FlowchartOptions, UiPart } from '../types.ts';
+import type { Chart, Datum, ElicitSpec, FlowchartOptions, UiPart } from '../types.ts';
 
 const KINDS = ['terminal', 'step', 'decision'];
-const is = (kind: string) => (d: any) => d.kind === kind;
+const is = (kind: string) => (d: Datum) => d.kind === kind;
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** How many ranks the longest path down the links runs through. */

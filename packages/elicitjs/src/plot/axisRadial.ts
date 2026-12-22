@@ -22,7 +22,7 @@ import {
     angularBand,
     polarToXY,
 } from './polar.ts';
-import type { ChartElement, FeatureNode } from '../types.ts';
+import type { ChartElement, Datum, FeatureNode } from '../types.ts';
 
 /**
  * Text anchor for a label at `x` about centre `cx`, so labels grow away from the
@@ -79,7 +79,7 @@ export function axisRadial(options: any = {}): ChartElement {
         isAxis: true,
         views: 'scale',
         layer: 'background',
-        build: (currentData: any[], scales: any, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: any, width: number, height: number): FeatureNode[] => {
             const scale = scales[channel];
             if (!scale) return [];
             // Chrome: the option, else the theme's axis tokens, as on `axis`.
@@ -202,7 +202,7 @@ export function axisRadial(options: any = {}): ChartElement {
             if (xField || yField) {
                 const nodes: FeatureNode[] = [];
                 const r = outerRadiusOpt != null ? outerRadiusOpt : Math.min(width, height) * 0.42;
-                currentData.forEach((d: any, i: number) => {
+                currentData.forEach((d: Datum, i: number) => {
                     const cx = encodeChannel(scales, channels, 'x', d, width / 2, i, currentData);
                     const cy = encodeChannel(scales, channels, 'y', d, height / 2, i, currentData);
                     nodes.push(...drawAxis(cx, cy, r));

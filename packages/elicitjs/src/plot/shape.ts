@@ -8,7 +8,7 @@ import { resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults
 import { MARK_OPTIONS } from '../vocabulary.ts';
 import { warn } from '../core/dev.ts';
 import { unitShape, placeShape, unitOutline, DEFAULT_SHAPES } from './shapes.ts';
-import type { FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
+import type { Datum, FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
 
 export function shape(options: any = {}): Mark {
     const opts = normalizeMarkOptions(options, { mark: 'shape', allow: MARK_OPTIONS.shape });
@@ -45,9 +45,9 @@ export function shape(options: any = {}): Mark {
          * meet the shape itself. None for a row with no position.
          */
         nodeBox: (
-            d: any,
+            d: Datum,
             i: number,
-            rows: any[],
+            rows: Datum[],
             scales: ScaleMap,
             width: number,
             height: number,
@@ -65,7 +65,7 @@ export function shape(options: any = {}): Mark {
             return box;
         },
 
-        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+        build: (currentData: Datum[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
             const defaults = markDefaults(scales, 'shape', { fill: themeOf(scales).ink });
             const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
             return currentData.flatMap((d, i) => {

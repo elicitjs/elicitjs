@@ -10,6 +10,7 @@
 import { hitTestTouch, clipVisible, typableAt, TOUCH_REACH, PORT_MOUSE_REACH } from '../edit/pick.ts';
 import { typableOf } from './editor.ts';
 import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tapDistance, wheelDelta, cursorBeneath, cursorOf, heldCursor, handleKeyOf as keyOf } from './shared.ts';
+import type { RenderContext } from '../types.ts';
 
 /**
  * Attach the pointer state machine to a surface, once. Per-render inputs are read
@@ -25,7 +26,7 @@ import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tap
  */
 export function bindPointerEvents(
     surface: HTMLElement,
-    getCtx: () => any,
+    getCtx: () => RenderContext,
     hooks: { press?: (node: any | null) => void, type?: (event: any, node: any) => void } = {},
 ): { refresh: () => void, unbind: () => void, adopt: (el: HTMLElement) => void } {
     let gesture: any = null;      // { mode, node?, sx, sy, dragging, moved, pointerType, pointerId }
@@ -104,7 +105,7 @@ export function bindPointerEvents(
     let surfaceScale = 1;
     // The editable mark under (x, y); marks clipped out of view are not hit.
     /** @param hover also a `hoverable` node @param r a finger's reach */
-    const pick = (ctx: any, x: number, y: number, hover: boolean = false, r: number = 0) =>
+    const pick = (ctx: RenderContext, x: number, y: number, hover: boolean = false, r: number = 0) =>
         hitTestTouch(clipVisible(ctx.scene.children, x, y, ctx.clip || null), x, y, r, hover, PORT_MOUSE_REACH / Math.min(1, surfaceScale));
     // TOUCH_REACH screen px in scene px, for a touch press; else 0.
     const reachOf = (e: PointerEvent): number => {
@@ -147,7 +148,7 @@ export function bindPointerEvents(
         if (hovers && keyOf(node) !== hoverKey) rehover();
     };
     /** @param node what `pick` found there */
-    const showCursor = (ctx: any, node: any, at: { x: number, y: number }) => {
+    const showCursor = (ctx: RenderContext, node: any, at: { x: number, y: number }) => {
         // A node that only answers hover shows what a press through it reaches.
         if (node && !node.editable && !(node.effectStyle && node.effectStyle.cursor != null)) {
             setCursor(cursorBeneath(ctx.scene.children, ctx.clip, at.x, at.y, ctx.planeCursor));
@@ -158,7 +159,7 @@ export function bindPointerEvents(
     };
 
     /** Report the hovered mark as state (pointerover/out), never to an edit. */
-    const reportHover = (ctx: any, node: any, x: number, y: number, rawEvent: any) => {
+    const reportHover = (ctx: RenderContext, node: any, x: number, y: number, rawEvent: any) => {
         const key = keyOf(node);
         if (key === hoverKey) return;
         hoverKey = key;

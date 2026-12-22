@@ -13,7 +13,7 @@ import { EDIT_UNIVERSAL_OPTIONS, EDIT_OPTIONS } from '../vocabulary.ts';
 import { warnOptionValues } from '../core/optionValues.ts';
 import { OPTION_TYPES } from '../optionTypes.ts';
 import type { Walk } from '../plot/trackGeometry.ts';
-import type { Edit, EditContext, FieldSchema, ResolvedChannel } from '../types.ts';
+import type { Datum, Edit, EditContext, FeatureNode, FieldSchema, ResolvedChannel, Scale } from '../types.ts';
 
 /**
  * Option keys the edit's vocabulary doesn't know, stamped on the descriptor so
@@ -91,7 +91,7 @@ const PROTECTED_EDIT_KEYS = [
  * `{ rows, tables }`: primary table rows plus sibling table replacements,
  * validated atomically against the combined overlay in `computeEdit`.
  */
-export function isMultiTableResult(result: any): result is { rows: any[], tables: Record<string, any[]> } {
+export function isMultiTableResult(result: any): result is { rows: Datum[], tables: Record<string, any[]> } {
     if (!result || typeof result !== 'object' || Array.isArray(result)) return false;
     if (!Array.isArray(result.rows) || !result.tables || typeof result.tables !== 'object' || Array.isArray(result.tables)) return false;
     return Object.keys(result).every((k) => k === 'rows' || k === 'tables');
@@ -241,7 +241,7 @@ const listOf = (names: string[]): string => names.length === 1
     : `${names.slice(0, -1).map((n) => `"${n}"`).join(', ')} or "${names[names.length - 1]}"`;
 
 /** Does this edit act on this node? An edit with no `grabs` acts on every node. */
-export function grabsNode(edit: any, node: any): boolean {
+export function grabsNode(edit: Edit, node: any): boolean {
     return !!node && (typeof edit.grabs !== 'function' || !!edit.grabs(node));
 }
 
@@ -252,7 +252,7 @@ export function grabsNode(edit: any, node: any): boolean {
  * @param nodes the mark's built nodes
  */
 export function nodeForRow(
-    nodes: any[] | null | undefined,
+    nodes: FeatureNode[] | null | undefined,
     edit: any,
     row: number | null | undefined,
     ref: { channel?: any, side?: any } | null = null,
@@ -336,11 +336,11 @@ export function makeEdit(spec: any): Edit {
  * apply does nothing on another. `when` stays the author's.
  * @param name the `channel` tag this edit owns
  */
-export function claimEdge(edit: any, name: string): any {
+export function claimEdge(edit: Edit, name: string): any {
     const inner = edit.apply;
     return {
         ...edit,
-        grabs: (node: any) => node.channel == null || node.channel === name,
+        grabs: (node: FeatureNode) => node.channel == null || node.channel === name,
         apply: (ctx: EditContext) => {
             const ch = ctx.node && ctx.node.channel;
             if (ch != null && ch !== name) return undefined;
@@ -358,7 +358,7 @@ export function claimEdge(edit: any, name: string): any {
  * @param schema the table's field schema
  * @returns the key, or undefined when a closed domain is exhausted
  */
-export function nextSeriesKey(data: any[], seriesField: string | null, schema?: Record<string, any> | null): any {
+export function nextSeriesKey(data: Datum[], seriesField: string | null, schema?: Record<string, any> | null): any {
     if (!seriesField) return 0;
     const fs = schema && schema[seriesField];
     if (fs && Array.isArray(fs.domain) && fs.domain.length) {
@@ -384,9 +384,9 @@ export function nextSeriesKey(data: any[], seriesField: string | null, schema?: 
  * continue. Undefined when every row is locked, so the caller mints a new key.
  */
 export function lastFreeSeries(
-    data: any[],
+    data: Datum[],
     seriesField: string | null,
-    locked: ((row: any, i: number) => boolean) | null | undefined,
+    locked: ((row: Datum, i: number) => boolean) | null | undefined,
 ): any {
     for (let i = (data || []).length - 1; i >= 0; i--) {
         if (locked && locked(data[i], i)) continue;
@@ -407,7 +407,7 @@ export function lastFreeSeries(
  * @returns the category, or undefined when a closed domain is exhausted
  */
 export function nextCategory(
-    data: any[],
+    data: Datum[],
     field: string | null | undefined,
     domain: any[],
     { open = false, label = 'Category' }: { open?: boolean, label?: string | ((n: number) => string) } = {},
@@ -463,7 +463,7 @@ export function mintDatum(
 export function withKey(
     datum: Record<string, any>,
     schema: Record<string, FieldSchema> | undefined,
-    data: any[],
+    data: Datum[],
     label?: string,
 ): Record<string, any> | undefined {
     const key = keyFieldOf(schema);
@@ -598,7 +598,7 @@ export function reachExtent(scale: any): [number, number] {
  * @param extent the axis length in px
  * @returns the signed travel in px
  */
-export function nudgeTravel(scale: any, at: number, dir: -1 | 0 | 1, coarse: boolean, extent: number): number {
+export function nudgeTravel(scale: Scale, at: number, dir: -1 | 0 | 1, coarse: boolean, extent: number): number {
     if (!dir) return 0;
     if (scale && scale.invertible && (scale.kind === 'band' || scale.kind === 'point')) {
         return nudgeTarget(scale, at, dir, coarse) - at;
@@ -666,7 +666,7 @@ export function aroundGlobe(ch: any, a: number, b: number, lo: number, hi: numbe
  * `domainConfig`. Under a zoom they are the declared domain's (`limit`), in the
  * order the drawn domain runs. Falls back to [0, 1].
  */
-export function channelDomain(ch: ResolvedChannel | { scale?: any } | null | undefined): [number, number] {
+export function channelDomain(ch: ResolvedChannel | { scale?: Scale } | null | undefined): [number, number] {
     const dom = ch && ch.scale && ch.scale.domainConfig;
     if (!Array.isArray(dom) || !dom.length) return [0, 1];
     const first = dom[0], last = dom[dom.length - 1];
@@ -733,7 +733,7 @@ export function invertChannel(
 export function pointerForValue(
     channels: ResolvedChannel[],
     value: any,
-    at: { x: number, y: number, center: { cx: number, cy: number } | null, datum?: any },
+    at: { x: number, y: number, center: { cx: number, cy: number } | null, datum?: Datum },
 ): { x: number, y: number, encoded: boolean, bad: { channel: any, value: any } | null } {
     const { center, datum } = at;
     let { x, y } = at;
@@ -749,7 +749,7 @@ export function pointerForValue(
     };
     // A paired axis (lon, lat) has no pixel alone: gather both values, taking
     // one the caller left out from the row, and place them together below.
-    const paired: Record<string, { scale: any, value: any, given: boolean }> = {};
+    const paired: Record<string, { scale: Scale, value: any, given: boolean }> = {};
     for (const ch of channels) {
         const scale = ch.scale as any;
         if (!scale || !scale.invertible) continue;
@@ -795,7 +795,7 @@ export function pointerForValue(
  * among `channels`. Null when a channel cannot be placed; an axis no channel
  * covers is 0.
  */
-export function rowPixel(channels: ResolvedChannel[], row: any): { x: number, y: number } | null {
+export function rowPixel(channels: ResolvedChannel[], row: Datum): { x: number, y: number } | null {
     const at = { x: 0, y: 0 };
     for (const ch of channels) {
         const axis = screenAxisOf(ch.name);
@@ -821,7 +821,7 @@ export function rowPixel(channels: ResolvedChannel[], row: any): { x: number, y:
  */
 export function invertAlongTrack(
     ch: ResolvedChannel,
-    node: any,
+    node: FeatureNode,
     datum: any,
     pointer: { x: number, y: number },
 ): any {
@@ -866,11 +866,11 @@ export function walkedAlongTrack(
  * @param datum the row, for the span's data-space width
  */
 export function recenterSpan(
-    node: any,
+    node: FeatureNode,
     chA: ResolvedChannel,
     chB: ResolvedChannel,
     pointer: { x: number, y: number },
-    datum?: any,
+    datum?: Datum,
 ): { a: any, b: any } | undefined {
     if (!chA || !chB || !chA.scale || !chB.scale) return undefined;
     if (!chA.scale.invertible || !chB.scale.invertible) return undefined;
@@ -923,7 +923,7 @@ export function translateRow(
     dx: number,
     dy: number,
     markChannels: Record<string, any> = {},
-): { row: any, moved: boolean } {
+): { row: Datum, moved: boolean } {
     const next = { ...targetRow };
     let moved = false;
     if (!startRow || !channels || !channels.length) return { row: next, moved };

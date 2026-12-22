@@ -6,7 +6,7 @@ import { makeEdit, mintDatum, acceptPick, acceptGesture, editOptions, STEP_GESTU
 import { nestingOf, treeOf } from '../core/hierarchy.ts';
 import { boxAt } from '../plot/nodeBox.ts';
 import type { NestingSpec, Tree } from '../core/hierarchy.ts';
-import type { Edit, EditContext, NodeBoxRule } from '../types.ts';
+import type { Datum, Edit, EditContext, FeatureNode, NodeBoxRule, Schema } from '../types.ts';
 
 /**
  * nest — drop a node into a container, or out of one.
@@ -76,10 +76,10 @@ export function nest(options: any = {}): Edit {
  */
 export function containerAt(
     point: { x: number, y: number },
-    rows: any[],
+    rows: Datum[],
     nodeBox: NodeBoxRule,
     tree: Tree,
-    contains: ((row: any, i: number, rows: any[]) => boolean) | null,
+    contains: ((row: Datum, i: number, rows: Datum[]) => boolean) | null,
     off: Set<number> = new Set(),
 ): number | null {
     return boxAt(point, rows, nodeBox, {
@@ -97,7 +97,7 @@ export function containerAt(
  * @param defaults further columns of the new row
  */
 export function nestedRows(
-    ctx: { data: any[], schema?: any, channels: any[], pointer: any },
+    ctx: { data: Datum[], schema?: Schema, channels: any[], pointer: any },
     nesting: NestingSpec,
     childId: any,
     parent: any,
@@ -130,7 +130,7 @@ export function fold(options: any = {}): Edit {
         type: 'hierarchy.fold',
         pick: 'direct',
         // Only a node that holds others has anything to fold.
-        grabs: (node: any) => !!(node && node.holds),
+        grabs: (node: FeatureNode) => !!(node && node.holds),
         apply: (ctx: EditContext) => {
             const c = ctx as any;
             const ch = ctx.channels[0];

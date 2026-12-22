@@ -179,7 +179,7 @@ export const OUTLINE_FALLBACK = '#475569';
  * Does this node paint nothing: fill and stroke both set to `none` (or transparent)?
  *  An unset paint takes a default, so it still draws.
  */
-function paintsNothing(node: any) {
+function paintsNothing(node: FeatureNode) {
     if (node.type === 'text' || node.type === 'image' || node.fillGradient || node.fillImage) return false;
     const off = (p: any) => p === 'none' || p === 'transparent';
     return off(node.fill) && (node.stroke == null || off(node.stroke));
@@ -220,7 +220,7 @@ function isPale(c: any) {
  * @param node the scene node being outlined
  * @param outline the resolved outline config
  */
-export function outlineColor(node: any, outline: any): string {
+export function outlineColor(node: FeatureNode, outline: any): string {
     const { color = 'auto', darken = 0.6, fallback = OUTLINE_FALLBACK } = outline || {};
     if (typeof color === 'string' && !['auto', 'fill', 'stroke'].includes(color)) return color;
     const fill = readColor(node && node.fill);
@@ -342,7 +342,7 @@ export function outlineNodes(mark: any, state: any): FeatureNode[] {
  * Keyboard focus borrows only the hover outline. An empty result leaves the
  * browser indicator in place, including for a collapsed bar or disabled outline.
  */
-export function focusNodes(mark: any, hovered: any) {
+export function focusNodes(mark: FeatureNode, hovered: any) {
     return outlineNodes(mark, hovered).filter((n: any) => {
         if (!(n.strokeWidth > 0) || n.opacity <= 0 || !n.stroke || n.stroke === 'none') return false;
         const color = d3color(n.stroke);
@@ -387,7 +387,7 @@ function textOutline(mark: any, pad: number, paint: any): any {
  * @param indices datum indices in this state
  * @param state a resolved state config
  */
-export function stateEffectNodes(marks: any[], indices: Iterable<number>, state: any): FeatureNode[] {
+export function stateEffectNodes(marks: FeatureNode[], indices: Iterable<number>, state: any): FeatureNode[] {
     if (!state || state.enabled === false || !state.outline) return [];
     const out: FeatureNode[] = [];
     for (const index of indices) {

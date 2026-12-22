@@ -1,6 +1,6 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { acceptsAll, movedFields, numOf, shifted, proposedRows } from './shared.ts';
-import type { Constraint } from '../types.ts';
+import type { Constraint, Datum } from '../types.ts';
 
 // follow: when `lead` moves by a delta, every `field` column the edit did not
 // change itself moves by the same delta. A proposal with no active row (a draw, a
@@ -22,7 +22,7 @@ export function follow(options: { field?: string | string[], lead?: string, tabl
     }
 
     /** The followers' new values when the lead moved between `before` and `row`. */
-    const followed = (row: any, before: any): Record<string, any> | undefined => {
+    const followed = (row: Datum, before: Datum): Record<string, any> | undefined => {
         const moved = movedFields([lead, ...followers], row, before);
         if (!moved.includes(lead)) return undefined;
         const delta = numOf(row[lead]) - numOf(before[lead]);
