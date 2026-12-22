@@ -22,12 +22,15 @@ messages.
 3. **Convert every file at once, with no change in behaviour.** Done. The JavaScript of each
    file is the same as before the conversion, and so is the built bundle. `src/api.check.ts`
    holds each export to its declaration in `src/api.ts`.
-4. **Check option values at run time.** Approved, not started. `size: 'big'`,
-   `opacity: 'half'` and `axisX({ ticks: 'lots' })` draw something wrong and print nothing,
-   and `validateSpec` accepts `size: 'big'`. Generate the option lists, the JSON Schema and
-   the value checks from the interfaces in `types.ts`, and warn `invalid-value` by default.
-   `gen:source` does this for three factories today. The widget contracts
-   ([widget-contracts.md](./widget-contracts.md)) should build on the result.
+4. **Check option values at run time.** Done. `gen:source` writes the type of every option
+   from `types.ts` into `src/optionTypes.ts`. Each factory warns `invalid-value` from that
+   table, `Elicit()` does for the spec's own keys, and `validateSpec` for a JSON spec.
+   `size: 'big'`, `opacity: 'half'` and `axisX({ ticks: 'lots' })` each print one warning.
+   An option typed `any` (169 of them, mostly `fill`, `stroke` and `text`) is not checked, so
+   step 5 widens the check. The items of a list and the keys of an object are not checked. The
+   option lists of all but three factories are still written by hand, held to the types by
+   `check:exports`. The widget contracts ([widget-contracts.md](./widget-contracts.md)) can
+   build on the table.
 5. **Remove `any`.** The conversion typed what the compiler could not infer as `any`. Count
    them in CI and let the number only fall, starting with the shared contexts (`Session`,
    the driver context, `FeatureNode`). `noUncheckedIndexedAccess` adds about 1,900 errors and

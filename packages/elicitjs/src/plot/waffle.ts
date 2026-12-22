@@ -21,6 +21,7 @@ import { baselineOf } from '../core/scales.ts';
 import { warn } from '../core/dev.ts';
 import { encodeChannel, categorySlot, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, orientationOf, missingValue, oriented } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
+import { checkPositive } from '../edit/shared.ts';
 import { clamp } from '../core/util.ts';
 import type { FeatureNode, Mark, ScaleMap } from '../types.ts';
 
@@ -104,7 +105,7 @@ export function waffle(options: any = {}): Mark {
     const {
         channels = {},
         orientation: orientationOption,
-        unit = 1,
+        unit: unitOption,
         multiple: multipleOption,
         gap = 1,
         shape = 'square',
@@ -118,6 +119,9 @@ export function waffle(options: any = {}): Mark {
         warn('invalid-value', `waffle:shape:${shape}`, `waffle({ shape: ${JSON.stringify(shape)} }) is not one of ` +
             `${SHAPES.join(', ')}; drawing square cells.${hint}`, { at: 'shape' });
     }
+
+    // A unit of 0 would ask for cells without end.
+    const unit = unitOption != null && checkPositive('waffle', 'unit', unitOption, 'Using 1.') ? unitOption : 1;
 
     const { xKey, yKey } = positionalKeys(channels);
 

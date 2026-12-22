@@ -1,8 +1,10 @@
 import { warn, warnUnknownKeys } from '../core/dev.ts';
+import { warnOptionValues } from '../core/optionValues.ts';
 
 /** Warn about an option a part does not read. */
 export function warnUnknownUiOptions(part: string, options: any, allowed: string[]) {
     warnUnknownKeys(options, { call: `ui.${part}`, id: `ui:option:${part}`, what: 'part', subject: part, known: allowed });
+    warnOptionValues('ui', part, options, allowed, `ui.${part}`);
 }
 
 /**

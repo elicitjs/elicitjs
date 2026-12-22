@@ -6,7 +6,7 @@ Each prints `[elicit] <code>: <message>` once. `onWarning(cb)` gets `{ code, mes
 | code | means | fix |
 | --- | --- | --- |
 | `unknown-option` | A key nothing reads; ignored. | Fix the spelling or remove it. |
-| `invalid-value` | A value the option does not take. | Use a listed value. |
+| `invalid-value` | A value the option does not take. | Use a value or type the message lists. |
 | `ignored-option` | A valid option that does nothing here. | Remove it. |
 | `missing-option` | A required option is missing. | Add it. |
 | `ignored-channel` | A channel this mark does not draw. | Remove it, or rename it. |

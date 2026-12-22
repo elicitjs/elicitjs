@@ -46,6 +46,7 @@ import { tickY } from './tick.ts';
 import { curveY } from './curve.ts';
 import { normalizeMarkOptions, withoutEdit } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
+import { withValuesChecked } from '../core/optionValues.ts';
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -86,6 +87,12 @@ const G = {
 /** @returns the group's features, for Elicit's flattened list */
 export function face(options: any = {}): any[] {
     const opts = normalizeMarkOptions(options, { mark: 'face', allow: MARK_OPTIONS.face });
+    // Every part takes `where`, so a bad one stops here.
+    if (typeof opts.where !== 'function') delete opts.where;
+    return withValuesChecked(() => faceParts(opts));
+}
+
+function faceParts(opts: any): any[] {
     const { id, edits, table, tip, clip, motion, contains, where, ink = G.ink } = opts;
 
     const channels: Record<string, any> = { ...opts.channels };

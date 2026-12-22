@@ -15,10 +15,10 @@ function decimalsOf(x: number): number {
     return (dot >= 0 ? mantissa.length - dot - 1 : 0) + (e >= 0 ? Number(s.slice(e + 2)) : 0);
 }
 
-export function snap(options: { step?: number, origin?: number, field?: string | string[], table?: string } = {}): Constraint {
+export function snap(options: { step?: number, origin?: number | Date, field?: string | string[], table?: string } = {}): Constraint {
     const { step = 1, origin = 0, field, table } = constraintOptions('snap', options);
     if (!(step > 0)) warnInvalid('snap', 'step', step, 'a number above 0', 'The rule changes nothing.');
-    const originMs = (origin as any) instanceof Date ? (origin as any).getTime() : origin;
+    const originMs = origin instanceof Date ? origin.getTime() : origin;
     // A grid point has no more decimals than the step and origin do. Rounding to
     // that drops float noise: 3 * 0.1 is 0.30000000000000004.
     const places = Math.min(100, Math.max(decimalsOf(step), decimalsOf(originMs)));

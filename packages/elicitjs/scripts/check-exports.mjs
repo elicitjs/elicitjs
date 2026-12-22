@@ -274,7 +274,8 @@ function partsOf(type) {
     return [type];
 }
 const isAny = (type) => !!(type.flags & ts.TypeFlags.Any);
-const takesFunction = (type) => partsOf(type).some((t) => t.getCallSignatures().length > 0);
+/** A function an expression can stand for: not a callable object with methods, such as a d3 interval. */
+const takesFunction = (type) => partsOf(type).some((t) => t.getCallSignatures().length > 0 && !t.getProperties().length);
 const holdsFactory = (type) => partsOf(type).some((t) => FACTORY_RESULTS.has((t.aliasSymbol || t.symbol)?.getName()));
 const typeOf = (symbol) => checker.getTypeOfSymbolAtLocation(symbol, symbol.valueDeclaration || symbol.declarations?.[0] || source);
 /** An options bag: an object with named properties that is not itself callable. */

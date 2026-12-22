@@ -11,6 +11,7 @@
 
 import { normalizeMarkOptions, markCommon } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
+import { withValuesChecked } from '../core/optionValues.ts';
 import { composite, defaultNamed } from './composite.ts';
 import { point } from './point.ts';
 import { text } from './text.ts';
@@ -27,6 +28,10 @@ const SHARED_CHANNELS: string[] = ['x', 'y'];
  */
 export function node(options: any = {}): any {
     const opts = normalizeMarkOptions(options, { mark: 'node', allow: MARK_OPTIONS.node });
+    return withValuesChecked(() => nodeParts(opts));
+}
+
+function nodeParts(opts: any): any {
     const { channels = {}, shape, format } = opts;
     const common = markCommon(opts);
     const name = common.id || 'node';

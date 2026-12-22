@@ -11,7 +11,7 @@ import type { WarningCode, WarningRecord } from '../api.ts';
  */
 export const WARNINGS: Record<WarningCode, { means: string, fix: string }> = {
     'unknown-option': { means: 'A key nothing reads; ignored.', fix: 'Fix the spelling or remove it.' },
-    'invalid-value': { means: 'A value the option does not take.', fix: 'Use a listed value.' },
+    'invalid-value': { means: 'A value the option does not take.', fix: 'Use a value or type the message lists.' },
     'ignored-option': { means: 'A valid option that does nothing here.', fix: 'Remove it.' },
     'missing-option': { means: 'A required option is missing.', fix: 'Add it.' },
     'ignored-channel': { means: 'A channel this mark does not draw.', fix: 'Remove it, or rename it.' },

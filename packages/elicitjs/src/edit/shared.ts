@@ -10,6 +10,8 @@ import { numOf, seriesKeyOf, clamp } from '../core/util.ts';
 export { numOf, seriesKeyOf };
 import { trackFraction, lengthAtWalk } from '../plot/trackGeometry.ts';
 import { EDIT_UNIVERSAL_OPTIONS, EDIT_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues } from '../core/optionValues.ts';
+import { OPTION_TYPES } from '../optionTypes.ts';
 import type { Walk } from '../plot/trackGeometry.ts';
 import type { Edit, EditContext, FieldSchema, ResolvedChannel } from '../types.ts';
 
@@ -135,6 +137,8 @@ export function editOptions(options: any, type: string): Record<string, any> {
         );
     }
     const out = cleaned || options;
+    // `EDIT_OPTIONS` lists what the factory reads; the table also has its driver's options.
+    warnOptionValues('edit', callType, out, [...EDIT_UNIVERSAL_OPTIONS, ...Object.keys(OPTION_TYPES[`edit.${callType}`] || {})], `edit.${callType}`);
     if (preset && !out[PRESET]) out[PRESET] = preset;
     return out;
 }
@@ -174,6 +178,8 @@ export function acceptPick(
     const given = options && options.pick;
     if (given == null || accepted.includes(given) || (!bound && !BUILTIN_PICKS.includes(given))) return options || {};
     const { pick: _dropped, ...rest } = options;
+    // `editOptions` has reported a pick that is no name at all.
+    if (typeof given !== 'string') return rest;
     warn(
         'ignored-option', `pick:${type}:${given}`,
         `edit.${type}() takes pick ${listOf(accepted)}${why ? `: ${why}` : ''}. ` +
@@ -286,7 +292,7 @@ export function makeEdit(spec: any): Edit {
         name: spec?.name || null,
         gesture: spec?.gesture || 'drag',
         // The singular `channel` wins, so it overrides a factory's `channels` default.
-        channels: channel ? [channel] : (channels || null),
+        channels: channel ? [channel] : typeof channels === 'string' ? [channels] : (channels || null),
         when: spec?.when || null,
         // Structural precondition owned by the edit factory (separate from author `when`).
         ...(typeof accepts === 'function' ? { accepts } : {}),

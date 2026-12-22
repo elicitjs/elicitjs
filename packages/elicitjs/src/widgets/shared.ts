@@ -9,6 +9,7 @@
 import { resolveTheme } from '../core/theme.ts';
 import { warn, warnUnknownKeys } from '../core/dev.ts';
 import { WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues, withValuesChecked, markReported } from '../core/optionValues.ts';
 import { designOf } from './designs.ts';
 import type { ElicitSpec, ResolvedWidgetDesign, ThemeSpec, WidgetTokens } from '../types.ts';
 
@@ -23,12 +24,15 @@ const RENAMED: Record<string, Record<string, string>> = {
 };
 
 /** Warn about an option a widget does not read. */
-export function warnUnknownWidgetOptions(widget: string, opts: any) {
+export function warnUnknownWidgetOptions(widget: string, opts: any): string[] {
     warnUnknownKeys(opts, {
         call: `widgets.${widget}`, id: `widgetopt:${widget}`, what: 'widget', subject: widget,
         known: [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])],
         mistaken: RENAMED[widget],
     });
+    // `checkWidgetValues` reports the options in SHAPES.
+    const checked = (key: string) => Object.hasOwn(SHAPES[widget] || {}, key) || (widget === 'region' && key === 'domain');
+    return warnOptionValues('widgets', widget, opts, [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])].filter((k) => !checked(k)), `widgets.${widget}`);
 }
 
 // ── option values ────────────────────────────────────────────────────────────
@@ -235,9 +239,10 @@ export function defineWidget<O>(
     build: (opts: O, look: ReturnType<typeof widgetLook>) => ElicitSpec,
 ): (opts?: O) => ElicitSpec {
     return (opts = ({} as O)) => {
-        warnUnknownWidgetOptions(name, opts);
+        const reported = warnUnknownWidgetOptions(name, opts);
         const checked = checkWidgetValues(name, opts);
-        const spec = build(checked, widgetLook((checked as any).theme));
+        const spec = withValuesChecked(() => build(checked, widgetLook((checked as any).theme)));
+        markReported(spec, reported);
         const question = (checked as any).question;
         if (typeof question === 'string' && question) spec.accessibility = { label: question, ...spec.accessibility };
         return spec;

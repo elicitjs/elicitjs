@@ -4,12 +4,21 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 ## 0.8.0-alpha.0
 
-The library is now written in TypeScript. Nothing changes in how you use it: the import paths, the API and the behaviour are the same, and the package still holds plain JavaScript that runs on Node 20.11 or later.
+The library is now written in TypeScript. The import paths and the API are the same, and the package still holds plain JavaScript that runs on Node 20.11 or later. An option given a value of the wrong type now warns.
+
+**Added**
+- Every option checks its value. `point({ opacity: 'half' })`, `axisX({ ticks: 'lots' })` and `Elicit({ width: 'wide' })` each print one `invalid-value` warning that names the option, what it takes and what it got. The chart still draws with the value as given. The checks come from the same types an editor shows, so an option typed `any`, such as `fill`, takes anything.
+- `validateSpec` reports the same mistakes in a JSON spec, each with its path.
 
 **Changed**
 - The package holds compiled files in `lib/` where it held `src/`. Code that imported a file by path from `elicitjs/src` must use a public entry point: `elicitjs`, `elicitjs/authoring`, `elicitjs/agent` or `elicitjs/dist`.
 - The compiler now checks every export against its declared type, so the declarations match what the library does.
 - `elicitjs-mcp` and the json-render, A2UI and OpenUI adapters need this version.
+
+**Fixed**
+- `waffle({ unit: 0 })` hung the page. A `unit` that is not a positive number warns and counts as 1.
+- A single edit where a mark takes a list (`edits: move()`) stopped some marks from drawing. It now works on every mark, with a warning to write a list, and so does one channel name in an edit's `channels`.
+- The declared types cover what these options already took: a Date for `clamp`'s `min` and `max` and `snap`'s `origin`, a d3 time interval for an axis's, grid's or legend's `ticks`, `'count'` for an axis's `channel`, and a format string for `widgets.slider`'s `format`.
 
 ## 0.7.0-alpha.4
 

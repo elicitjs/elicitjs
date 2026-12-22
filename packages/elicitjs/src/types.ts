@@ -1142,7 +1142,7 @@ export interface LegendOptions {
   rampLength?: number;
   rampThickness?: number;
   /** A continuous legend's tick count (a hint, as on an axis). */
-  ticks?: number;
+  ticks?: number | TickInterval;
   /** A continuous legend's exact tick values (overrides `ticks`). */
   tickValues?: any[];
   tickFormat?: string | ((v: any) => string);
@@ -1866,14 +1866,22 @@ export type AxisTransform = (ctx: {
   base: { x: number; y: number };
 }) => { x?: number; y?: number };
 
+/** A d3 time interval (`d3.timeMonth`, `d3.timeYear.every(2)`): the cadence of temporal ticks. */
+export interface TickInterval {
+  (date?: Date): Date;
+  range(start: Date, stop: Date): Date[];
+}
+
 /** `elements.axis` / `axisX` / `axisY` — and one positional entry of `spec.axes`. */
 export interface AxisOptions extends ElementOptionsBase {
-  channel?: 'x' | 'y';
+  /** `'count'` is the count scale of a waffle. */
+  channel?: 'x' | 'y' | 'count';
   /** Base side; default x->'bottom', y->'left'. Drives tick side + label placement. */
   anchor?: 'bottom' | 'top' | 'left' | 'right';
   transform?: AxisTransform;
-  /** Tick count hint (linear); ignored for band/point. The exact values go in `tickValues`. */
-  ticks?: number;
+  /** Tick count hint (linear), or a d3 time interval (temporal); ignored for band/point.
+   *  The exact values go in `tickValues`. */
+  ticks?: number | TickInterval;
   tickValues?: any[];
   /** A label per tick. A `\n` in the formatted label breaks it onto a second
    *  line (a year under its January). */
@@ -1934,7 +1942,7 @@ export type AxisTickFn<T> = (value: any, index: number) => T | undefined;
 /** `elements.grid` / `gridX` / `gridY`. Paint defaults to the theme's `grid` tokens. */
 export interface GridOptions extends ElementOptionsBase {
   channel?: 'x' | 'y';
-  ticks?: number;
+  ticks?: number | TickInterval;
   tickValues?: any[];
   /** Line colour, or per line `(value, index) => colour`. */
   stroke?: string | AxisTickFn<string>;
@@ -1974,7 +1982,7 @@ export interface AxisRadialOptions {
   outerRadius?: number;
   innerRadius?: number;
   bandWidth?: number;
-  ticks?: number;
+  ticks?: number | TickInterval;
   tickValues?: any[];
   tickFormat?: Format;
   /** Tick length in px, inward. Default: the theme's `axis.tickSize` (6). */
@@ -4283,13 +4291,15 @@ export interface FieldConstraintOptions extends ConstraintUniversalOptions {
   field?: string | string[];
 }
 export interface ClampOptions extends FieldConstraintOptions {
-  /** Bounds; an omitted one falls back to the field's declared domain. */
-  min?: number;
-  max?: number;
+  /** Bounds, as numbers or Dates; an omitted one falls back to the field's declared domain. */
+  min?: number | Date;
+  max?: number | Date;
 }
 export interface SnapOptions extends FieldConstraintOptions {
+  /** The size of a step; in milliseconds on a temporal field. */
   step?: number;
-  origin?: number;
+  /** A value on the grid. Default 0. */
+  origin?: number | Date;
 }
 /** `constraints.count` judges an edit that adds rows. Context rows are not counted. */
 export interface CountOptions extends ConstraintUniversalOptions {
@@ -4715,7 +4725,7 @@ export interface EditAnnotateOptions extends Omit<AnnotateGuideOptions, 'id'> {
 export interface LikertOptions extends WidgetOptions { options?: string[]; value?: any }
 export interface MultipleChoiceOptions extends WidgetOptions { options?: string[]; /** How many options may be picked. Default: any number. */ maxChoices?: number; value?: any[] }
 /** `domain` defaults to [0, 100]. */
-export interface SliderOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number; format?: (v: any) => string }
+export interface SliderOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number; format?: Format }
 export interface MatrixOptions extends WidgetOptions { questions?: string[]; options?: string[]; value?: any[] }
 export interface LineConeOptions extends Omit<WidgetOptions, 'stage'> {
   /** The two axis titles. Default 'x' and 'y'. */

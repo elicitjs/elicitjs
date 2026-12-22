@@ -9,7 +9,8 @@ import { warn } from '../core/dev.ts';
 import { coerceToType, fitToDomain, valueField, keyFieldOf } from '../core/schema.ts';
 import { clamp } from '../core/util.ts';
 import { isDiscrete } from '../core/scales.ts';
-import { moveOptions, MOVE_MODE } from '../vocabulary.ts';
+import { moveOptions, MOVE_MODE, EDIT_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues } from '../core/optionValues.ts';
 import type {
     BrushRectOptions, BrushSelectOptions, BrushSpanOptions, CreateOptions, DuplicateOptions, Edit,
     EditContext, EditOptions, EditTextOptions, MoveOptions, RemoveOptions, ResolvedChannel,
@@ -1112,6 +1113,7 @@ export function custom(fn: (ctx: EditContext) => any, options: EditOptions = {})
     const opts = options == null ? {}
         : (typeof options === 'object' && !Array.isArray(options) ? options
             : (warnInvalid('edit.custom', 'options', options, 'an options object', 'Using defaults.'), {}));
+    warnOptionValues('edit', 'custom', opts, EDIT_UNIVERSAL_OPTIONS, 'edit.custom');
     return makeEdit({
         type: 'custom',
         gesture: 'drag',

@@ -183,3 +183,36 @@ describe('auditSpec() extended pre-flight checks', () => {
         expect(bad.errors.some((e) => e.code === 'design-check' && /800 px wide/.test(e.message))).toBe(true);
     });
 });
+
+describe('a value of the wrong type', () => {
+    const issues = (json) => validateSpec(json).warnings.filter((w) => w.code === 'invalid-value');
+    const base = { data: [{ a: 1 }], schema: { a: { type: 'quantitative', domain: [0, 10] } } };
+
+    it('is a warning with the place, what the option takes and what it got', () => {
+        expect(issues({
+            ...base, width: 'wide', axes: { x: { ticks: 'lots' } },
+            marks: [{
+                type: 'barY', opacity: 'half', edits: { type: 'move' },
+                channels: { y: { field: 'a', edit: { type: 'move', stage: 'first' } }, size: { value: 'big' }, fill: { field: 'a', legend: { gap: 'wide' } } },
+            }],
+            constraints: [{ type: 'clamp', min: 'low' }],
+        })).toEqual([
+            { code: 'invalid-value', path: 'width', message: 'A chart spec takes a number for "width", got "wide".', hint: 'Use a number.' },
+            { code: 'invalid-value', path: 'axes.x.ticks', message: 'The axis takes a number for "ticks", got "lots".', hint: 'Use a number.' },
+            { code: 'invalid-value', path: 'marks[0].opacity', message: 'plot.barY takes a number or { "expr": "…" } for "opacity", got "half".', hint: 'Use a number or { "expr": "…" }.' },
+            { code: 'invalid-value', path: 'marks[0].edits', message: 'plot.barY takes an array for "edits", got {"type":"move"}.', hint: 'Use an array.' },
+            { code: 'invalid-value', path: 'marks[0].channels.y.edit.stage', message: 'edit.move takes a number for "stage", got "first".', hint: 'Use a number.' },
+            { code: 'invalid-value', path: 'marks[0].channels.size.value', message: 'Channel "size" takes a number for "value", got "big".', hint: 'Use a number.' },
+            { code: 'invalid-value', path: 'marks[0].channels.fill.legend.gap', message: 'The legend takes a number for "gap", got "wide".', hint: 'Use a number.' },
+            { code: 'invalid-value', path: 'constraints[0].min', message: 'constraints.clamp takes a number for "min", got "low".', hint: 'Use a number.' },
+        ]);
+    });
+
+    it('is silent for a function reference, a named format and an unset option', () => {
+        expect(issues({
+            ...base, title: null, lock: { expr: 'd.a > 1' },
+            axes: { x: { tickFormat: '.0%' }, y: false },
+            marks: [{ type: 'point', where: { expr: 'd.a > 1' }, size: { expr: 'd.a' }, channels: { opacity: { value: 0.5 } } }],
+        })).toEqual([]);
+    });
+});

@@ -77,9 +77,9 @@ export const api: ApiEntry[] = [
       },
       {
         name: "ticks",
-        type: "number",
+        type: "number | interval",
         default: "4",
-        desc: "The approximate tick count of a continuous legend.",
+        desc: "The approximate tick count of a continuous legend. A temporal scale also takes a d3 time interval.",
       },
       {
         name: "tickValues",

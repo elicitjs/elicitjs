@@ -13,6 +13,7 @@
 
 import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, resolveHandles, handlePaint, handlesAreAffordance, hasAnyEdit, inkOf, markCommon, rawChannel, orderFieldOf, seriesKeyOf } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
+import { withValuesChecked } from '../core/optionValues.ts';
 import { textNodeAt, TEXT_RAW_CHANNELS } from './text.ts';
 import { resolveFormat } from '../core/format.ts';
 import { warn } from '../core/dev.ts';
@@ -330,7 +331,8 @@ export function geoPolygon(options: any = {}): Mark {
     const opts = normalizeMarkOptions(options, { mark: 'geoPolygon', allow: MARK_OPTIONS.geoPolygon });
     const { channels = {}, handles, handleSize, handleColor } = opts;
     if (channels.lon && channels.lat) {
-        return { ...geoLine({ ...options, handles, handleSize, handleColor, closed: true }), type: 'geoPolygon' };
+        const line = withValuesChecked(() => geoLine({ ...options, handles, handleSize, handleColor, closed: true }));
+        return { ...line, type: 'geoPolygon' };
     }
     // A region from a geometry cell has no vertex rows, so nothing to put a handle on.
     const given = { handles, handleSize, handleColor };

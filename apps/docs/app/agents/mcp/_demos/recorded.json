@@ -4029,7 +4029,7 @@
           "args": {
             "q": "maintainSum"
           },
-          "text": "# constraints.maintainSum  (constraint)\n\n`constraints.maintainSum(options?: MaintainSumOptions): Constraint`\n\nJSON: { \"type\": \"maintainSum\", … } under \"constraints\", \"constrain\"\n\nOptions: { total?: number; field?: string; strategy?: 'cap' | 'normalize' | 'redistribute' }\n- total: The total the rows must sum to.\n- field: The column the rule is about.\nDocs: https://elicitjs.github.io/constraints (elicitjs_docs id: constraints)\n\nExample example:start/with-a-constraint — Four bars that sum to 100:\n```json\n{\"width\":380,\"height\":240,\"margins\":{\"top\":16,\"right\":16,\"bottom\":28,\"left\":40},\"data\":[{\"cat\":\"A\",\"n\":25},{\"cat\":\"B\",\"n\":25},{\"cat\":\"C\",\"n\":25},{\"cat\":\"D\",\"n\":25}],\"schema\":{\"cat\":[\"A\",\"B\",\"C\",\"D\"],\"n\":[0,100]},\"constraints\":[{\"type\":\"clamp\",\"min\":0},{\"type\":\"maintainSum\",\"total\":100,\"strategy\":\"redistribute\"}],\"marks\":[{\"type\":\"barY\",\"fill\":\"#50AEB7\",\"channels\":{\"x\":\"cat\",\"y\":{\"field\":\"n\",\"edit\":{\"type\":\"move\"}}}}]}\n```\nOptions of what it uses:\n- constraints.clamp: { min?; max?: number; field?: string | string[] }\n- edit.move: { mode? }"
+          "text": "# constraints.maintainSum  (constraint)\n\n`constraints.maintainSum(options?: MaintainSumOptions): Constraint`\n\nJSON: { \"type\": \"maintainSum\", … } under \"constraints\", \"constrain\"\n\nOptions: { total?: number; field?: string; strategy?: 'cap' | 'normalize' | 'redistribute' }\n- total: The total the rows must sum to.\n- field: The column the rule is about.\nDocs: https://elicitjs.github.io/constraints (elicitjs_docs id: constraints)\n\nExample example:start/with-a-constraint — Four bars that sum to 100:\n```json\n{\"width\":380,\"height\":240,\"margins\":{\"top\":16,\"right\":16,\"bottom\":28,\"left\":40},\"data\":[{\"cat\":\"A\",\"n\":25},{\"cat\":\"B\",\"n\":25},{\"cat\":\"C\",\"n\":25},{\"cat\":\"D\",\"n\":25}],\"schema\":{\"cat\":[\"A\",\"B\",\"C\",\"D\"],\"n\":[0,100]},\"constraints\":[{\"type\":\"clamp\",\"min\":0},{\"type\":\"maintainSum\",\"total\":100,\"strategy\":\"redistribute\"}],\"marks\":[{\"type\":\"barY\",\"fill\":\"#50AEB7\",\"channels\":{\"x\":\"cat\",\"y\":{\"field\":\"n\",\"edit\":{\"type\":\"move\"}}}}]}\n```\nOptions of what it uses:\n- constraints.clamp: { min?; max?: number | Date; field?: string | string[] }\n- edit.move: { mode? }"
         },
         {
           "hidden": false,
@@ -4683,7 +4683,7 @@
             "specId": "s2",
             "file": "priorities"
           },
-          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1310018,\n  \"library\": \"elicitjs 0.8.0-alpha.0, embedded in the page\"\n}"
+          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1334146,\n  \"library\": \"elicitjs 0.8.0-alpha.0, embedded in the page\"\n}"
         },
         {
           "hidden": false,

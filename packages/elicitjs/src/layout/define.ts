@@ -11,6 +11,7 @@
 
 import { warn, warnUnknownKeys } from '../core/dev.ts';
 import { LAYOUT_UNIVERSAL_OPTIONS, LAYOUT_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues } from '../core/optionValues.ts';
 import type { LayoutContext, LayoutPass, LayoutSpec } from '../types.ts';
 
 /** Mistaken layout option keys, with the correction to show. */
@@ -33,6 +34,7 @@ export function layoutOptions<T>(type: string, options: T): T {
         call: `layout.${type}`, id: `layoutopt:${type}`, what: 'layout', mistaken: MISTAKEN_LAYOUT_OPTIONS,
         known: [...LAYOUT_UNIVERSAL_OPTIONS, ...(LAYOUT_OPTIONS[type] || [])],
     });
+    warnOptionValues('layout', type, options, [...LAYOUT_UNIVERSAL_OPTIONS, ...(LAYOUT_OPTIONS[type] || [])], `layout.${type}`);
     return options;
 }
 

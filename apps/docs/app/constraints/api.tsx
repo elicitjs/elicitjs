@@ -35,7 +35,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "clamp.min / max",
-        type: "number",
+        type: "number | Date",
         default: "field domain",
         desc: (
           <>
@@ -113,7 +113,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "snap.step / origin",
-        type: "number",
+        type: "number / number | Date",
         default: "1 / 0",
         desc: (
           <>

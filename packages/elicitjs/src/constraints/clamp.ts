@@ -15,7 +15,7 @@ function bound(key: 'min' | 'max', v: any): any {
     return undefined;
 }
 
-export function clamp(options: { min?: number, max?: number, field?: string | string[], table?: string } = {}): Constraint {
+export function clamp(options: { min?: number | Date, max?: number | Date, field?: string | string[], table?: string } = {}): Constraint {
     const { min: givenMin, max: givenMax, field, table } = constraintOptions('clamp', options);
     const min = bound('min', givenMin);
     const max = bound('max', givenMax);

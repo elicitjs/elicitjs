@@ -9,6 +9,7 @@
 // stay as drawn) or 'frame' (the whole chart).
 import { warn, warnUnknownKeys } from './dev.ts';
 import { LOOK_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues } from './optionValues.ts';
 import type { Look } from '../types.ts';
 
 const LOOK_SCOPES = ['marks', 'frame'];
@@ -42,6 +43,7 @@ export function warnUnknownLookOptions(look: string, options: any, allow: string
         call: `looks.${look}`, id: `lookopt:${look}`, what: 'look', subject: look,
         known: [...LOOK_UNIVERSAL_OPTIONS, ...allow],
     });
+    warnOptionValues('looks', look, options, [...LOOK_UNIVERSAL_OPTIONS, ...allow], `looks.${look}`);
 }
 
 /** A number option within its range, or the default. Out of range warns and clamps. */
@@ -59,7 +61,8 @@ export function numberOption(
         warn('invalid-value', `lookopt:${look}:${name}:nan`, `looks.${look}({ ${name}: ${JSON.stringify(value)} }): expected a number; using ${fallback}.`, { at: name });
         return fallback;
     }
-    if (n < min || n > max) {
+    // The type check has reported a value that only converts to a number.
+    if (typeof value === 'number' && (n < min || n > max)) {
         warn('invalid-value', `lookopt:${look}:${name}:range`, `looks.${look}({ ${name}: ${n} }): ${name} runs from ${min} to ${max}; using ${Math.min(max, Math.max(min, n))}.`, { at: name });
     }
     return Math.min(max, Math.max(min, n));
@@ -138,7 +141,8 @@ const RESERVED_UNIFORM = /^(u_|gl_|webgl_|_webgl_)/;
  */
 export function cleanUniforms(look: string, uniforms: any): Record<string, number | number[]> {
     const out: Record<string, number | number[]> = {};
-    for (const [name, value] of Object.entries<any>(uniforms || {})) {
+    if (!uniforms || typeof uniforms !== 'object' || Array.isArray(uniforms)) return out;
+    for (const [name, value] of Object.entries<any>(uniforms)) {
         const named = /^[A-Za-z][A-Za-z0-9_]*$/.test(name) && !RESERVED_UNIFORM.test(name);
         const numbers = Array.isArray(value) ? value : [value];
         const valued = numbers.length >= 1 && numbers.length <= 4 && numbers.every((n) => typeof n === 'number' && Number.isFinite(n));

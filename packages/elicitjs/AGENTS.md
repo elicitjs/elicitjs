@@ -37,6 +37,7 @@ constraints, guides/effects/rendering, elements/legends, public API, the UI laye
 - `src/core/engine/semantics.ts` groups drawn rows for `chart.semantics()`. Test SVG and Canvas parity with `npm test -- semantics`.
 - `src/ui/index.ts` — the UI layer: `ui.attach(chart, parts)`, HTML laid over a chart after it is made. Not grammar. `src/core/engine/view.ts` is the chart's read surface it is built on.
 - `src/vocabulary.ts` — every factory's option list, and the JSON grammar tables (`SPEC_*`). Imports only types.
+- `src/optionTypes.ts` — what each option takes, generated from `types.ts` by `gen:source`. `src/core/optionValues.ts` warns `invalid-value` from it, next to each factory's unknown-option check, and `validateSpec` reads the same table.
 - `src/json/index.ts` — the JSON spec layer: `compile`, `registerFunction`, `recorder`.
 - `src/agent/index.ts` — the `elicitjs/agent` subpath export: `validateSpec`, `repairSpec`, `auditSpec`, `patchSpec`, `createCatalog`, `exchange`, `readback` (and `changes`/`unchanged`/`answerText`/`keyFields`). Zero Node-only dependencies, kept outside the core grammar and `dist/elicit.js`.
 
@@ -62,7 +63,7 @@ Running `check:warnings` or `verify:browser` directly still starts `next dev`.
 - `npm run test:coverage` — the unit tests with line and branch coverage, written to `coverage/` (`index.html`). Run it before deleting a test or moving one, and compare.
 - `npm run check:exports` — runtime exports ↔ `src/api.ts`, both directions; option interfaces ↔ `vocabulary.ts`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run check:bundle` — after the build, unpack the tarball and check strict consumer imports of the root, `/dist` and `/authoring` with NodeNext and Bundler resolution.
-- `npm run gen:source` — regenerate the marked block in `src/vocabulary.ts` from `src/types.ts`. Commit it. Typecheck and the build check it.
+- `npm run gen:source` — regenerate the marked block in `src/vocabulary.ts`, and `src/optionTypes.ts`, from `src/types.ts`. Commit it. Typecheck and the build check it.
 - `npm run build:lib` — compile `src/` to `lib/` (JavaScript and declarations, what npm serves), then bundle `dist/elicit.js`. In the repo the package resolves to `src/*.ts`; `scripts/pack-manifest.mjs` points a tarball at `lib/`.
 - `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the declared types. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.ts`. `npm test` fails when either is stale; never hand-edit them.
 - `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It provokes one warning itself (`chart.emit({})`) and fails if that does not print, so a silenced build cannot pass. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
@@ -125,7 +126,7 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
   - `path` is a spec path from the root (`joinPath(feature.specPath, 'table')`; the engine stamps `specPath` on marks). `at` is relative to the current `warnScope`, which `compile` sets around each factory call and the render pass around each mark's and guide's `build`, so a factory passes `{ at: key }`.
   - `onWarning(listener)` hands hosts the record `{ code, message, path, hint, key }`.
 - **Every feature kind carries `type`** — the keyword that built it (`'bar'`, `'line.draw'`, `'clamp'`, `'rule'`).
-- **New option** — For `point`, `move` and `count`, edit the interface and factory, then run `gen:source`. For other factories update the list in `src/vocabulary.ts`, the interface in `types.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together.
+- **New option** — For `point`, `move` and `count`, edit the interface and factory, then run `gen:source`. For other factories update the list in `src/vocabulary.ts`, the interface in `types.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together. Run `gen:source` either way: the option's type becomes its runtime check, so the type must cover every value the factory takes. A factory that warns about a value itself, to say what it does instead, lists the option in `REPORTED_BY_FACTORY` (`core/optionValues.ts`; a widget's `SHAPES` needs no entry). `test/option-values.test.js` gives every option each kind of wrong value and wants one warning.
 
 ## Naming conventions
 

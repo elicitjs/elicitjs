@@ -93,8 +93,9 @@ are the TypeScript files.
 
 `gen:source` reads the properties declared directly on `PointOptions`, `MoveOptions`
 and `CountOptions` in `src/types.ts` and the string choices for `shape`, `mode`
-and `strategy`, and writes the marked block in `src/vocabulary.ts`. After changing those
-interfaces run it, then `npm run gen:schema -w elicitjs`. Both typecheck and the build
+and `strategy`, and writes the marked block in `src/vocabulary.ts`. It also writes
+`src/optionTypes.ts`, the type of every option, which `src/core/optionValues.ts` checks
+option values against at run time. After changing an option's type run it, then `npm run gen:schema -w elicitjs`. Both typecheck and the build
 reject stale output.
 
 `gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the

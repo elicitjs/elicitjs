@@ -55,7 +55,8 @@ import { warn, warningsEnabled, warnUnknownKeys } from '../core/dev.ts';
 
 // A channel's scale is looked up through `scaleFor` (keyed by channel and field).
 import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf, isBand } from '../core/scales.ts';
-import { MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { MARK_OPTIONS, MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValue, warnOptionValues } from '../core/optionValues.ts';
 import { frameSpecOf, axisOf, pairOf, PIXEL_SIZE_CHANNELS } from '../core/encoding.ts';
 import type { Datum, Edit, FeatureNode, FillImage, Mark, ScaleMap } from '../types.ts';
 
@@ -980,6 +981,22 @@ function warnUnknownOptions(mark: string | undefined, options: any, allow: strin
         call: name, id: `opt:${name}`, what: 'mark', subject: 'Mark', mistaken: MISTAKEN_OPTIONS,
         known: allow ? [...MARK_UNIVERSAL_OPTIONS, ...MARK_SHORTHANDS, ...allow] : null,
     });
+    if (mark && allow) warnMarkValues(mark, options, allow);
+}
+
+/**
+ * Warn on a mark's options, and on the style constants in its channels
+ * (`size: { value: 'big' }`), whose value is not of the declared type. A mark the
+ * library does not have (`authoring`) is checked only where it reads what every mark does.
+ */
+function warnMarkValues(mark: string, options: any, allow: string[]): void {
+    const ours = Object.hasOwn(MARK_OPTIONS, mark);
+    const shared = [...MARK_UNIVERSAL_OPTIONS, ...MARK_SHORTHANDS];
+    warnOptionValues('plot', mark, options, ours ? [...shared, ...allow] : shared.filter((k) => !allow.includes(k)), mark);
+    for (const [name, spec] of Object.entries(options.channels || {}) as [string, any][]) {
+        if (!spec || typeof spec !== 'object' || !MARK_SHORTHANDS.includes(name) || typeof spec.value === 'function') continue;
+        warnOptionValue({ space: 'plot', name: mark, key: name, value: spec.value, call: mark, at: `channels.${name}.value` });
+    }
 }
 
 /**
@@ -1010,6 +1027,8 @@ export function normalizeMarkOptions(
 ): any {
     warnUnknownOptions(mark, options, allow);
     const { channels = {}, ...rest } = options;
+    // A lone edit has warned; the marks read a list.
+    if (rest.edits != null && !Array.isArray(rest.edits)) rest.edits = rest.edits ? [rest.edits] : undefined;
     const merged = fieldChannels(channels);
     for (const ch of MARK_SHORTHANDS) {
         if (rest[ch] === undefined || except.includes(ch)) continue;
@@ -1071,6 +1090,7 @@ export function warnUnknownElementOptions(element: string, options: any, allow: 
         call: element, id: `opt:${element}`, what: 'chart element', mistaken: MISTAKEN_OPTIONS,
         known: [...ELEMENT_UNIVERSAL_OPTIONS, ...allow],
     });
+    warnOptionValues('elements', element, options, [...ELEMENT_UNIVERSAL_OPTIONS, ...allow], element);
 }
 
 /**

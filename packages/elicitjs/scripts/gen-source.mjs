@@ -1,5 +1,6 @@
 // gen-source.mjs — write the option keys and choices of `point`, `move` and `count` into
-// src/vocabulary.ts from their interfaces in src/types.ts.
+// src/vocabulary.ts, and the types every option takes into src/optionTypes.ts, from the
+// interfaces in src/types.ts.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import ts from 'typescript';
 
@@ -38,3 +39,22 @@ const vocab = read('vocabulary.ts');
 const from = vocab.indexOf(start), to = vocab.indexOf(end);
 if (from < 0 || to < from) throw new Error('Missing generated options block in vocabulary.ts');
 emit('vocabulary.ts', vocab.slice(0, from) + lines.join('\n') + '\n' + vocab.slice(to));
+
+const { optionTypes } = await import('./option-types.mjs');
+const quoted = s => (s.includes("'") ? JSON.stringify(s) : `'${s}'`);
+const entry = ([key, types]) => `${/^\w+$/.test(key) ? key : `'${key}'`}: ${quoted(types)}`;
+emit('optionTypes.ts', [
+    '// Generated from types.ts by gen:source. Do not edit.',
+    '//',
+    '// What each option takes, in the notation core/optionValues.ts reads. An entry named for a',
+    '// namespace holds for each of its factories, unless the factory\'s own entry says otherwise.',
+    "// '' takes anything.",
+    'export const OPTION_TYPES: Record<string, Record<string, string>> = {',
+    ...Object.entries(optionTypes()).flatMap(([name, types]) => [
+        `    ${/^\w+$/.test(name) ? name : `'${name}'`}: {`,
+        ...Object.entries(types).map((e) => `        ${entry(e)},`),
+        '    },',
+    ]),
+    '};',
+    '',
+].join('\n'));

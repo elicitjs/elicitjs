@@ -10,6 +10,7 @@ import { drivers, driverFor, needsPlaneOnTop } from '../edit/drivers/index.ts';
 import { UNVERIFIED } from '../edit/shared.ts';
 import { isDatasetCreator, trendUnseeded, resolveChannels } from '../edit/route.ts';
 import { warn, warningsEnabled, joinPath } from './dev.ts';
+import { warnOptionValues } from './optionValues.ts';
 import type { Edit, ScaleMap } from '../types.ts';
 
 /**
@@ -622,6 +623,7 @@ export function warnUnknownSpecKeys(
         : where === 'Elicit.charts' ? [...DATASET_KEYS, 'charts']
         : where === 'chart' ? CHART_KEYS : DATASET_KEYS;
     const call = where === 'chart' ? 'dataset.chart' : where;
+    warnOptionValues('spec', '', spec, known, call);
     for (const key of Object.keys(spec)) {
         if (known.includes(key)) continue;
         const fix = key === 'charts' && where !== 'Elicit.charts'

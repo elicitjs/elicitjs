@@ -14,6 +14,7 @@ import { scaleFor } from '../core/scales.ts';
 import { valueDomain } from '../core/schema.ts';
 import { warnUnknownKeys } from '../core/dev.ts';
 import { CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues } from '../core/optionValues.ts';
 import type { Constraint, ConstraintContext, ConstraintSpec } from '../types.ts';
 
 /**
@@ -52,6 +53,7 @@ export function constraintOptions<T>(type: string, options: T): T {
     call: type, id: `constraintopt:${type}`, what: 'constraint', mistaken: MISTAKEN_CONSTRAINT_OPTIONS,
     known: [...CONSTRAINT_UNIVERSAL_OPTIONS, ...(CONSTRAINT_OPTIONS[type] || [])],
   });
+  warnOptionValues('constraints', type, options, [...CONSTRAINT_UNIVERSAL_OPTIONS, ...(CONSTRAINT_OPTIONS[type] || [])], type);
   return options;
 }
 
@@ -123,6 +125,8 @@ export function defineConstraint(
   table?: string, guide?: (ctx: any) => any[], audit?: (ctx: ConstraintContext) => number[],
   holds?: (row: any, i: number, rows: any[]) => boolean } = {},
 ): ConstraintSpec {
+  // A built-in rule has checked its own options.
+  if (!meta.type || !CONSTRAINT_OPTIONS[meta.type]) warnOptionValues('constraints', 'custom', meta, CONSTRAINT_UNIVERSAL_OPTIONS, meta.type || 'custom');
   return makeConstraint({ ...meta, type: meta.type || 'custom', apply: reducer });
 }
 

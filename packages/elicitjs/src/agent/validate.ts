@@ -18,6 +18,7 @@ import {
 } from '../vocabulary.ts';
 import { DATASET_KEYS, CHART_KEYS } from '../core/guards.ts';
 import { normalizeSchema } from '../core/schema.ts';
+import { optionTypes, takesValue, typesInWords, shownValue } from '../core/optionValues.ts';
 import { NAMESPACES } from '../json/index.ts';
 import { keywordTables } from '../json/keywords.ts';
 import { isPlain, own, ownersOf, signatureOf, nestedOwners, KEYED_OWNERS } from '../json/compile.ts';
@@ -191,6 +192,25 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
         }
     }
 
+    /**
+     * Warn when a value is not of the option's declared type, as the factories do. A slot
+     * holds descriptors and a `{ fn }` / `{ expr }` a function: each has its own check.
+     * @param name the factory's own name (`bar`, not `barX`); a key of the spec has none
+     * @param call the option's owner, as the message names it
+     * @param owners the owners whose signatures say whether the option takes a function
+     */
+    function checkValue(space: string, name: string, key: string, value: any, call: string, path: string, owners: string[], shownKey: string = key) {
+        if (isRef(value) && !SPEC_OPAQUE.includes(key)) return;
+        const types = optionTypes(space, name, key);
+        // A lone descriptor where a list goes is well formed, so only this check sees it.
+        if (own(SPEC_SLOTS, key) && !(space !== 'spec' && types === 'array' && isPlain(value))) return;
+        if (!types || takesValue(types, value)) return;
+        // JSON has no Date, and writes a function as an expression.
+        const parts = types.split(' | ').filter((t) => t !== 'Date' && (t !== 'function' || signatureOf(owners, key)));
+        const takes = typesInWords(parts.join(' | ') || types).replace('a function', '{ "expr": "…" }');
+        push(warnings, 'invalid-value', path, `${call} takes ${takes} for "${shownKey}", got ${shownValue(value)}.`, { hint: `Use ${takes}.` });
+    }
+
     function checkSlot(value: any, key: string, path: string) {
         const def = own(SPEC_SLOTS, key);
         if (!def) return;
@@ -253,7 +273,7 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
             });
             // Still inspect nested channels / edits / parts on an unknown mark so all mistakes report in one pass.
             if (spaces.includes('plot')) {
-                if (isPlain(rest.channels)) checkChannelMap(rest.channels, `${path}.channels`);
+                if (isPlain(rest.channels)) checkChannelMap(rest.channels, `${path}.channels`, '');
                 if (rest.edits !== undefined) checkSlot(rest.edits, 'edits', `${path}.edits`);
                 if (rest.parts !== undefined) checkSlot(rest.parts, 'parts', `${path}.parts`);
             }
@@ -333,23 +353,31 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
             }
         }
 
-        checkOptions(restCopy, owners, path);
+        const name = space === 'plot' ? baseMark(type) : space === 'elements' ? baseElement(type) : type;
+        if (allowed && name) {
+            for (const [key, value] of Object.entries(restCopy)) {
+                if (allowed.has(key)) checkValue(space, name, key, value, `${space}.${type}`, `${path}.${key}`, owners);
+            }
+        }
+
+        checkOptions(restCopy, owners, path, space === 'plot' ? name || '' : '');
     }
 
-    function checkOptions(obj: Record<string, any>, owners: string[], path: string) {
+    /** @param mark the mark these are the options of, for its channels */
+    function checkOptions(obj: Record<string, any>, owners: string[], path: string, mark: string = '') {
         for (const [key, value] of Object.entries(obj)) {
             if (key === '__proto__') {
                 push(errors, 'invalid-option', path, '"__proto__" is not an option.');
                 continue;
             }
-            checkOption(key, value, owners, path ? `${path}.${key}` : key);
+            checkOption(key, value, owners, path ? `${path}.${key}` : key, mark);
         }
     }
 
-    function checkOption(key: string, value: any, owners: string[], path: string) {
+    function checkOption(key: string, value: any, owners: string[], path: string, mark: string = '') {
         if (SPEC_OPAQUE.includes(key)) return;
         if (key === 'channels' && owners.includes('mark') && isPlain(value)) {
-            checkChannelMap(value, path);
+            checkChannelMap(value, path, mark);
             return;
         }
         if (own(SPEC_SLOTS, key) && owners.length) {
@@ -369,7 +397,12 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
         }
     }
 
-    function checkChannelMap(channels: Record<string, any>, path: string) {
+    /** The options of an axis or legend written under `axes`, `legends` or a channel's `legend`. */
+    function checkElementValues(obj: Record<string, any>, element: string, path: string) {
+        for (const [key, value] of Object.entries(obj)) checkValue('elements', element, key, value, `The ${element}`, `${path}.${key}`, [element]);
+    }
+
+    function checkChannelMap(channels: Record<string, any>, path: string, mark: string) {
         for (const [ch, cspec] of Object.entries(channels)) {
             const chPath = `${path}.${ch}`;
             if (ch === 'color') {
@@ -415,7 +448,12 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
                     checkSlot(cspec.edit, 'edit', `${chPath}.edit`);
                 }
             }
-            if (isPlain(cspec.legend)) checkOptions(cspec.legend, ['legend'], `${chPath}.legend`);
+            // A constant in a style channel is what the shorthand would hold.
+            if (mark && MARK_SHORTHANDS.includes(ch)) checkValue('plot', mark, ch, cspec.value, `Channel "${ch}"`, `${chPath}.value`, [], 'value');
+            if (isPlain(cspec.legend)) {
+                checkElementValues(cspec.legend, 'legend', `${chPath}.legend`);
+                checkOptions(cspec.legend, ['legend'], `${chPath}.legend`);
+            }
             if (isRef(cspec.scale)) checkRef(cspec.scale, signatureOf(['channel'], 'scale'), `${chPath}.scale`);
         }
     }
@@ -438,6 +476,7 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
             }
             return;
         }
+        checkValue('spec', '', key, value, 'A chart spec', path, ['spec']);
         if (SPEC_OPAQUE.includes(key) || key === 'projection') return;
         if (own(SPEC_SLOTS, key)) {
             if (key !== 'format' && key !== 'tickFormat' && key !== 'when' && key !== 'edit' && !Array.isArray(value) && value != null) {
@@ -455,7 +494,9 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
         const keyedOwner = own(KEYED_OWNERS, key);
         if (keyedOwner && isPlain(value)) {
             for (const [k, v] of Object.entries(value)) {
-                if (isPlain(v)) checkOptions(v, [keyedOwner], `${path}.${k}`);
+                if (!isPlain(v)) continue;
+                checkElementValues(v, keyedOwner, `${path}.${k}`);
+                checkOptions(v, [keyedOwner], `${path}.${k}`);
             }
             return;
         }

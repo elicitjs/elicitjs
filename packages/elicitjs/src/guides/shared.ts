@@ -13,6 +13,7 @@
 
 import { warn, warnUnknownKeys } from '../core/dev.ts';
 import { GUIDE_UNIVERSAL_OPTIONS } from '../vocabulary.ts';
+import { warnOptionValues } from '../core/optionValues.ts';
 import { isDiscrete } from '../core/scales.ts';
 
 /**
@@ -71,6 +72,7 @@ export function warnUnknownGuideOptions(
         mistaken: renamed ? { ...MISTAKEN_GUIDE_OPTIONS, ...renamed } : MISTAKEN_GUIDE_OPTIONS,
         known: [...GUIDE_UNIVERSAL_OPTIONS, ...allow],
     });
+    warnOptionValues('guides', guide, options, [...GUIDE_UNIVERSAL_OPTIONS, ...allow], `guides.${guide}`);
 }
 
 /**

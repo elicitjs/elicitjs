@@ -96,9 +96,13 @@ export const api: ApiEntry[] = [
       },
       {
         name: "ticks",
-        type: "number",
+        type: "number | interval",
         default: "5",
-        desc: "The approximate number of ticks on a continuous scale.",
+        desc: (
+          <>
+            The approximate number of ticks on a continuous scale. A temporal scale also takes a d3 time interval, such as <code className="inline">d3.timeMonth</code>, and draws a tick at the start of each interval.
+          </>
+        ),
       },
       {
         name: "tickValues",

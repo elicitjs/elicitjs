@@ -98,8 +98,8 @@ export async function specSchema() {
         }
         const name = named(t);
         if (descriptor && name && descriptor[name] !== undefined) return descriptor[name];
-        if (name === 'Date') return { type: 'string' };
-        if (name === 'Function' || name === 'RegExp') return null;
+        // JSON has no Date, and an option that takes one does not read text.
+        if (name === 'Date' || name === 'Function' || name === 'RegExp') return null;
         if (t.aliasSymbol && t.aliasSymbol.name === 'DeepPartial') return { type: 'object' };
         if (t.isIntersection() && t.types.some((m) => m.aliasSymbol && m.aliasSymbol.name === 'DeepPartial')) return { type: 'object' };
         if (checker.isArrayType(t) || checker.isTupleType(t)) {

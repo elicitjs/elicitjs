@@ -21,6 +21,7 @@
 import { color as parseColor } from 'd3';
 import { normalizeMarkOptions, markCommon, rawChannel, withoutEdit, encodeChannel } from './mark.ts';
 import { MARK_OPTIONS } from '../vocabulary.ts';
+import { withValuesChecked } from '../core/optionValues.ts';
 import { composite, defaultNamed } from './composite.ts';
 import { rect } from './rect.ts';
 import { text } from './text.ts';
@@ -47,6 +48,12 @@ export function sticker(options: any = {}): any {
         except: ['padding', 'cornerRadius', 'maxWidth', 'minWidth', 'lineHeight'],
         allow: MARK_OPTIONS.sticker,
     });
+    // Every part takes `where`, so a bad one stops here.
+    if (typeof opts.where !== 'function') delete opts.where;
+    return withValuesChecked(() => stickerParts(opts));
+}
+
+function stickerParts(opts: any): any {
     const {
         channels = {},
         padding = 10,
