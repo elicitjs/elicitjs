@@ -87,7 +87,7 @@ export function layoutPass(ctx) {
     /** @type {Record<string, { from: number, size: number }>} */
     const annotationBands = {};
     for (const g of allGuides) {
-        const r = g && typeof g.reserve === 'function' ? g.reserve(theme) : null;
+        const r = g && typeof g.reserve === 'function' ? g.reserve(theme, chart.hostFamily) : null;
         if (!r || !(r.side in chart.effectiveMargins)) continue;
         const was = annotationBands[r.side];
         annotationBands[r.side] = { from: 0, size: Math.max(was ? was.size : 0, r.size) };

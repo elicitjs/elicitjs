@@ -1744,8 +1744,9 @@ export interface Guide {
   tracksPointer?: boolean;
   /** Reads `ui.acting` (the pointer on something it can act on, or pressing); the engine draws again when it changes. */
   yields?: boolean;
-  /** Room the guide needs beside the plot: a band of the margin on one side, past the legends (`guides.annotate`). */
-  reserve?(theme: any): { side: 'top' | 'right' | 'bottom' | 'left'; size: number } | null;
+  /** Room the guide needs beside the plot: a band of the margin on one side, past the legends (`guides.annotate`).
+   *  `hostFamily` is the page's font, which the text is drawn in when the theme names none. */
+  reserve?(theme: any, hostFamily?: string | null): { side: 'top' | 'right' | 'bottom' | 'left'; size: number } | null;
   /**
    * Emit the nodes. Same five arguments every feature's `build` takes, so the
    * three kinds are one contract: the primary table's rows, the resolved scales,

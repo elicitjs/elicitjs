@@ -210,13 +210,16 @@ export function createRender(chart, deps) {
         }
     };
 
+    const readsFont = !!(spec.title || spec.subtitle || spec.caption)
+        || deps.allGuides.some((g) => g && typeof g.reserve === 'function');
+
     // Rebuild the scene graph from current state, pass by pass, and render.
     const update = () => {
         drawnAt = typeof performance !== 'undefined' ? performance.now() : 0;
         measure(); // reflow: pick up the container's current width before drawing
-        // A title with no font of its own is drawn in the font the chart inherits,
-        // so it is measured in that font too.
-        if (spec.title || spec.subtitle || spec.caption) chart.hostFamily = hostFamilyOf(container);
+        // A title or an annotation with no font of its own is drawn in the font the
+        // chart inherits, so it is measured in that font too.
+        if (readsFont) chart.hostFamily = hostFamilyOf(container);
         if (motion) motion.begin();
         scene.clear();
         layoutPass(ctx);

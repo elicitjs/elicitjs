@@ -100,18 +100,19 @@ export function annotateGuide(text, options, from = {}) {
     const shown = SHOWS.includes(show) ? show : 'always';
     const owner = from.owner || null;
 
-    // The wrapped text, measured once per theme (the font is the theme's).
-    /** @type {{ theme: any, block: ReturnType<typeof measureBlock>, t: ReturnType<typeof tokens> } | null} */
+    // The wrapped text, measured once per theme and font: the theme's, else the page's.
+    /** @type {{ theme: any, fontFamily: string | undefined, block: ReturnType<typeof measureBlock>, t: ReturnType<typeof tokens> } | null} */
     let memo = null;
-    /** @param {any} theme */
-    const blockFor = (theme) => {
-        if (memo && memo.theme === theme) return memo;
+    /** @param {any} theme @param {string | null} [hostFamily] */
+    const blockFor = (theme, hostFamily) => {
+        const fontFamily = (theme && theme.font && theme.font.family) || hostFamily || undefined;
+        if (memo && memo.theme === theme && memo.fontFamily === fontFamily) return memo;
         const t = tokens(theme);
         const size = ownSize != null ? ownSize : t.fontSize;
         const block = measureBlock(String(text), {
-            maxWidth: wrapAt, fontSize: size, fontWeight: t.fontWeight, lineHeight: Math.round(size * 1.3),
+            maxWidth: wrapAt, fontSize: size, fontFamily, fontWeight: t.fontWeight, lineHeight: Math.round(size * 1.3),
         });
-        memo = { theme, block, t: { ...t, fontSize: size } };
+        memo = { theme, fontFamily, block, t: { ...t, fontSize: size } };
         return memo;
     };
 
@@ -126,19 +127,20 @@ export function annotateGuide(text, options, from = {}) {
         /**
          * The band this annotation needs beside the plot, on its side: none inside it.
          * @param {any} theme
+         * @param {string | null} [hostFamily]
          * @returns {{ side: string, size: number } | null}
          */
-        reserve: (theme) => {
+        reserve: (theme, hostFamily) => {
             if (where === 'inside' || text == null || text === '') return null;
-            const { block } = blockFor(theme);
-            // An elicitation's own text may be wider than measured in the page font.
+            const { block } = blockFor(theme, hostFamily);
+            // A little spare: a web font may load after the text was measured.
             return { side: where, size: GAP + (across ? block.height : block.width * 1.06) + OUTER };
         },
         build: (/** @type {any} */ _rows, /** @type {any} */ _scales, /** @type {number} */ W, /** @type {number} */ H, /** @type {any} */ ctx) => {
             if (text == null || text === '') return [];
             const ui = ctx.ui || {};
             const { at, fill, stroke } = resolveGuideOptions(options, ctx, KEEP);
-            const { block, t } = blockFor(ctx.theme);
+            const { block, t } = blockFor(ctx.theme, ctx.hostFamily);
             const ink = fill || t.fill, lineInk = stroke || t.stroke;
 
             // How visible it is: gone once used or while the pointer is away,
