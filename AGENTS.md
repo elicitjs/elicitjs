@@ -23,6 +23,8 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   and DiaCode, outlined from Raleway by `python3 brand/build.py` (needs fontTools). The script
   also writes the docs' `app/icon.svg` and `components/site/brand-marks.ts`; edit the letters in
   `build.py`, never those files. `brand/README.md` has the rules.
+- `promo/` — publicity material: videos recorded from live charts, and post drafts.
+  `promo/README.md` lists the pieces and how to render each one.
 - `proposals/` — unified index (`proposals/README.md`) of design proposals, explorations,
   roadmaps, and deferred work across the monorepo.
 

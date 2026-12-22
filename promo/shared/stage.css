@@ -1,0 +1,146 @@
+/* Shared by every promo video. A video's own style.css sets the frame's size and
+   lays out the header, grid and stream. No CSS transitions or animations: every
+   moving thing is driven from JS time, so the recorder's fake clock controls it
+   and each frame comes out the same on every run. */
+:root {
+  --blue: #2b5d87;
+  --teal: #50aeb7;
+  --coral: #ee7b5e;
+  --ink: #14283a;
+  --muted: #586d80;
+  --line: #d9e2e9;
+  --paper: #f6f9fb;
+  --card: #ffffff;
+  --code-bg: #14283a;
+  --code-ink: #d9e2e9;
+  /* Text sizes; a video's style.css sets its own. */
+  --verb: 19px;
+  --hint: 19px;
+  --stream: 23px;
+  --stream-head: 18px;
+}
+
+* { box-sizing: border-box; cursor: none !important; }
+
+html, body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Geist, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, #d9e2e9 1px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--paper);
+}
+
+/* ── Header: the wordmark alone ───────────────────── */
+.brand svg { width: auto; display: block; }
+
+/* ── Grid of interfaces ─────────────────────────────── */
+.grid { display: grid; }
+.card {
+  position: relative;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 1px 2px rgb(20 40 58 / 0.04), 0 8px 24px -12px rgb(20 40 58 / 0.12);
+}
+.card .label {
+  font: 500 var(--hint)/1 Geist, sans-serif;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  white-space: nowrap;
+}
+.card .label .verb { color: var(--ink); font-size: var(--verb); font-weight: 600; }
+.card .chart { display: grid; place-items: center; isolation: isolate; }
+/* Two layers while a style changes. Their light adds up, so what both draw never dims. */
+.card .chart > .layer { grid-area: 1 / 1; }
+.card .chart > .layer + .layer { mix-blend-mode: plus-lighter; }
+.card .glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: 19px;
+  border: 3px solid var(--teal);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Data stream ─────────────────────────────────────── */
+.stream {
+  min-height: 0;
+  background: var(--code-bg);
+  border-radius: 18px;
+  padding: 16px 20px;
+  color: var(--code-ink);
+  font: 500 var(--stream)/1.38 "Geist Mono", ui-monospace, monospace;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.stream-head { display: flex; align-items: center; gap: 10px; color: #94a5b3; font-size: var(--stream-head); font-weight: 400; }
+.stream-head .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); }
+.stream .idle { color: #586d80; }
+.stream ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.stream li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stream .who { color: var(--teal); }
+.stream .key { color: #a9c4dc; }
+.stream .word { color: #fff; font-weight: 600; }
+.stream .num { color: #f2b94b; }
+.stream .str { color: #ee9f87; }
+
+/* ── The drawn pointer ──────────────────────────────── */
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 3px 4px rgb(20 40 58 / 0.3));
+}
+.cursor svg { position: relative; z-index: 1; display: block; }
+.cursor .ring {
+  position: absolute;
+  left: -16px;
+  top: -14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(80 174 183 / 0.35);
+  border: 2px solid var(--teal);
+  transform: scale(0);
+}
+
+/* Target dots, with ?debug. */
+.debug-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #e11d48;
+  z-index: 20;
+  pointer-events: none;
+}
