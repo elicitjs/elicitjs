@@ -262,7 +262,7 @@ const network = ds.chart({
       channels: {
         x: {
           field: "nx",
-          edit: move({ channels: ["nx", "ny"] }),
+          edit: move({ channels: ["x", "y"] }),
         },
         y: { field: "ny" },
         size: {

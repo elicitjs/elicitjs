@@ -22,6 +22,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - On a large canvas chart, a press or a drag no longer filters the whole canvas to darken one mark.
 
 **Fixed**
+- An edit that names a channel the mark does not have warns `edit-never-fires`, and `edit.move()`, `edit.line.sweep()` and `edit.geo.move()` warn `ignored-option` on a second argument. Both were dropped silently.
 - On canvas, the pointer finds the mark directly under it before one it only comes near, a port or a link's end handle before the node it sits on, and each handle of a row by itself.
 - On canvas, hover follows a drag, and a mark that appears, moves or eases away under a still pointer updates the hover and the cursor. After a release the cursor is the one of the mark under the pointer.
 - On canvas, a custom mark whose path gives only `d` can be pressed.

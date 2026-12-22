@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, withKey, translateRow, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES, COMMIT_GESTURES, PRESET, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, checkPositive, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
+import { makeEdit, warnExtraArgument, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, withKey, translateRow, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES, COMMIT_GESTURES, PRESET, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, checkPositive, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
 import { when } from './when.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
@@ -95,9 +95,11 @@ function writeToSelection(ctx, field, value) {
  *     dragstart, so it is always direct-pick. On a track's `length`, the point
  *     grabbed walks along the route after the pointer, and the end moves as far.
  * @param {import('../types').MoveOptions | string | string[]} [input]
+ * @param {unknown} [extra] not read; a second argument warns
  * @returns {import('../types').Edit}
  */
-export function move(input = {}) {
+export function move(input = {}, extra = undefined) {
+    warnExtraArgument('move', extra);
     const raw = moveOptions(input);
     const preset = raw && typeof raw === 'object' ? /** @type {any} */ (raw)[PRESET] : null;
     const type = (preset && preset.type) || 'move';

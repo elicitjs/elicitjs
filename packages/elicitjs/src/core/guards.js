@@ -547,15 +547,29 @@ export function warnDeadEditChannels(feature, edits, scales) {
 }
 
 /**
- * An inverting edit that resolves no channel writes nothing (e.g. a mark-level
- * `edits: [move()]` that names none). Say which channel to name.
+ * An inverting edit writes only the channels the mark binds to a field. Report one
+ * that names no channel (a mark-level `edits: [move()]`), and each channel it names
+ * that the mark does not have.
  * @param {any} feature
  * @param {import('../types').Edit[]} edits the collected edits (placement channels injected)
  */
 export function warnMissingEditChannels(feature, edits) {
     for (const e of edits) {
         if (!e.inverts || isDatasetCreator(e)) continue;
-        if (e.channels && e.channels.length) continue;
+        if (e.channels && e.channels.length) {
+            // An element reads its field off the scale, so it has no channels to check.
+            if (feature.views === 'scale') continue;
+            const bound = Object.keys(feature.channels || {}).filter((n) => feature.channels[n] != null);
+            const unbound = e.channels.filter((n) => !bound.includes(n));
+            if (!bound.length || !unbound.length) continue;
+            warn(
+                'edit-never-fires', `${markLabel(feature)}:unbound:${e.type}:${unbound.join(',')}`,
+                `${e.type}() on ${markLabel(feature)} edits ${unbound.map((n) => `"${n}"`).join(', ')}, which ` +
+                `the mark does not have, so nothing is written there. Its channels are ` +
+                `${bound.map((n) => `"${n}"`).join(', ')}.`, { path: feature.specPath }
+            );
+            continue;
+        }
         warn(
             'edit-never-fires', `${markLabel(feature)}:nochannel:${e.type}`,
             `${e.type}() on ${markLabel(feature)} names no channel, so it has nothing to write. ` +

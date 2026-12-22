@@ -202,6 +202,23 @@ describe('edit.move', () => {
         expect(moveDriver.wants({ ...e, channels: ['length'] })).toBe(false);
     });
 
+    it('reports a second argument, on its presets too', () => {
+        edit.move(['x'], { pick: 'nearest' });
+        edit.line.sweep(['y'], { threshold: 4 });
+        edit.geo.move(['lon', 'lat'], {});
+        expect(messages().filter((m) => m.includes('takes one argument'))).toHaveLength(3);
+    });
+
+    it('reports a channel the mark does not have', async () => {
+        await mount([edit.move({ channels: ['x', 'z'] })]);
+        expect(messages().join()).toMatch(/move\(\) on point\(\) edits "z", which the mark does not have.*"x", "y"/);
+    });
+
+    it('says nothing when the mark has every channel it names', async () => {
+        await mount([edit.move(['x', 'y'])]);
+        expect(messages()).toEqual([]);
+    });
+
     it('names the preset it was called through', () => {
         expectInvalid(made(() => edit.line.sweep({ mode: 'drag' })).lines, 'edit.line.sweep({ mode })');
         expectInvalid(made(() => edit.geo.move({ mode: 'drag' })).lines, 'edit.geo.move({ mode })');

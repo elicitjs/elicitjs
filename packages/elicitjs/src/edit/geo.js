@@ -4,7 +4,7 @@
 // geographic channels named for it. Each one here is that preset: `move`, `create`,
 // `draw`, `moveSeries` and `brush` add no write path of their own.
 
-import { makeEdit, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, editOptions, checkPositive, PICKS, STEP_GESTURES, PRESET, aroundGlobe } from './shared.js';
+import { makeEdit, warnExtraArgument, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, editOptions, checkPositive, PICKS, STEP_GESTURES, PRESET, aroundGlobe } from './shared.js';
 import { moveOptions } from '../vocabulary.js';
 import { rectAt } from './pick.js';
 import { move as moveEdit, create as createEdit, brushRect } from './basic.js';
@@ -17,9 +17,11 @@ const BOX = ['west', 'east', 'south', 'north'];
 /**
  * move — drag a row to the lon/lat under the pointer. `move` on `lon` and `lat`.
  * @param {import('../types').MoveOptions} [options]
+ * @param {unknown} [extra] not read; a second argument warns
  * @returns {import('../types').Edit}
  */
-export function move(options = {}) {
+export function move(options = {}, extra = undefined) {
+    warnExtraArgument('geo.move', extra);
     let opts = editOptions(moveOptions(options), 'geo.move');
     // Longitude and latitude place as a pair, so there is no offset along one to keep.
     if (opts.mode === 'relative') {

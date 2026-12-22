@@ -34,7 +34,7 @@ const chart = Elicit({
       channels: {
         x: {
           field: "effort",
-          edit: move({ channels: ["effort", "value"] }),
+          edit: move({ channels: ["x", "y"] }),
         },
         y: { field: "value" },
         text: { field: "id" },

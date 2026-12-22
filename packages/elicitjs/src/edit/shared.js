@@ -100,6 +100,21 @@ export function isMultiTableResult(result) {
 }
 
 /**
+ * `move` and its presets take one argument: a channel, a list of channels, or the
+ * options. Report a second one, which would otherwise be dropped.
+ * @param {string} type the factory's dotted type
+ * @param {unknown} extra
+ */
+export function warnExtraArgument(type, extra) {
+    if (extra === undefined) return;
+    warn(
+        'ignored-option', `extra-argument:${type}`,
+        `edit.${type}() takes one argument, so the second is ignored. ` +
+        `Put the channels in the options: edit.${type}({ channels: ['x'], … }).`
+    );
+}
+
+/**
  * Normalize and vet the options bag handed to a built-in edit factory: null/undefined
  * becomes `{}`, a non-object warns and becomes `{}`, and protected descriptor keys
  * owned by the factory warn and are stripped. Preserves `[PRESET]` for presets.

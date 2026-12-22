@@ -8,7 +8,7 @@
 //   moveSeries   — drag a whole line or closed region (drag)
 
 import { warn } from '../core/dev.js';
-import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES, PRESET, checkOneOf, checkNonNegative } from './shared.js';
+import { makeEdit, warnExtraArgument, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, editOptions, PICKS, STEP_GESTURES, DRAG_GESTURES, PRESET, checkOneOf, checkNonNegative } from './shared.js';
 import { moveOptions } from '../vocabulary.js';
 import { nearestSeries, nearestMark, nearestMarkOnAxis, resolveThreshold } from './pick.js';
 import { SERIES_GRAB } from './drivers/moveSeries.js';
@@ -275,9 +275,11 @@ export function draw(options = {}) {
  * sweep — a drag that repaints the value of each point the pointer crosses.
  * An absolute `move` with `pick: 'sweep'`.
  * @param {import('../types').MoveOptions} [options]
+ * @param {unknown} [extra] not read; a second argument warns
  * @returns {import('../types').Edit}
  */
-export function sweep(options = {}) {
+export function sweep(options = {}, extra = undefined) {
+    warnExtraArgument('line.sweep', extra);
     const opts = editOptions(moveOptions(options), 'line.sweep');
     // The sweep driver sets no grab anchor, so only absolute mode works.
     let next = opts;
