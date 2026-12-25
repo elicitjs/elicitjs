@@ -1,4 +1,6 @@
-// readable.ts: a network drawing found by search. Ranks decide where a node goes
+// readable.ts: network drawings found by search: `flow`, `untangled`, `compact` and `hub`,
+// which differ in what they are priced by, and `readable`, which draws all four and keeps
+// the best. Ranks decide where a node goes
 // before anything is known about its links, and some graphs then cross whatever the
 // order: two nodes that both lead to the same two others are the smallest. Here a
 // drawing is a grid (`grid.ts`) any node may stand anywhere on, its links are sketched
@@ -10,25 +12,24 @@
 //
 // The same network gives the same drawing on any machine: the dice are seeded and the
 // work is counted in moves, not in milliseconds. The search never sees where the nodes
-// are now. `readable` compares what it finds with that afterwards, so a layout of its
-// own output moves nothing.
+// are now. What it finds is compared with that afterwards, so a layout of its own output
+// moves nothing.
 import { layered } from './layered.ts';
 import { tidyTree } from './tree.ts';
 import { turnOf, closeUp, sound, gridOf, setOut, boxesAt } from './grid.ts';
 import { turnRule } from './sketch.ts';
-import { TASTES, graphOf, placePrice, priceLinks } from './price.ts';
+import { TASTES, readerOf, graphOf, placePrice, priceLinks } from './price.ts';
 import type { Cells, LabelSize, Space } from './grid.ts';
 import type { SideRule } from './sketch.ts';
 import type { Graph, Taste } from './price.ts';
 import type { Box, Point } from './shared.ts';
 
-/** What a readable drawing goes for first (`prefer`). */
-export const PREFERS = ['flow', 'untangled', 'compact', 'hub'] as const;
-export type Prefer = typeof PREFERS[number];
+/** The layouts this search draws, each by its own taste (`TASTES`). `readable` tries them all. */
+export const STYLES = ['flow', 'untangled', 'compact', 'hub'] as const;
+export type Style = typeof STYLES[number];
 
-export type ReadableOptions = {
+export type SearchOptions = {
     direction?: string,
-    prefer?: Prefer,
     /** between neighbours in a column, in px */
     gap?: number,
     /** between columns, in px */
@@ -36,6 +37,8 @@ export type ReadableOptions = {
     /** each edge's label size, or null */
     labels?: ({ w: number, h: number } | null)[] | null,
 };
+/** What the boxes' places mean: `placed` when all have one worth keeping, `pinned` when some of them may not move. */
+export type Standing = { placed?: boolean, pinned?: boolean };
 
 /**
  * How many moves the search makes. More than `most` finds little more. Pricing a
@@ -54,7 +57,7 @@ const MARGIN = { least: 10, share: 0.1 };
 /** Sizes are read in steps of 1/1024 px, so noise in a stored position is not a new network. */
 const STEP = 1024;
 /** How many networks' drawings are remembered. */
-const REMEMBERED = 16;
+const REMEMBERED = 32;
 
 /** The same numbers from 0 to 1 each time (mulberry32, Tommy Ettinger's public-domain generator). */
 const dice = (seed: number) => () => {
@@ -250,25 +253,13 @@ function found(problem: Problem, direction: string): Priced {
     return best;
 }
 
-/**
- * Lay a network out so its links cross as little as `prefer` allows.
- * @param boxes every node's box
- * @param edges source → target, by node index
- * @param rule the sides the links take, on screen (`linkSides`)
- * @param now what the boxes' places mean: `placed` when all have one worth keeping,
- *   `pinned` when some of them may not move
- * @returns centres, relative to an arbitrary origin, or null to leave the drawing as
- *   it is: it reads about as well as the best one found
- */
-export function readable(
+/** A network read for the search, in the frame that runs right. */
+function read(
     boxes: Box[],
     edges: [number, number][],
-    { direction = 'down', prefer = 'flow', gap = 40, rankGap = 56, labels = null }: ReadableOptions,
+    { direction = 'down', gap = 40, rankGap = 56, labels = null }: SearchOptions,
     rule: SideRule,
-    { placed = false, pinned = false }: { placed?: boolean, pinned?: boolean } = {},
-): Point[] | null {
-    const n = boxes.length;
-    if (!n) return [];
+) {
     const turn = turnOf(direction);
     const px = (v: number) => Math.round(v * STEP) / STEP;
     const here = boxes.map(turn.box);
@@ -277,49 +268,135 @@ export function readable(
         const l = labels && labels[k] && turn.label(labels[k]);
         return l ? { along: px(l.along), across: px(l.across) } : null;
     });
-    const problem: Problem = {
-        sizes,
-        graph: graphOf(n, edges, sized),
-        taste: TASTES[prefer],
-        rule,
-        space: { gap: px(gap), rankGap: px(rankGap) },
-        onward: prefer === 'flow',
+    /** The boxes where `at` puts them, or where they are, from the top left. */
+    const standing = (at: Point[] | null = null): Box[] => {
+        const c = at ? boxes.map((b, i) => turn.box({ ...b, cx: at[i].x, cy: at[i].y })) : here;
+        const x0 = Math.min(...c.map((b) => b.cx - b.hw)), y0 = Math.min(...c.map((b) => b.cy - b.hh));
+        return c.map((b, i) => ({ ...sizes[i], cx: px(b.cx - x0), cy: px(b.cy - y0) }));
     };
-    const best = found(problem, direction);
-    const drawn = (cells: Cells) => {
-        const { x, y } = setOut(cells, sizes, problem.graph.links, problem.graph.labels, [], problem.space);
+    /** Boxes that stand somewhere, as a grid. */
+    const cellsOf = (now: Box[]) => closeUp(gridOf(now, Math.max(0.5, Math.min(12, gap / 2, rankGap / 2))));
+    const graph = graphOf(boxes.length, edges, sized), space = { gap: px(gap), rankGap: px(rankGap) };
+    /** A grid's centres, turned back to how they are on screen. */
+    const drawn = (cells: Cells): Point[] => {
+        const { x, y } = setOut(cells, sizes, graph.links, graph.labels, [], space);
         return here.map((_, i) => turn.back({ x: x[i], y: y[i] }));
     };
+    return { sizes, standing, cellsOf, drawn, graph, space, turned: turnRule(rule, direction) };
+}
+type Reading = ReturnType<typeof read>;
+
+/** The hub's neighbours stand all round it, so no way across the page is special. */
+const ownOptions = (style: Style, options: SearchOptions): SearchOptions => (style === 'hub' ? { ...options, direction: 'right', rankGap: options.gap ?? 40 } : options);
+
+/** The very grid the boxes on screen were set out from, give or take the rounding of a saved position. */
+function gridUnder({ standing, cellsOf, drawn }: Reading): Cells | null {
+    const now = standing(), cells = cellsOf(now);
+    if (!sound(cells)) return null;
+    return standing(drawn(cells)).every((b, i) => Math.abs(b.cx - now[i].cx) < 0.5 && Math.abs(b.cy - now[i].cy) < 0.5) ? cells : null;
+}
+
+/** The most the drawing on screen may cost and still stay, when the best found costs this. */
+const roomOver = (cost: number) => cost + Math.max(MARGIN.least, MARGIN.share * cost);
+
+/**
+ * Lay a network out by search, in one of the `STYLES`.
+ * @param boxes every node's box
+ * @param edges source → target, by node index
+ * @param rule the sides the links take, on screen (`linkSides`)
+ * @returns centres, relative to an arbitrary origin, or null to leave the drawing as
+ *   it is: it reads about as well as the best one found
+ */
+export function searched(
+    boxes: Box[],
+    edges: [number, number][],
+    style: Style,
+    options: SearchOptions,
+    rule: SideRule,
+    { placed = false, pinned = false }: Standing = {},
+): Point[] | null {
+    if (!boxes.length) return [];
+    const own = ownOptions(style, options);
+    const { sizes, standing, cellsOf, drawn, graph, space, turned } = read(boxes, edges, own, rule);
+    const problem: Problem = { sizes, graph, taste: TASTES[style], rule, space, onward: style === 'flow' };
+    const best = found(problem, own.direction || 'down');
     if (!placed) return drawn(best.cells);
 
     // The drawing on screen stays while it reads about as well: whatever this returned
     // last, and a node set down where it does no harm.
-    const turned = { ...problem, rule: turnRule(rule, direction) };
-    const most = best.cost + Math.max(MARGIN.least, MARGIN.share * best.cost);
-    const x0 = Math.min(...here.map((b) => b.cx - b.hw)), y0 = Math.min(...here.map((b) => b.cy - b.hh));
-    const now = here.map((b, i) => ({ ...sizes[i], cx: px(b.cx - x0), cy: px(b.cy - y0) }));
-    const cells = closeUp(gridOf(now, Math.max(0.5, Math.min(12, gap / 2, rankGap / 2))));
-    const drawable = sound(cells) && (!problem.onward || runsOn(cells, problem.graph));
-    if (standsAt(cells, now, turned, drawable) <= most) return null;
+    const onScreen = { ...problem, rule: turned };
+    const most = roomOver(best.cost);
+    const now = standing(), cells = cellsOf(now);
+    const drawable = sound(cells) && (!problem.onward || runsOn(cells, graph));
+    if (standsAt(cells, now, onScreen, drawable) <= most) return null;
     // Read as a grid and set out again, it may: a node dropped too near another keeps its place in the order.
-    if (!pinned && drawable && priceOf(cells, turned, most).cost <= most) return drawn(cells);
+    if (!pinned && drawable && priceOf(cells, onScreen, most).cost <= most) return drawn(cells);
     return drawn(best.cells);
 }
 
-/** What the drawing on screen costs as it stands, Infinity where it breaks what the layout promises. */
-function standsAt(cells: Cells, now: Box[], problem: Problem, drawable: boolean): number {
-    const { graph, taste, rule, space, sizes, onward } = problem;
-    if (drawable) {
-        // Set out from this very grid, give or take the rounding of a saved position.
-        const { x, y } = setOut(cells, sizes, graph.links, graph.labels, [], space);
-        if (now.every((b, i) => Math.abs(b.cx - x[i]) < 0.5 && Math.abs(b.cy - y[i]) < 0.5)) return priceOf(cells, problem).cost;
+/** What a drawing bigger than the plot costs `readable`, and what each whole plot past it costs. */
+const CUT_OFF = { any: 200, plot: 1000 };
+
+/**
+ * Draw every one of the `STYLES`, judge the drawings by one measure (`TASTES.reader`) and
+ * return the best: the same drawing as that style gives on its own. Each search is run in
+ * full. The best of four short ones is often not the best of the four when finished.
+ * @param directed whether the links have a direction to keep to
+ * @param plot the room there is, in px
+ * @returns as `searched`
+ */
+export function readable(
+    boxes: Box[],
+    edges: [number, number][],
+    { directed = true, plot = null, ...options }: SearchOptions & { directed?: boolean, plot?: { width: number, height: number } | null },
+    rule: SideRule,
+    { placed = false, pinned = false }: Standing = {},
+): Point[] | null {
+    if (!boxes.length) return [];
+    const { direction = 'down' } = options;
+    const reading = read(boxes, edges, options, rule);
+    const { sizes, standing, cellsOf, drawn, graph, space, turned } = reading;
+    const problem: Problem = { sizes, graph, taste: readerOf(directed), rule: turned, space, onward: false };
+    const across = direction === 'up' || direction === 'down';
+    /** What a drawing costs a reader, wherever it came from. */
+    const rate = (now: Box[]) => {
+        const width = Math.max(...now.map((b) => b.cx + b.hw)), height = Math.max(...now.map((b) => b.cy + b.hh));
+        const [along, over] = plot ? (across ? [plot.height, plot.width] : [plot.width, plot.height]) : [Infinity, Infinity];
+        const past = Math.max(0, (width - 1) / along - 1) + Math.max(0, (height - 1) / over - 1);
+        return priceAt(cellsOf(now), now, problem) + (past ? CUT_OFF.any + past * CUT_OFF.plot : 0);
+    };
+    // Of two as good, the first in `STYLES`.
+    const { points: best, cost } = STYLES.map((style) => {
+        const points = searched(boxes, edges, style, options, rule) as Point[];
+        return { points, cost: rate(standing(points)) };
+    }).reduce((a, b) => (b.cost < a.cost ? b : a));
+    if (!placed) return best;
+
+    const most = roomOver(cost);
+    // Rounding bends a straight link, so a drawing one of the layouts made is judged as it was made.
+    for (const by of [reading, read(boxes, edges, ownOptions('hub', options), rule)]) {
+        const cells = gridUnder(by);
+        if (cells && rate(standing(by.drawn(cells))) <= most) return null;
     }
-    // Any other must keep half the space asked for, and in `flow` run every link on.
+    const now = standing();
+    if (!crowded(now, space) && rate(now) <= most) return null;
+    // A node dropped too near another keeps its place in the order, as in `searched`.
+    const cells = cellsOf(now);
+    if (!pinned && sound(cells) && rate(standing(drawn(cells))) <= most) return drawn(cells);
+    return best;
+}
+
+/** Whether two boxes stand nearer than half the space asked for. */
+function crowded(now: Box[], space: Space): boolean {
     for (let i = 0; i < now.length; i++) for (let j = i + 1; j < now.length; j++) {
         const a = now[i], b = now[j];
-        if (Math.abs(a.cx - b.cx) < a.hw + b.hw + space.rankGap / 2 && Math.abs(a.cy - b.cy) < a.hh + b.hh + space.gap / 2) return Infinity;
+        if (Math.abs(a.cx - b.cx) < a.hw + b.hw + space.rankGap / 2 && Math.abs(a.cy - b.cy) < a.hh + b.hh + space.gap / 2) return true;
     }
-    if (onward && graph.links.some(([s, t], k) => !graph.closes[k] && now[t].cx - now[t].hw < now[s].cx + now[s].hw)) return Infinity;
+    return false;
+}
+
+/** What boxes cost where they stand, on no grid. */
+function priceAt(cells: Cells, now: Box[], { graph, taste, rule }: Problem): number {
     const drawing = {
         x: Float64Array.from(now, (b) => b.cx),
         y: Float64Array.from(now, (b) => b.cy),
@@ -328,4 +405,18 @@ function standsAt(cells: Cells, now: Box[], problem: Problem, drawable: boolean)
         blocks: [],
     };
     return priceLinks(now, graph, taste, rule, { cost: placePrice(cells, drawing, graph, taste) }).cost;
+}
+
+/** What the drawing on screen costs as it stands, Infinity where it breaks what the layout promises. */
+function standsAt(cells: Cells, now: Box[], problem: Problem, drawable: boolean): number {
+    const { graph, space, sizes, onward } = problem;
+    if (drawable) {
+        // Set out from this very grid, give or take the rounding of a saved position.
+        const { x, y } = setOut(cells, sizes, graph.links, graph.labels, [], space);
+        if (now.every((b, i) => Math.abs(b.cx - x[i]) < 0.5 && Math.abs(b.cy - y[i]) < 0.5)) return priceOf(cells, problem).cost;
+    }
+    // Any other must keep half the space asked for, and in `flow` run every link on.
+    if (crowded(now, space)) return Infinity;
+    if (onward && graph.links.some(([s, t], k) => !graph.closes[k] && now[t].cx - now[t].hw < now[s].cx + now[s].hw)) return Infinity;
+    return priceAt(cells, now, problem);
 }

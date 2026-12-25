@@ -541,7 +541,7 @@ export type SettleOptions = {
     /** the sets table name, when setsContained or setsArrange is active */
     setsTable?: string | null;
     /** the network layouts and tidy passes on this table, the links between its rows by index (`[source, target, link row]`, ends lifted to the rows `takes` picks), and the size of a link's label */
-    graph?: { layouts: LayoutSpec[], edgesOf: ((layout: LayoutSpec, tables: Record<string, any[]>, rows: Datum[], takes?: ((i: number) => boolean) | null) => [number, number, number][]) | null, labelOf?: ((layout: LayoutSpec, link: number, tables: Record<string, any[]>) => { w: number, h: number } | null) | null } | null;
+    graph?: { layouts: LayoutSpec[], edgesOf: ((layout: LayoutSpec, tables: Record<string, any[]>, rows: Datum[], takes?: ((i: number) => boolean) | null) => [number, number, number][]) | null, labelOf?: ((layout: LayoutSpec, link: number, tables: Record<string, any[]>) => { w: number, h: number } | null) | null, directedOf?: (layout: LayoutSpec) => boolean } | null;
 };
 
 /**
@@ -1216,13 +1216,14 @@ export function settleLayout({
             const places = placeNetwork(l, {
                 boxes: work.map((_, i) => (takesPart(i) ? extentOf(i) : null)),
                 edges,
-                labels: graph.labelOf && ['layered', 'force', 'readable'].includes(l.algorithm as string) ? edges.map((e) => (graph as any).labelOf(l, e[2], tables)) : null,
+                labels: graph.labelOf && l.algorithm !== 'tree' ? edges.map((e) => (graph as any).labelOf(l, e[2], tables)) : null,
                 unplaced,
                 floating,
                 locked: lockedRows,
                 held,
                 width,
                 height,
+                directed: graph.directedOf ? graph.directedOf(l) : true,
                 sides: linkSides,
             });
             // Outermost first, so a placed row inside another placed row ends where it was put.

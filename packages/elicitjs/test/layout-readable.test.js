@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-// layout.network.readable: the search on its own (core/graph/readable.ts), what it does
-// with the drawing on screen, and the layout in a chart.
+// The layouts found by search, `flow`, `untangled`, `compact`, `hub` and `readable`: the
+// search on its own (core/graph/readable.ts), what it does with the drawing on screen,
+// and the layouts in a chart.
 import { describe, it, expect } from 'vitest';
 import { plot, edit, layout } from '../src/index.ts';
 import { compile } from '../src/json/index.ts';
-import { readable, PREFERS } from '../src/core/graph/readable.ts';
+import { readable, searched, STYLES } from '../src/core/graph/readable.ts';
 import { layered } from '../src/core/graph/layered.ts';
 import { placeNetwork } from '../src/core/graph/index.ts';
 import { sketch, crossingsOf } from '../src/core/graph/sketch.ts';
@@ -44,33 +45,45 @@ function randomGraph(n, random, acyclic = false) {
 /** Two sources that share both their targets: no ranks draw it without a crossing. */
 const SHARED = [[0, 2], [0, 3], [1, 2], [1, 3]];
 
-describe('readable (pure)', () => {
+describe('the search (pure)', () => {
     it('draws two sources of the same two targets with no crossing, which ranks cannot', () => {
         for (const direction of DIRECTIONS) {
             const ranks = at(same(4), layered(same(4), SHARED, { direction }));
             expect(crossings(ranks, SHARED), direction).toBeGreaterThan(0);
-            for (const prefer of PREFERS) {
-                const found = at(same(4), readable(same(4), SHARED, { direction, prefer }, linkSides));
-                expect(crossings(found, SHARED), `${direction} ${prefer}`).toBe(0);
+            for (const style of STYLES) {
+                const found = at(same(4), searched(same(4), SHARED, style, { direction }, linkSides));
+                expect(crossings(found, SHARED), `${direction} ${style}`).toBe(0);
             }
         }
     });
 
-    it('crosses fewer links than ranks do, whatever it prefers', () => {
+    it('crosses fewer links than ranks do, in every style', () => {
         const random = dice(41);
-        const sum = Object.fromEntries(['ranks', ...PREFERS].map((k) => [k, 0]));
+        const sum = Object.fromEntries(['ranks', ...STYLES].map((k) => [k, 0]));
         for (let k = 0; k < 2; k++) {
             const links = randomGraph(14, random);
             sum.ranks += crossings(at(same(14), layered(same(14), links, { direction: 'right', gap: 40, rankGap: 56 })), links);
-            for (const prefer of PREFERS) sum[prefer] += crossings(at(same(14), readable(same(14), links, { direction: 'right', prefer }, linkSides)), links);
+            for (const style of STYLES) sum[style] += crossings(at(same(14), searched(same(14), links, style, { direction: 'right' }, linkSides)), links);
         }
-        for (const prefer of PREFERS) expect(sum[prefer], prefer).toBeLessThan(sum.ranks / 2);
+        for (const style of STYLES) expect(sum[style], style).toBeLessThan(sum.ranks / 2);
     }, 20000);
+
+    it('takes less room in compact than in the others, small networks included', () => {
+        const random = dice(11), room = Object.fromEntries(STYLES.map((k) => [k, 0]));
+        for (let k = 0; k < 6; k++) {
+            const n = 6 + k, links = randomGraph(n, random);
+            for (const style of STYLES) {
+                const b = at(same(n), searched(same(n), links, style, { direction: 'right' }, linkSides));
+                room[style] += (Math.max(...b.map((q) => q.cx)) - Math.min(...b.map((q) => q.cx)) + 120) * (Math.max(...b.map((q) => q.cy)) - Math.min(...b.map((q) => q.cy)) + 50);
+            }
+        }
+        for (const style of ['flow', 'untangled', 'hub']) expect(room.compact, style).toBeLessThan(room[style] * 0.9);
+    });
 
     it('gives the same drawing for the same input, wherever the nodes are now', () => {
         const links = randomGraph(12, dice(5)), scattered = same(12).map((b, i) => ({ ...b, cx: (i * 97) % 500, cy: (i * 53) % 400 }));
         // Another rule object clears what is remembered, so each of these is a new search.
-        const run = (boxes) => readable(boxes, links, { direction: 'right' }, (b, l) => linkSides(b, l));
+        const run = (boxes) => searched(boxes, links, 'flow', { direction: 'right' }, (b, l) => linkSides(b, l));
         const first = run(same(12));
         expect(run(same(12))).toEqual(first);
         expect(run(scattered)).toEqual(first);
@@ -81,19 +94,19 @@ describe('readable (pure)', () => {
         for (let k = 0; k < 8; k++) {
             const n = 6 + k, direction = DIRECTIONS[k % 4], links = randomGraph(n, random, true);
             const sizes = same(n).map(() => box(20 + random() * 60, 10 + random() * 40));
-            const found = at(sizes, readable(sizes, links, { direction, prefer: 'flow' }, linkSides));
+            const found = at(sizes, searched(sizes, links, 'flow', { direction }, linkSides));
             for (const [s, t] of links) expect(ahead(found[s], found[t], direction), `${direction}: ${s} to ${t}`).toBeGreaterThan(50);
         }
     });
 
     it('sends back only the link that closes a cycle', () => {
         for (const links of [[[0, 1], [1, 0]], [[1, 0], [0, 1]]]) {
-            const [x, y] = at(same(2), readable(same(2), links, { direction: 'right' }, linkSides));
+            const [x, y] = at(same(2), searched(same(2), links, 'flow', { direction: 'right' }, linkSides));
             expect(ahead(x, y, 'right')).toBeGreaterThan(0);
         }
         const links = randomGraph(14, dice(77)), { closes } = graphOf(14, links);
         expect(closes.filter(Boolean).length).toBeGreaterThan(0);
-        const found = at(same(14), readable(same(14), links, { direction: 'right' }, linkSides));
+        const found = at(same(14), searched(same(14), links, 'flow', { direction: 'right' }, linkSides));
         links.forEach(([s, t], k) => { if (!closes[k]) expect(ahead(found[s], found[t], 'right')).toBeGreaterThan(0); });
     });
 
@@ -103,28 +116,28 @@ describe('readable (pure)', () => {
             const n = 4 + (k % 5), links = randomGraph(n, random);
             // One in five is as big as a container with a few nodes in it.
             const sizes = same(n).map(() => (random() < 0.2 ? box(150, 110) : box(15 + random() * 60, 10 + random() * 30)));
-            const found = at(sizes, readable(sizes, links, { direction: DIRECTIONS[k % 4], prefer: PREFERS[(k >> 2) % 4], gap: 30, rankGap: 40 }, linkSides));
+            const found = at(sizes, searched(sizes, links, STYLES[(k >> 2) % 4], { direction: DIRECTIONS[k % 4], gap: 30, rankGap: 40 }, linkSides));
             expect(overlaps(found, 30), `graph ${k}`).toBe(0);
         }
     }, 20000);
 
     it('leaves room for a label between two neighbours', () => {
         const label = { w: 150, h: 20 };
-        const [a, b] = at(same(2), readable(same(2), [[0, 1]], { direction: 'right', labels: [label] }, linkSides));
+        const [a, b] = at(same(2), searched(same(2), [[0, 1]], 'flow', { direction: 'right', labels: [label] }, linkSides));
         expect(ahead(a, b, 'right')).toBeGreaterThanOrEqual(150);
-        const [c, d] = at(same(2), readable(same(2), [[0, 1]], { direction: 'down', labels: [{ w: 20, h: 90 }] }, linkSides));
+        const [c, d] = at(same(2), searched(same(2), [[0, 1]], 'flow', { direction: 'down', labels: [{ w: 20, h: 90 }] }, linkSides));
         expect(ahead(c, d, 'down')).toBeGreaterThanOrEqual(90);
     });
 
     it('takes no nodes, one node, and nodes with no links but their own', () => {
-        expect(readable([], [], {}, linkSides)).toEqual([]);
-        expect(readable(same(1), [[0, 0]], {}, linkSides)).toHaveLength(1);
-        expect(overlaps(at(same(5), readable(same(5), [[2, 2]], {}, linkSides)))).toBe(0);
+        expect(searched([], [], 'flow', {}, linkSides)).toEqual([]);
+        expect(searched(same(1), [[0, 0]], 'flow', {}, linkSides)).toHaveLength(1);
+        expect(overlaps(at(same(5), searched(same(5), [[2, 2]], 'flow', {}, linkSides)))).toBe(0);
     });
 
     it('ends in time on 160 nodes', () => {
         const links = randomGraph(160, dice(7)), from = performance.now();
-        const found = at(same(160), readable(same(160), links, { direction: 'right' }, linkSides));
+        const found = at(same(160), searched(same(160), links, 'flow', { direction: 'right' }, linkSides));
         // It takes about a second. Without a budget it is most of a minute.
         expect(performance.now() - from).toBeLessThan(8000);
         expect(overlaps(found)).toBe(0);
@@ -132,23 +145,23 @@ describe('readable (pure)', () => {
 });
 
 /** Run the layout as the engine does: which nodes it moves, and where to. */
-const place = (boxes, edges, options = {}, input = {}) => placeNetwork(
-    { type: 'network.readable', algorithm: 'readable', options: { direction: 'right', prefer: 'flow', gap: 40, rankGap: 56, place: 'all', ...options } },
+const place = (boxes, edges, { style = 'flow', ...options } = {}, input = {}) => placeNetwork(
+    { type: `network.${style}`, algorithm: style, options: { direction: 'right', gap: 40, rankGap: 56, place: 'all', ...options } },
     { boxes, edges, unplaced: new Set(), locked: new Set(), held: new Set(), width: 1600, height: 900, sides: linkSides, ...input },
 );
 const moveBy = (boxes, out) => boxes.map((b, i) => (out.has(i) ? { ...b, cx: out.get(i).x, cy: out.get(i).y } : b));
 
-describe('readable and the drawing on screen (pure)', () => {
-    const drawings = Array.from({ length: 8 }, (_, k) => {
-        const n = 5 + k, links = randomGraph(n, dice(100 + k));
-        const options = { direction: DIRECTIONS[k % 4], prefer: PREFERS[(k >> 2) % 4] };
+describe('the search and the drawing on screen (pure)', () => {
+    const drawings = Array.from({ length: 10 }, (_, k) => {
+        const n = 5 + (k % 8), links = randomGraph(n, dice(100 + k));
+        const options = { direction: DIRECTIONS[k % 4], style: [...STYLES, 'readable'][k % 5] };
         const sizes = same(n).map((b, i) => box(30 + ((i * 7.3) % 40), 12 + ((i * 3.1) % 20)));
         return { n, links, options, drawn: moveBy(sizes, place(sizes, links, options, { unplaced: new Set(sizes.map((_, i) => i)) })) };
     });
 
     it('moves nothing in its own output, moved whole or saved with two decimals', () => {
         for (const { links, options, drawn } of drawings) {
-            const said = `${options.direction} ${options.prefer}`;
+            const said = `${options.direction} ${options.style}`;
             expect(place(drawn, links, options).size, said).toBe(0);
             const saved = drawn.map((b) => ({ ...b, cx: +(b.cx / 7.3 + 11).toFixed(2) * 7.3, cy: +(b.cy / 3.1).toFixed(2) * 3.1 }));
             expect(place(saved, links, options).size, `${said}, saved`).toBe(0);
@@ -163,7 +176,7 @@ describe('readable and the drawing on screen (pure)', () => {
             const dropped = drawn.map((b, j) => (j === i ? { ...b, cx: b.cx + (random() - 0.5) * 300, cy: b.cy + (random() - 0.5) * 200 } : b));
             const out = place(dropped, links, options, { held: new Set([i]) });
             if (out.size) moved++; else kept++;
-            expect(place(moveBy(dropped, out), links, options).size, `${options.direction} ${options.prefer}`).toBe(0);
+            expect(place(moveBy(dropped, out), links, options).size, `${options.direction} ${options.style}`).toBe(0);
         }
         // Some drops do no harm and stand, and some are laid out again.
         expect(kept).toBeGreaterThan(10);
@@ -233,14 +246,14 @@ const chartSpec = (nodes, links = wired, options = {}, extra = {}) => ({
         channels: { x: { field: 'x' }, y: { field: 'y' }, fill: { field: 'tone' } },
         edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' })],
     })],
-    layout: [layout.network.readable({ direction: 'right', place: 'all', ...options })],
+    layout: [layout.network.flow({ direction: 'right', place: 'all', ...options })],
     ...extra,
 });
 const fresh = () => ids.map((id) => ({ id, label: id, tone: 'calm', x: null, y: null }));
 const spots = (el) => el.getData().nodes.map(({ x, y }) => [x, y]);
 const centre = (el, index) => el.scene({ mark: 'nodes', index }).find((v) => v.box).center;
 
-describe('layout.network.readable in a chart', () => {
+describe('a layout found by search in a chart', () => {
     it('moves nothing when the data is saved and loaded, or when a label or a colour changes', async () => {
         for (const direction of DIRECTIONS) {
             const el = mount(chartSpec(fresh(), wired, { direction }));
@@ -310,7 +323,7 @@ describe('layout.network.readable in a chart', () => {
                 schema: { structure: 'network', tables: { nodes: fields, nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } }, links: { directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } } } },
                 data: { nodes, links, nesting: names.filter(parentOf).map((child) => ({ child, parent: parentOf(child) })) },
                 marks: [plot.link({ table: 'links' }), plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } } })],
-                layout: [layout.hierarchy.contain({ padding: 10, fit: true }), layout.dodge({ in: 'containers' }), layout.network.readable({ table: 'links', direction: 'right', place: 'all' })],
+                layout: [layout.hierarchy.contain({ padding: 10, fit: true }), layout.dodge({ in: 'containers' }), layout.network.flow({ table: 'links', direction: 'right', place: 'all' })],
             });
             const rows = el.getData().nodes.map((d) => ({ id: d.id, cx: d.x, cy: d.y, hw: d.w / 2, hh: d.h / 2 }));
             for (const c of rows.slice(0, 2)) for (const d of rows) {
@@ -320,23 +333,65 @@ describe('layout.network.readable in a chart', () => {
         }
     });
 
-    it('compiles from JSON, and falls back to flow for a taste it does not have', () => {
-        const spec = compile({ layout: [{ type: 'network.readable', prefer: 'hub', place: 'all' }] });
-        expect(spec.layout).toEqual([layout.network.readable({ prefer: 'hub', place: 'all' })]);
-        expect(layout.network.readable()).toMatchObject({ type: 'network.readable', algorithm: 'readable', options: { direction: 'down', prefer: 'flow', gap: 40, rankGap: 56, place: 'new' } });
-        let made;
-        const lines = captureWarnings(() => { made = layout.network.readable({ prefer: 'neat' }); });
-        expect(lines).toEqual(['[elicit] invalid-value: layout.network.readable({ prefer: "neat" }): use "flow", "untangled", "compact", "hub". Using "flow".']);
-        expect(made.options.prefer).toBe('flow');
+    it('compiles from JSON, with the same options for each but `hub`, which has no direction', () => {
+        for (const style of ['readable', 'flow', 'untangled', 'compact']) {
+            const spec = compile({ layout: [{ type: `network.${style}`, direction: 'right', place: 'all' }] });
+            expect(spec.layout).toEqual([layout.network[style]({ direction: 'right', place: 'all' })]);
+            expect(layout.network[style]()).toMatchObject({ type: `network.${style}`, algorithm: style, options: { direction: 'down', gap: 40, rankGap: 56, place: 'new' } });
+        }
+        expect(compile({ layout: [{ type: 'network.hub', gap: 30 }] }).layout).toEqual([layout.network.hub({ gap: 30 })]);
+        const lines = captureWarnings(() => { layout.network.hub({ direction: 'right' }); });
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('direction');
+    });
+
+    it('hub draws from a chart with the busiest node in the middle', async () => {
+        const nodes = fresh(), links = ids.slice(1).map((id, i) => (i % 2 ? { source: 'a', target: id } : { source: id, target: 'a' }));
+        const el = mount({ ...chartSpec(nodes, links), layout: [layout.network.hub()] });
+        await tick();
+        const at = ids.map((_, i) => centre(el, i)), xs = at.map((p) => p.x), ys = at.map((p) => p.y);
+        // The boxes are 90 by 36, so this is within one box of the middle.
+        expect(Math.abs(at[0].x - (Math.min(...xs) + Math.max(...xs)) / 2)).toBeLessThan(90);
+        expect(Math.abs(at[0].y - (Math.min(...ys) + Math.max(...ys)) / 2)).toBeLessThan(60);
+    });
+});
+
+describe('readable tries them all (pure)', () => {
+    const options = { direction: 'right', gap: 40, rankGap: 56 };
+    const drawnBy = (n, links, extra = {}) => {
+        const got = readable(same(n), links, { ...options, ...extra }, linkSides);
+        return STYLES.filter((style) => JSON.stringify(searched(same(n), links, style, options, linkSides)) === JSON.stringify(got));
+    };
+
+    it('returns the drawing one of them makes', () => {
+        for (let k = 0; k < 5; k++) expect(drawnBy(6 + k, randomGraph(6 + k, dice(30 + k))).length, `graph ${k}`).toBeGreaterThan(0);
+    });
+
+    it('keeps to the direction when the links have one and it costs no crossing', () => {
+        const chain = [[0, 1], [1, 2], [2, 3]];
+        expect(drawnBy(4, chain)).toContain('flow');
+        const found = at(same(4), readable(same(4), chain, options, linkSides));
+        for (const [s, t] of chain) expect(ahead(found[s], found[t], 'right')).toBeGreaterThan(0);
+    });
+
+    it('takes a drawing that fits the plot over one that does not', () => {
+        // Six in a row take 1000 px. The plot has 700.
+        const chain = Array.from({ length: 5 }, (_, i) => [i, i + 1]), plot = { width: 700, height: 500 };
+        const size = (boxes, lo, hi) => Math.max(...boxes.map(hi)) - Math.min(...boxes.map(lo));
+        const wide = (boxes) => size(boxes, (b) => b.cx - b.hw, (b) => b.cx + b.hw);
+        expect(wide(at(same(6), searched(same(6), chain, 'flow', options, linkSides)))).toBeGreaterThan(700);
+        const found = at(same(6), readable(same(6), chain, { ...options, plot }, linkSides));
+        expect(wide(found)).toBeLessThanOrEqual(700);
+        expect(size(found, (b) => b.cy - b.hh, (b) => b.cy + b.hh)).toBeLessThanOrEqual(500);
     });
 });
 
 describe("place: 'new' beside placed nodes", () => {
-    it.each(PREFERS)('fits the new node with no search, and leaves the others out (%s)', (prefer) => {
+    it.each([...STYLES, 'readable'])('fits the new node with no search, and leaves the others out (%s)', (style) => {
         const n = 20, links = randomGraph(n, dice(7), true);
         let asked = 0;
         const sides = (...args) => { asked++; return linkSides(...args); };
-        const spec = layout.network.readable({ direction: 'right', prefer });
+        const spec = layout.network[style](style === 'hub' ? {} : { direction: 'right' });
         const input = (boxes, unplaced) => ({ boxes, edges: links, unplaced: new Set(unplaced), locked: new Set(), held: new Set(), width: 3000, height: 3000, sides });
         const all = placeNetwork(spec, input(same(n), Array.from({ length: n }, (_, i) => i)));
         const searched = asked;

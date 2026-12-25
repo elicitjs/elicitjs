@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.8.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-25T17:21:45.402Z";
+export const API_GENERATED_AT = "2026-12-25T18:32:01.817Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -41,7 +41,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "layout",
     "blurb": "Layouts arrange and space marks in pixel space after each edit, writing the settled boxes back to the data.",
-    "count": 14
+    "count": 18
   },
   {
     "namespace": "guides",
@@ -4399,9 +4399,48 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "layout",
     "group": "layout.network",
+    "name": "compact",
+    "qualified": "layout.network.compact",
+    "call": "layout.network.compact(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/network/layouts"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.network",
+    "name": "flow",
+    "qualified": "layout.network.flow",
+    "call": "layout.network.flow(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/network/layouts"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.network",
     "name": "force",
     "qualified": "layout.network.force",
     "call": "layout.network.force(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/network/layouts"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.network",
+    "name": "hub",
+    "qualified": "layout.network.hub",
+    "call": "layout.network.hub(options)",
     "own": [],
     "universal": [
       "table",
@@ -4441,6 +4480,19 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "tree",
     "qualified": "layout.network.tree",
     "call": "layout.network.tree(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/network/layouts"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.network",
+    "name": "untangled",
+    "qualified": "layout.network.untangled",
+    "call": "layout.network.untangled(options)",
     "own": [],
     "universal": [
       "table",

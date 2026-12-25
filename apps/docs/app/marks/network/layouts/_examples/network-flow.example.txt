@@ -1,0 +1,110 @@
+const chart = Elicit({
+  width: 480,
+  height: 480,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      factors: {
+        role: "nodes",
+        fields: {
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+        },
+      },
+      causes: {
+        role: "links",
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
+      },
+    },
+  },
+  // No row has a position, so the layout places every
+  // row.
+  data: {
+    factors: [
+      { id: "poverty", label: "Poverty" },
+      { id: "work", label: "Work" },
+      { id: "stress", label: "Stress" },
+      { id: "diet", label: "Diet" },
+      { id: "sleep", label: "Sleep" },
+      { id: "income", label: "Income" },
+      { id: "weight", label: "Weight" },
+      { id: "health", label: "Health" },
+    ],
+    causes: [
+      { source: "poverty", target: "stress" },
+      { source: "poverty", target: "diet" },
+      { source: "work", target: "stress" },
+      { source: "work", target: "sleep" },
+      { source: "work", target: "income" },
+      { source: "income", target: "diet" },
+      { source: "stress", target: "sleep" },
+      { source: "stress", target: "health" },
+      { source: "sleep", target: "health" },
+      { source: "diet", target: "weight" },
+      { source: "diet", target: "health" },
+      { source: "weight", target: "health" },
+    ],
+  },
+  layout: [
+    layout.network.flow({
+      direction: "down",
+      gap: 20,
+      rankGap: 28,
+    }),
+  ],
+  marks: [
+    link({
+      arrow: true,
+      curve: "orthogonal",
+      motion: true,
+      stroke: "#7D8B99",
+    }),
+    sticker({
+      fill: "#ECF3F9",
+      stroke: "#1D4467",
+      cornerRadius: 8,
+      channels: {
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: {
+          value: true,
+          edit: edit.network.connect(),
+        },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

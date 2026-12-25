@@ -41,15 +41,21 @@ export type Taste = {
  * `flow` sends every link on: `back` weighs more than `cross`, so it would rather
  * cross two links than run one back. `untangled` has the fewest crossings on one
  * page, `compact` is the smallest and `hub` puts the busiest node in the middle.
- * `web` is not a layout: it is what one node is fitted into a `force` drawing by.
+ * Two are not layouts. `web` is what one node is fitted into a `force` drawing by, and
+ * `reader` is what `readable` compares the others by: crossings before turns, as in
+ * Purchase, and a link run back is worse than a turn and better than a crossing.
  */
-export const TASTES: Record<'flow' | 'untangled' | 'compact' | 'hub' | 'web', Taste> = {
+export const TASTES: Record<'flow' | 'untangled' | 'compact' | 'hub' | 'web' | 'reader', Taste> = {
     flow: { cross: 28, turn: 1.5, far: 0.5, back: 40, beside: 10, first: 3, page: 15, room: 2 },
     untangled: { cross: 32, turn: 1.5, far: 0.6, back: 6, beside: 1, first: 2, page: 25, room: 2 },
-    compact: { cross: 18, turn: 1.2, far: 1, back: 3, beside: 0.5, first: 1, page: 60, room: 14 },
-    hub: { cross: 16, turn: 1.5, far: 2, back: 0, beside: 0, first: 0, centre: 8, page: 25, room: 4 },
+    compact: { cross: 18, turn: 1.2, far: 1, back: 3, beside: 0.5, first: 1, page: 60, room: 120 },
+    hub: { cross: 16, turn: 1.5, far: 2, back: 0, beside: 0, first: 0, centre: 40, page: 25, room: 4 },
     web: { cross: 28, turn: 1.5, far: 2, back: 0, beside: 0, first: 0, page: 15, room: 2 },
+    reader: { cross: 28, turn: 1.5, far: 0.5, back: 10, beside: 3, first: 1, page: 15, room: 2 },
 };
+
+/** What `readable` judges a drawing by. Without `directed`, no way a link runs is better. */
+export const readerOf = (directed: boolean): Taste => (directed ? TASTES.reader : { ...TASTES.reader, back: 0, beside: 0, first: 0 });
 
 /**
  * The page a drawing should fit, along the links and across them. Fixed, not the

@@ -667,8 +667,21 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
         fit: "boolean | 'x' | 'y'",
         padding: 'number | object',
     },
+    'layout.network.compact': {
+        direction: "'down' | 'right' | 'up' | 'left'",
+        place: "'new' | 'all'",
+        rankGap: 'number',
+    },
+    'layout.network.flow': {
+        direction: "'down' | 'right' | 'up' | 'left'",
+        place: "'new' | 'all'",
+        rankGap: 'number',
+    },
     'layout.network.force': {
         length: 'number',
+        place: "'new' | 'all'",
+    },
+    'layout.network.hub': {
         place: "'new' | 'all'",
     },
     'layout.network.layered': {
@@ -679,11 +692,15 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
     'layout.network.readable': {
         direction: "'down' | 'right' | 'up' | 'left'",
         place: "'new' | 'all'",
-        prefer: "'flow' | 'untangled' | 'compact' | 'hub'",
         rankGap: 'number',
     },
     'layout.network.tree': {
         direction: "'down' | 'right' | 'up' | 'left' | 'radial'",
+        place: "'new' | 'all'",
+        rankGap: 'number',
+    },
+    'layout.network.untangled': {
+        direction: "'down' | 'right' | 'up' | 'left'",
         place: "'new' | 'all'",
         rankGap: 'number',
     },

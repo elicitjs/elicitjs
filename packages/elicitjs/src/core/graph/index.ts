@@ -6,20 +6,19 @@
 import { layered } from './layered.ts';
 import { tidyTree } from './tree.ts';
 import { force, linkLengths } from './force.ts';
-import { readable } from './readable.ts';
+import { readable, searched, STYLES } from './readable.ts';
 import { fitNodes } from './fitNode.ts';
-import { TASTES } from './price.ts';
+import { TASTES, readerOf } from './price.ts';
 import { removeOverlaps, middleOf, roomFor, components, freeSpot, boundsOf } from './shared.ts';
 import { clamp } from '../util.ts';
 import { warn } from '../dev.ts';
 import type { LayoutSpec } from '../../types.ts';
 import type { SideRule } from './sketch.ts';
 import type { Box, Point } from './shared.ts';
-import type { Prefer } from './readable.ts';
+import type { Style } from './readable.ts';
 
 export { tidy } from './tidy.ts';
 export { DIRECTIONS } from './shared.ts';
-export { PREFERS } from './readable.ts';
 
 /** The ways a network layout treats rows that already have a position. */
 export const PLACES = ['new', 'all'];
@@ -34,6 +33,8 @@ export type GraphInput = {
   held: Set<number>,
   width: number,
   height: number,
+  /** whether the links have a direction (the links table's `directed`); default true */
+  directed?: boolean,
   /** which sides the links take (`linkSides` in `plot/linkEnds.ts`), to foresee their routes */
   sides: SideRule,
 };
@@ -60,6 +61,10 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
         subLabels.push((input.labels && input.labels[k]) || null);
     });
     const middle = { x: width / 2, y: height / 2 };
+    const { algorithm } = layout;
+    /** The layout is one of the searches, or `readable`, which runs them all. */
+    const style = STYLES.find((s) => s === algorithm);
+    const bySearch = !!style || algorithm === 'readable';
     /** The rows that keep their place. */
     const keep = (i: number) => locked.has(i) || (!all && !unplaced.has(i));
 
@@ -94,16 +99,16 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
     }
 
     // Among rows that keep their place, a new node takes the cheapest free place. No
-    // full drawing is made for it, so `readable` runs no search.
+    // full drawing is made for it, so no search is run.
     const anchors = ids.map((i, k) => (keep(i) ? k : -1)).filter((k) => k >= 0);
     if (anchors.length && !all) {
         // Rings run every way, so a radial tree is judged as a web.
         const radial = opt.direction === 'radial';
         const { places, clear } = fitNodes(sub, subEdges, ids.flatMap((i, k) => (keep(i) ? [] : [k])), {
             rule: input.sides,
-            taste: radial ? TASTES.web : TASTES[layout.algorithm === 'readable' ? opt.prefer as Prefer : 'flow'],
+            taste: radial ? TASTES.web : algorithm === 'readable' ? readerOf(input.directed !== false) : TASTES[style || 'flow'],
             direction: radial ? 'right' : opt.direction,
-            gap: opt.gap, rankGap: opt.rankGap, labels: subLabels, within: { x0: 0, y0: 0, x1: width, y1: height },
+            gap: opt.gap, rankGap: opt.rankGap ?? opt.gap, labels: subLabels, within: { x0: 0, y0: 0, x1: width, y1: height },
         });
         if (clear) {
             places.forEach((p, k) => { out.set(ids[k], p); });
@@ -126,13 +131,12 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
         points = res.points;
     } else if (layout.algorithm === 'layered') {
         points = layered(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap, labels: subLabels });
-    } else if (layout.algorithm === 'readable') {
-        const found = readable(
-            sub, subEdges,
-            { direction: opt.direction, prefer: opt.prefer, gap: opt.gap, rankGap: opt.rankGap, labels: subLabels },
-            input.sides,
-            { placed: !ids.some((i) => unplaced.has(i)), pinned: ids.some(keep) },
-        );
+    } else if (bySearch) {
+        const options = { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap, labels: subLabels };
+        const standing = { placed: !ids.some((i) => unplaced.has(i)), pinned: ids.some(keep) };
+        const found = style
+            ? searched(sub, subEdges, style, options, input.sides, standing)
+            : readable(sub, subEdges, { ...options, directed: input.directed, plot: { width, height } }, input.sides, standing);
         stays = !found;
         points = found || sub.map((b) => ({ x: b.cx, y: b.cy }));
     } else {
@@ -151,7 +155,7 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
             'degraded-drawing', `layout:${layout.type}:size`,
             `layout.${layout.type}() draws ${Math.round(x1 - x0)} x ${Math.round(y1 - y0)} px, but the plot is ` +
             `${Math.round(width)} x ${Math.round(height)} px, so some nodes sit outside it. ` +
-            'Make the chart bigger, or lower `gap` or `rankGap`.'
+            `Make the chart bigger, or lower \`gap\`${opt.rankGap === undefined ? '' : ' or `rankGap`'}.`
         );
     }
     if (stays) return out;
@@ -165,7 +169,7 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
         moved.forEach((p, k) => { if (!anchors.includes(k)) out.set(ids[k], p); });
         return out;
     }
-    if (layout.algorithm === 'readable') {
+    if (bySearch) {
         // The rows the gesture just set down hold their place, and the drawing goes round
         // them: as far as the plot's edges, when it fits in the plot.
         const dropped = (k: number) => held.has(ids[k]) && !unplaced.has(ids[k]);

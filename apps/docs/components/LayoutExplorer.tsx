@@ -72,6 +72,11 @@ const LAYOUTS = {
   layered: { label: 'layered', directions: ['down', 'right', 'up', 'left'] },
   tree: { label: 'tree', directions: ['down', 'right', 'up', 'left', 'radial'] },
   force: { label: 'force', directions: [] as string[] },
+  flow: { label: 'flow', directions: ['down', 'right', 'up', 'left'] },
+  untangled: { label: 'untangled', directions: ['down', 'right', 'up', 'left'] },
+  compact: { label: 'compact', directions: ['down', 'right', 'up', 'left'] },
+  hub: { label: 'hub', directions: [] as string[] },
+  readable: { label: 'readable', directions: ['down', 'right', 'up', 'left'] },
 } as const;
 type LayoutKey = keyof typeof LAYOUTS;
 
@@ -84,6 +89,9 @@ const FLOW_SIDES: Record<string, [string, string]> = {
   right: ['right', 'left'],
   left: ['left', 'right'],
 };
+
+/** Layouts whose links leave by any side: a search picks its drawing by the sides the links take on their own. */
+const FREE_ENDS: LayoutKey[] = ['force', 'flow', 'untangled', 'compact', 'hub', 'readable'];
 
 /** Each layout's options: small gaps, so every diagram fits a docs-sized chart. */
 const LAYOUT_CALL: Record<string, (direction: string, place: string, links: string) => string> = {
@@ -98,6 +106,11 @@ const LAYOUT_CALL: Record<string, (direction: string, place: string, links: stri
     return `layout.network.tree({ table: "${links}", direction: "${d}", gap: ${across ? 6 : 10}, rankGap: 28, place: "${p}" })`;
   },
   force: (_d, p) => `layout.network.force({ length: 80, place: "${p}" })`,
+  hub: (_d, p) => `layout.network.hub({ gap: 16, place: "${p}" })`,
+  ...Object.fromEntries(['flow', 'untangled', 'compact', 'readable'].map((name) => [name, (d: string, p: string) => {
+    const across = d === 'right' || d === 'left';
+    return `layout.network.${name}({ direction: "${d}", gap: ${across ? 14 : 16}, rankGap: ${across ? 24 : 28}, place: "${p}" })`;
+  }])),
 };
 
 /**
@@ -119,11 +132,23 @@ const TREE_DRAWN: Record<string, { down: [number, number]; right: [number, numbe
   concept: { down: [335, 386], right: [548, 209] },
 };
 
+/** The same for the layouts found by search. `hub` has one drawing. */
+const SEARCH_DRAWN: Record<string, Record<'flow' | 'untangled' | 'compact' | 'hub', { down: [number, number]; right: [number, number] }>> = {
+  loan: { flow: { down: [315, 452], right: [601, 224] }, untangled: { down: [158, 236], right: [337, 90] }, compact: { down: [158, 236], right: [298, 194] }, hub: { down: [269, 170], right: [269, 170] } },
+  causal: { flow: { down: [477, 498], right: [729, 320] }, untangled: { down: [497, 228], right: [421, 238] }, compact: { down: [323, 208], right: [381, 212] }, hub: { down: [513, 266], right: [513, 266] } },
+  org: { flow: { down: [501, 234], right: [329, 350] }, untangled: { down: [324, 236], right: [264, 246] }, compact: { down: [171, 302], right: [288, 168] }, hub: { down: [405, 146], right: [405, 146] } },
+  mind: { flow: { down: [679, 258], right: [352, 490] }, untangled: { down: [597, 276], right: [378, 272] }, compact: { down: [245, 302], right: [370, 220] }, hub: { down: [393, 254], right: [393, 254] } },
+  concept: { flow: { down: [348, 616], right: [868, 312] }, untangled: { down: [482, 342], right: [519, 246] }, compact: { down: [285, 408], right: [388, 220] }, hub: { down: [606, 312], right: [606, 312] } },
+};
+
 /** A chart big enough for the drawing, and never smaller than a usual docs chart. */
 function sizeOf(sample: string, layout: LayoutKey, direction: string): [number, number] {
-  if (layout === 'force') return [520, 420];
+  // `readable` takes a drawing that fits, so it gets one size for them all.
+  if (layout === 'force' || layout === 'readable') return [520, 420];
   const across = direction === 'right' || direction === 'left';
-  const drawn = direction === 'radial'
+  const drawn = layout === 'flow' || layout === 'untangled' || layout === 'compact' || layout === 'hub'
+    ? SEARCH_DRAWN[sample][layout][across ? 'right' : 'down']
+    : direction === 'radial'
     ? DRAWN[sample].radial
     : (layout === 'tree' ? TREE_DRAWN : DRAWN)[sample][across ? 'right' : 'down'];
   const pad = direction === "radial" ? 140 : 96;
@@ -135,7 +160,7 @@ type State = { sample: string; layout: LayoutKey; direction: string; curve: stri
 function codeFor(s: State): string {
   const g = SAMPLES[s.sample];
   const [width, height] = sizeOf(s.sample, s.layout, s.direction);
-  const sides = s.flow && FLOW_SIDES[s.direction] && s.layout !== 'force'
+  const sides = s.flow && FLOW_SIDES[s.direction] && !FREE_ENDS.includes(s.layout)
     ? `, sourceSide: "${FLOW_SIDES[s.direction][0]}", targetSide: "${FLOW_SIDES[s.direction][1]}"`
     : '';
   const arrow = g.directed ? ', arrow: true' : '';
@@ -239,7 +264,7 @@ export function LayoutExplorer() {
   });
   const code = useMemo(() => codeFor(s), [s]);
   const dirs = LAYOUTS[s.layout].directions as readonly string[];
-  const flowOff = s.layout === 'force' || s.direction === 'radial';
+  const flowOff = FREE_ENDS.includes(s.layout) || s.direction === 'radial';
 
   return (
     <div className="lx">
