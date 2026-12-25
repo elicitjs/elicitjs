@@ -5,6 +5,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- `layout.network.readable()` places a network's nodes by searching for the drawing whose links cross and turn least. `prefer` sets what it goes for: `'flow'` (default) runs every link in `direction` except one in each cycle, `'untangled'` has the fewest crossings, `'compact'` takes the least room and `'hub'` puts the busiest node in the middle. The page waits for the search: about 0.4 s for 30 nodes and 1 s for 60 or more. Adding a node with `place: 'new'` takes a few ms. `layered` stays the fast choice, and no widget changes its layout.
 - `edit.sets.difference()` extracts the members of one set that another does not hold into a new set, as `intersect()` does for the shared ones. `ui.sets()` shows it as Subtract, and `edits: { difference }` names it.
 - `edit.sets.group()` puts nodes in a new set in one step. `ui.sets()` shows it as New set in the batch bar, and `edits: { group }` names it.
 - `chart.control(name, i).accepts()` on an edit that takes a set (`sets.toggle`, `union`, `intersect`, `difference`) gives every set in `domain`, and in `values` those the rules accept now. It gave nulls.

@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.8.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-25T14:07:44.350Z";
+export const API_GENERATED_AT = "2026-12-25T14:17:14.078Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -41,7 +41,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "layout",
     "blurb": "Layouts arrange and space marks in pixel space after each edit, writing the settled boxes back to the data.",
-    "count": 13
+    "count": 14
   },
   {
     "namespace": "guides",
@@ -4415,6 +4415,19 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "layered",
     "qualified": "layout.network.layered",
     "call": "layout.network.layered(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/network/layouts"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.network",
+    "name": "readable",
+    "qualified": "layout.network.readable",
+    "call": "layout.network.readable(options)",
     "own": [],
     "universal": [
       "table",

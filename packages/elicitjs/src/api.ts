@@ -41,6 +41,7 @@ import type {
   SetsUiOptions,
   ForceLayoutOptions,
   LayeredLayoutOptions,
+  ReadableLayoutOptions,
   TidyLayoutOptions,
   TreeLayoutOptions,
   CountOptions,
@@ -499,6 +500,8 @@ export declare const layout: {
   network: {
     /** Ranks for flowcharts and causal maps: links run one way, crossings cut. */
     layered(options?: LayeredLayoutOptions): LayoutSpec;
+    /** A drawing found by search, whose links cross and turn least. Slower than `layered`. */
+    readable(options?: ReadableLayoutOptions): LayoutSpec;
     /** A tidy tree for trees and mind maps, or rings with `direction: 'radial'`. */
     tree(options?: TreeLayoutOptions): LayoutSpec;
     /** A spread for concept maps: linked nodes `length` px apart (stress majorization). */

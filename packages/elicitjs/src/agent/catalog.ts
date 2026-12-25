@@ -157,7 +157,7 @@ export const CATALOG_PRESETS: Record<CatalogPreset, Omit<CatalogOptions, 'preset
         constraints: ['contain', 'sets', 'count', 'unique'],
         guides: ['annotate', 'tip', 'region'],
         elements: ['legend', 'legendColor'],
-        layouts: ['network.layered', 'network.tree', 'network.force', 'hierarchy.contain', 'sets.contain', 'sets.arrange', 'dodge', 'row', 'column', 'grid', 'pack', 'tidy'],
+        layouts: ['network.layered', 'network.readable', 'network.tree', 'network.force', 'hierarchy.contain', 'sets.contain', 'sets.arrange', 'dodge', 'row', 'column', 'grid', 'pack', 'tidy'],
         looks: ['rough'],
     },
     glyphs: {

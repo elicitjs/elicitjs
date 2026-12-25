@@ -293,6 +293,7 @@ export const LAYOUT_OPTIONS: Record<string, string[]> = {
     'sets.contain': ['padding', 'fit'],
     'sets.arrange': ['gap', 'margin', 'place'],
     'network.layered': ['direction', 'gap', 'rankGap', 'place'],
+    'network.readable': ['direction', 'prefer', 'gap', 'rankGap', 'place'],
     'network.tree': ['direction', 'gap', 'rankGap', 'place'],
     'network.force': ['length', 'gap', 'place'],
 };
@@ -410,6 +411,7 @@ export const SPEC_FUNCTIONS: Record<string, Record<string, string[] | string>> =
     'layout.dodge': { where: ROW, in: ROW },
     'layout.tidy': { where: ROW, in: ROW },
     'layout.network.layered': { where: ROW },
+    'layout.network.readable': { where: ROW },
     'layout.network.tree': { where: ROW },
     'layout.network.force': { where: ROW },
     'layout.row': { in: ROW, where: ROW },

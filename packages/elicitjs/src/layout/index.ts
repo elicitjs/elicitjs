@@ -7,11 +7,11 @@
 import { makeLayout, layoutOptions, defineLayout, scopeOption, rowTest, pixels } from './define.ts';
 import { KEEPS } from '../core/arrange.ts';
 import { checkPadding } from '../core/fit.ts';
-import { DIRECTIONS, PLACES } from '../core/graph/index.ts';
+import { DIRECTIONS, PLACES, PREFERS } from '../core/graph/index.ts';
 import { warn } from '../core/dev.ts';
 import type {
     ContainLayoutOptions, DodgeLayoutOptions, FlowLayoutOptions, ForceLayoutOptions, GridLayoutOptions,
-    LayeredLayoutOptions, LayoutSpec, PackLayoutOptions, SetsArrangeLayoutOptions,
+    LayeredLayoutOptions, LayoutSpec, PackLayoutOptions, ReadableLayoutOptions, SetsArrangeLayoutOptions,
     SetsContainLayoutOptions, TidyLayoutOptions, TreeLayoutOptions,
 } from '../types.ts';
 
@@ -140,6 +140,31 @@ function layered(options: LayeredLayoutOptions = {}): LayoutSpec {
 }
 
 /**
+ * A drawing found by search, for a diagram whose links cross in ranks: it tries
+ * thousands and keeps the one whose links cross and turn least.
+ */
+function readable(options: ReadableLayoutOptions = {}): LayoutSpec {
+    const type = 'network.readable';
+    const { direction, prefer, gap, rankGap, place, where, table } = layoutOptions(type, options);
+    return makeLayout({
+        type,
+        pass: 'network',
+        algorithm: 'readable',
+        structure: 'network',
+        needs: 'links',
+        table,
+        options: {
+            direction: oneOf(type, 'direction', direction, DIRECTIONS),
+            prefer: oneOf(type, 'prefer', prefer, [...PREFERS]),
+            gap: pixels(type, 'gap', gap, 40),
+            rankGap: pixels(type, 'rankGap', rankGap, 56),
+            place: oneOf(type, 'place', place, PLACES),
+            where: rowTest(type, where),
+        },
+    });
+}
+
+/**
  * A tidy tree for trees and mind maps: each parent centred on its children, one
  * line (or ring) per depth.
  */
@@ -203,7 +228,7 @@ function linkLength(type: string, length: any): number {
 }
 
 /** Layouts that need a network: they place its nodes by its links. */
-export const network = { layered, tree, force };
+export const network = { layered, readable, tree, force };
 
 /**
  * Line a hand layout up: centres within `snap` px share a row or column, nearly

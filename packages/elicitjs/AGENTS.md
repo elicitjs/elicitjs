@@ -33,7 +33,7 @@ constraints, guides/effects/rendering, elements/legends, public API, the UI laye
 - `src/edit/index.ts` — edits; `src/edit/drivers/` — multi-event lifecycles.
 - `src/elements/index.ts` — axis / grid / legend / axisRadial.
 - `src/looks/index.ts` — looks (experimental): `rough` redraws the scene by hand, the rest are shaders the canvas renderer runs. `src/core/looks.ts` holds the contract.
-- `src/layout/index.ts` — spatial layout processes (`spec.layout`): `dodge`, `row`, `column`, `grid`, `pack`, `tidy`, `custom` at the root; `network.layered | tree | force` and `hierarchy.contain` scoped to their structure. Settled by `src/core/fit.ts` + `src/core/arrange.ts`; the graph algorithms are pure, in `src/core/graph/`.
+- `src/layout/index.ts` — spatial layout processes (`spec.layout`): `dodge`, `row`, `column`, `grid`, `pack`, `tidy`, `custom` at the root; `network.layered | readable | tree | force` and `hierarchy.contain` scoped to their structure. Settled by `src/core/fit.ts` + `src/core/arrange.ts`; the graph algorithms are pure, in `src/core/graph/`.
 - `src/core/engine/semantics.ts` groups drawn rows for `chart.semantics()`. Test SVG and Canvas parity with `npm test -- semantics`.
 - `src/ui/index.ts` — the UI layer: `ui.attach(chart, parts)`, HTML laid over a chart after it is made. Not grammar. `src/core/engine/view.ts` is the chart's read surface it is built on.
 - `src/core/engine/types.ts` — the shapes the engine's modules share (`Feature`, `Interaction`). Internal.
