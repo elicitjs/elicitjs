@@ -308,7 +308,17 @@ test('Membership chips, set buttons and the batch bar (/marks/sets/ui)', async (
     await page.keyboard.up('Shift');
     await away();
     const two = await seen();
-    check('sets ui: two picked items show the batch bar', JSON.stringify(two) === '[["+ Add 2 to set…","− Remove from set…"]]', JSON.stringify(two));
+    check('sets ui: two picked items show the batch bar', JSON.stringify(two) === '[["+ Add 2 to set…","− Remove from set…","New set"]]', JSON.stringify(two));
+    await page.locator('#overlay .elicit-ui-chip', { hasText: 'Remove from set' }).click();
+    await settled();
+    check('sets ui: a menu counts the picked items in each set', JSON.stringify(await menuRows('overlay')) === '["Research (1 of 2)","Design (1 of 2)"]', JSON.stringify(await menuRows('overlay')));
+    await page.keyboard.press('Escape');
+    await page.locator('#overlay .elicit-ui-chip', { hasText: 'New set' }).click();
+    await settled();
+    const { nodes, memberships } = await data('overlay');
+    const made = nodes[nodes.length - 1];
+    check('sets ui: New set holds the picked items', made.kind === 'set' && memberships.filter((m) => m.set === made.id).map((m) => m.member).join() === 'i1,i3', JSON.stringify([made, memberships]));
+
     await page.mouse.click(plot.x + 40, plot.y + plot.height - 40);
     await away();
     const none = await seen();

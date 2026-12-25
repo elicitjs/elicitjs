@@ -206,6 +206,16 @@ const chart = Elicit({
           name: "toggleSet",
           gesture: "commit",
         }),
+        edit.sets.group({
+          name: "group",
+          gesture: "commit",
+          defaults: {
+            kind: "set",
+            label: "New set",
+            w: 110,
+            h: 68,
+          },
+        }),
         select(),
         brushSelect(),
       ],

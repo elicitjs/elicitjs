@@ -1606,6 +1606,7 @@ export interface SetsToggleEditOptions extends Omit<CreateOptions, 'target'> {}
 export interface SetsUnionEditOptions extends EditOptions {}
 export interface SetsIntersectEditOptions extends Omit<CreateOptions, 'target'> {}
 export interface SetsDifferenceEditOptions extends Omit<CreateOptions, 'target'> {}
+export interface SetsGroupEditOptions extends Omit<CreateOptions, 'target'> {}
 
 export interface NetworkConnectOptions extends Omit<CreateOptions, 'target'> {
   // How near a node's centre, in px, a drop lands on it, for a node that draws no
@@ -5300,12 +5301,12 @@ export interface SetsUiOptions {
   items?: boolean;
   /** Show Union, Intersect, Difference and Dissolve controls on hovered or selected sets (default true). */
   sets?: boolean;
-  /** Show batch Add/Remove set controls when 2+ items are selected (default true). */
+  /** Show the batch Add, Remove and New set controls when 2+ items are selected (default true). */
   selection?: boolean;
   /** Pointer reach in px for showing hover controls (default 20). */
   reach?: number;
   /** Explicit edit names when the spec names them instead of relying on type discovery. */
-  edits?: { toggle?: string; union?: string; intersect?: string; difference?: string; remove?: string };
+  edits?: { toggle?: string; union?: string; intersect?: string; difference?: string; group?: string; remove?: string };
 }
 
 export interface NetworkOptions {

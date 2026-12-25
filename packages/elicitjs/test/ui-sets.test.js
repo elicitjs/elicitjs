@@ -129,7 +129,9 @@ describe('ui.sets', () => {
 
         chips[0].click();
         const menuItems = [...chart.dom().querySelectorAll('.elicit-ui-menu [role=menuitem]')];
-        menuItems.find((m) => m.textContent === 'Beta').click();
+        // Two is in Beta already, One is not.
+        expect(menuItems.map((m) => m.textContent)).toEqual(['Alpha (2 of 2)', 'Beta (1 of 2)']);
+        menuItems[1].click();
         expect(chart.getData().memberships.filter((m) => m.set === 'B').map((m) => m.member).sort()).toEqual(['i1', 'i2', 'i3']);
     });
 
@@ -185,5 +187,32 @@ describe('ui.sets', () => {
         beta.click();
         const { nodes, memberships } = chart.getData();
         expect(memberships.filter((m) => m.set === nodes[nodes.length - 1].id).map((m) => m.member)).toEqual(['i1']);
+    });
+
+    it('makes a new set from the selected items', async () => {
+        const spec = setsSpec();
+        spec.marks[1].edits.push(edit.sets.group({ name: 'group', gesture: 'commit', defaults: { kind: 'set', label: 'New', w: 100, h: 60 } }));
+        const chart = Elicit(spec);
+        attach(chart); await tick();
+        ui.attach(chart, [ui.sets()]);
+        chart.select([2, 4]);
+        const chip = [...chart.dom().querySelectorAll('.elicit-ui > .elicit-ui-chips .elicit-ui-chip')].find((c) => c.textContent === 'New set');
+        chip.click();
+        const { nodes, memberships } = chart.getData();
+        expect(memberships.filter((m) => m.set === nodes.at(-1).id).map((m) => m.member)).toEqual(['i1', 'i3']);
+    });
+
+    it('marks a set the item is in through a nested one, with nothing to undo there', async () => {
+        const spec = setsSpec();
+        spec.constraints = [constraints.sets({ set: (d) => d.kind === 'set' })];
+        spec.data.memberships = [{ set: 'A', member: 'B' }, { set: 'B', member: 'i3' }];
+        const chart = Elicit(spec);
+        attach(chart); await tick();
+        ui.attach(chart, [ui.sets()]);
+        fire(chart.dom(), 'pointermove', chart.toClient(chart.scene({ mark: 'items', index: 4 })[0].center));
+        await frame();
+        const [alpha, beta] = chipsOf(chart);
+        expect([alpha, beta].map((c) => [c.textContent, c.getAttribute('aria-disabled')])).toEqual([['✓ Alpha', 'true'], ['✓ Beta', 'false']]);
+        expect(alpha.title).toBe('In Alpha through Beta');
     });
 });

@@ -25,14 +25,14 @@ Attach `ui.sets()` through `ui.attach()`:
 ui.attach(chart, [ui.sets()], { motion: true });
 ```
 
-- **Item chips** appear when you hover or select an item, one chip for each set. `✓` marks a set that the item belongs to, and `+` marks every other set. A click on a chip fires `edit.sets.toggle`. A chip is disabled when a constraint refuses the change.
+- **Item chips** appear when you hover or select an item, one chip for each set. `✓` marks a set that the item belongs to, and `+` marks every other set. A click on a chip fires `edit.sets.toggle`. A chip is disabled when a constraint refuses the change, or when the item belongs to the set through a nested set.
 - **Set buttons** appear at a set&rsquo;s top-right corner when you hover or select the set: Union (`∪`), Intersect (`∩`), Subtract (`∖`) and Dissolve (a trash icon). Each menu disables the sets for which the edit would change nothing or break a constraint. The Dissolve button appears only when the constraints accept the removal.
-- **The batch bar** opens at the bottom of the chart when you select two or more items with `edit.select()` or `edit.brushSelect()`. The bar adds every selected item to a set, or removes every selected item from a set, in one commit. When a constraint refuses the commit, the bar shows a message.
+- **The batch bar** opens at the bottom of the chart when you select two or more items with `edit.select()` or `edit.brushSelect()`. The bar adds every selected item to a set, or removes every selected item from a set, in one commit. Each menu shows how many of the selected items belong to a set, such as `Research (2 of 3)`. **New set** mints a set that holds the selected items. When a constraint refuses the commit, the bar shows a message.
 
 <Example
   code={setsUi}
   title="A sets chart with ui.sets() controls attached"
-  blurb="ui.sets() shows membership chips on a hovered item, and union, intersect, subtract and dissolve buttons on a hovered set. Selecting two or more items with brushSelect() opens the batch bar."
+  blurb="ui.sets() shows membership chips on a hovered item, and union, intersect, subtract and dissolve buttons on a hovered set. Selecting two or more items with brushSelect() opens the batch bar, whose New set button runs edit.sets.group()."
   try={(
     <>
       <b>Hover</b> Interviews and click <b>+ Design</b>. Interviews joins Design and stays in
@@ -40,7 +40,7 @@ ui.attach(chart, [ui.sets()], { motion: true });
       set into Research, <code className="inline">∩</code> to extract an intersection,{" "}
       <code className="inline">∖</code> to extract the members outside another set, or the
       trash icon to dissolve Research. <b>Drag</b> across empty space to select several items,
-      and the batch bar opens.
+      then click <b>New set</b> to put the selected items in a set of their own.
     </>
   )}
 />
@@ -54,13 +54,14 @@ Each control in `ui.sets()` finds a named edit on the chart by the edit&rsquo;s 
 | Control | Edit | Mark that takes the edit |
 | --- | --- | --- |
 | Item toggle chips & batch bar | `edit.sets.toggle({ name, gesture: "commit" })` | item mark |
+| New set button in the batch bar | `edit.sets.group({ name, gesture: "commit", defaults })` | item mark |
 | Union menu (`∪`) | `edit.sets.union({ name, gesture: "commit" })` | set mark |
 | Intersect menu (`∩`) | `edit.sets.intersect({ name, gesture: "commit", defaults })` | set mark |
 | Subtract menu (`∖`) | `edit.sets.difference({ name, gesture: "commit", defaults })` | set mark |
 | Dissolve button | `edit.remove({ name, gesture: "commit" })` | set mark |
 | Multi-select batch bar | `edit.select()` / `edit.brushSelect()` | item mark |
 
-To pick each edit by name, pass `edits: { toggle, union, intersect, difference, remove }` to `ui.sets()`. Without `edits`, `ui.sets()` takes the first named edit of each type.
+To pick each edit by name, pass `edits: { toggle, union, intersect, difference, group, remove }` to `ui.sets()`. Without `edits`, `ui.sets()` takes the first named edit of each type.
 
 `ui.sets()` lists every node that holds a member. `constraints.sets({ set })` adds the empty sets: each node for which `set` returns `true` takes a chip before the node holds a member.
 

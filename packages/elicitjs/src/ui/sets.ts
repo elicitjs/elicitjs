@@ -54,7 +54,7 @@ function editByType(chart: Chart, type: string, override: string | undefined, ta
  * Sets UI preset: laid over a sets chart via `ui.attach(chart, [ui.sets()])`.
  * - Hovering/selecting an item shows membership toggle chips for every set.
  * - Hovering/selecting a set shows Union, Intersect, Difference and Dissolve controls.
- * - Selecting 2+ items shows a batch Add/Remove set menu bar.
+ * - Selecting 2+ items shows a batch bar: Add and Remove menus, and a new set of them.
  * A set a rule would refuse is listed, disabled (`control().accepts()`).
  *
  * Drives only named edits declared on the spec via `chart.control()`.
@@ -83,6 +83,7 @@ export function sets(options: SetsUiOptions = {}): UiPart {
             const unionEdit = editByType(chart, 'sets.union', editNames && editNames.union);
             const intersectEdit = editByType(chart, 'sets.intersect', editNames && editNames.intersect);
             const differenceEdit = editByType(chart, 'sets.difference', editNames && editNames.difference);
+            const groupEdit = editByType(chart, 'sets.group', editNames && editNames.group);
             const removeEdit = editByType(chart, 'remove', editNames && editNames.remove, info.nodes);
 
             const allEdits = chart.edits();
@@ -91,7 +92,7 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                 .filter((e) => e.type === 'sets.union' || e.type === 'sets.intersect' || e.type === 'sets.difference')
                 .map((e) => e.mark));
             const itemMarks = new Set(allEdits
-                .filter((e) => e.type === 'sets.assign' || e.type === 'sets.join' || e.type === 'sets.leave' || e.type === 'sets.toggle')
+                .filter((e) => e.type === 'sets.assign' || e.type === 'sets.join' || e.type === 'sets.leave' || e.type === 'sets.toggle' || e.type === 'sets.group')
                 .map((e) => e.mark));
 
             /** All node views over the nodes table (bodies only). */
@@ -143,14 +144,34 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                 return new Set(memRows.filter((r) => r && r[info.memberCol] === mKey).map((r) => r[info.setCol]));
             };
 
-            /** Member keys currently in set row `setIdx`. */
-            const membersOf = (setIdx: number) => {
-                const nodeRows = rowsIn(chart, info.nodes);
-                const row = nodeRows[setIdx];
-                if (!row) return new Set();
-                const sKey = row[info.keyCol];
-                const memRows = rowsIn(chart, info.sets);
-                return new Set(memRows.filter((r) => r && r[info.setCol] === sKey).map((r) => r[info.memberCol]));
+            /** Keys reached from `key` along the memberships -> the key each was reached from. */
+            const walk = (key: unknown, from: string, to: string): Map<unknown, unknown> => {
+                const memRows = rowsIn(chart, info.sets).filter(Boolean);
+                const seen: Map<unknown, unknown> = new Map();
+                const queue = [key];
+                while (queue.length) {
+                    const at = queue.shift();
+                    for (const r of memRows) {
+                        if (r[from] !== at || r[to] === key || seen.has(r[to])) continue;
+                        seen.set(r[to], at);
+                        queue.push(r[to]);
+                    }
+                }
+                return seen;
+            };
+
+            /** Every set row `i` is in, itself or through a set inside it -> what puts it there. */
+            const setsAround = (i: number) => {
+                const row = rowsIn(chart, info.nodes)[i];
+                return row ? walk(row[info.keyCol], info.memberCol, info.setCol) : new Map();
+            };
+
+            /** Keys of the items in set row `setIdx`, through the sets inside it. */
+            const itemsOf = (setIdx: number) => {
+                const row = rowsIn(chart, info.nodes)[setIdx];
+                const holders = new Set(rowsIn(chart, info.sets).map((r) => r && r[info.setCol]));
+                const inside = row ? walk(row[info.keyCol], info.setCol, info.memberCol) : new Map();
+                return new Set([...inside.keys()].filter((k) => !holders.has(k)));
             };
 
             /** The sets an edit would take on row `i` now: the rest break a rule, or change nothing. */
@@ -199,7 +220,9 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                         const fill = () => {
                             const nodeRows = rowsIn(chart, info.nodes);
                             const current = membershipsOf(itemIdx);
+                            const around = setsAround(itemIdx);
                             const taken = takenBy(toggleName, itemIdx);
+                            const labels = new Map(nodeRows.map((r) => [r && r[info.keyCol], labelOf(chart, r, info.keyCol)]));
                             const shown: HTMLButtonElement[] = [];
                             for (const sIdx of setRowIndices()) {
                                 const sRow = nodeRows[sIdx];
@@ -217,12 +240,14 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                                     });
                                     chips.set(sKey, chip);
                                 }
-                                const active = current.has(sKey);
+                                // In it through a set inside it: there is no membership of its own to undo.
+                                const through = !current.has(sKey) && around.has(sKey);
+                                const active = current.has(sKey) || through;
                                 const refused = !taken.has(sKey);
                                 chip.toggleAttribute('data-active', active);
                                 chip.setAttribute('aria-pressed', String(active));
                                 chip.setAttribute('aria-disabled', String(refused));
-                                chip.title = refused ? REFUSED : '';
+                                chip.title = through ? `In ${labels.get(sKey)} through ${labels.get(around.get(sKey))}` : (refused ? REFUSED : '');
                                 chip.textContent = `${active ? '✓ ' : '+ '}${labelOf(chart, sRow, info.keyCol)}`;
                                 shown.push(chip);
                             }
@@ -299,12 +324,12 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                                 const at = view.box
                                     ? { x: view.box.x + view.box.width, y: view.box.y }
                                     : (view.center as Point);
-                                const own = [...membersOf(setIdx)];
+                                const own = [...itemsOf(setIdx)];
                                 const taken = takenBy(name, setIdx);
                                 ctx.menu([
                                     { heading: `Extract ${labelOf(chart, nodeRows[setIdx], info.keyCol)} ${sign}` },
                                     ...others.map((oIdx) => {
-                                        const theirs = membersOf(oIdx);
+                                        const theirs = itemsOf(oIdx);
                                         const key = nodeRows[oIdx][info.keyCol];
                                         return {
                                             label: `${labelOf(chart, nodeRows[oIdx], info.keyCol)} (${own.filter((k) => counts(theirs.has(k))).length})`,
@@ -337,8 +362,9 @@ export function sets(options: SetsUiOptions = {}): UiPart {
             }
 
             // ── 3. Multi-select batch bar (when 2+ items are selected) ───────
-            if (showSelection && toggleEdit && toggleEdit.name) {
-                const toggleName = toggleEdit.name;
+            if (showSelection && ((toggleEdit && toggleEdit.name) || (groupEdit && groupEdit.name))) {
+                const toggleName = toggleEdit && toggleEdit.name;
+                const groupName = groupEdit && groupEdit.name;
                 const selBar = doc.createElement('div');
                 selBar.className = 'elicit-ui-chips';
                 selBar.hidden = true;
@@ -354,52 +380,59 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                     { at: 'top', offset: 0 }
                 );
                 let indices: number[] = [];
-                /** Every set, disabled where the picked items' change would be refused or change nothing. */
-                const openSets = (action: 'add' | 'remove') => {
+                // Each item may take the change, but not all of them at once (`maxMembers`).
+                const tell = (done: { status: string }) => {
+                    note.textContent = done.status === 'rejected' ? REFUSED : '';
+                    note.hidden = done.status !== 'rejected';
+                };
+                /**
+                 * Every set, with how many of the picked items it has when it has some, and
+                 * disabled where their change would be refused or change nothing.
+                 */
+                const openSets = (name: string, action: 'add' | 'remove') => {
                     const nodeRows = rowsIn(chart, info.nodes);
-                    const picked = indices.map((i) => ({ has: membershipsOf(i), taken: takenBy(toggleName, i) }));
+                    const picked = indices.map((i) => ({ has: membershipsOf(i), around: setsAround(i), taken: takenBy(name, i) }));
                     const members = indices;
                     const m = chart.metrics();
                     ctx.menu(setRowIndices().map((sIdx) => {
                         const key = nodeRows[sIdx][info.keyCol];
-                        const change = picked.filter((p) => p.has.has(key) === (action === 'remove'));
+                        const within = picked.filter((p) => p.around.has(key));
+                        const change = action === 'remove' ? picked.filter((p) => p.has.has(key)) : picked.filter((p) => !p.around.has(key));
+                        const label = labelOf(chart, nodeRows[sIdx], info.keyCol);
                         return {
-                            label: labelOf(chart, nodeRows[sIdx], info.keyCol),
+                            label: within.length ? `${label} (${within.length} of ${picked.length})` : label,
                             disabled: !change.length || !change.every((p) => p.taken.has(key)),
-                            onSelect: () => {
-                                const done = chart.control(toggleName, members[0]).perform({ set: key, action, members });
-                                // Each item may join, but not all of them at once (`maxMembers`).
-                                note.textContent = done.status === 'rejected' ? REFUSED : '';
-                                note.hidden = done.status !== 'rejected';
-                            },
+                            onSelect: () => tell(chart.control(name, members[0]).perform({ set: key, action, members })),
                         };
                     }), { x: m.innerWidth / 2, y: m.innerHeight - 36 });
                 };
-                const chip = (action: 'add' | 'remove') => {
+                const chip = (label: string, press: () => void) => {
                     const el = doc.createElement('button');
                     el.type = 'button';
                     el.className = 'elicit-ui-chip';
-                    el.addEventListener('click', (e) => { e.stopPropagation(); openSets(action); });
+                    el.textContent = label;
+                    el.addEventListener('click', (e) => { e.stopPropagation(); press(); });
+                    selBar.append(el);
                     return el;
                 };
-                const addBtn = chip('add');
-                const remBtn = chip('remove');
-                remBtn.textContent = '− Remove from set…';
+                const addBtn = toggleName ? chip('', () => openSets(toggleName, 'add')) : null;
+                if (toggleName) chip('− Remove from set…', () => openSets(toggleName, 'remove'));
+                if (groupName) chip('New set', () => tell(chart.control(groupName, indices[0]).perform({ members: indices })));
                 const note = doc.createElement('span');
                 note.className = 'elicit-ui-note';
                 note.setAttribute('role', 'status');
                 note.hidden = true;
-                selBar.append(addBtn, remBtn, note);
+                selBar.append(note);
                 const updateSel = () => {
                     const picked = bodyViews().filter((v) => !isSetView(v) && !v.locked && v.selected);
                     const now = [...new Set(picked.map((v) => (v.index as number)))];
                     const same = now.length === indices.length && now.every((i, k) => i === indices[k]);
-                    const show = now.length >= 2 && setRowIndices().length > 0;
+                    const show = now.length >= 2 && (!!groupName || setRowIndices().length > 0);
                     if (same && show === shown) return;
                     indices = now;
                     note.hidden = true;
                     shown = show;
-                    if (show) addBtn.textContent = `+ Add ${indices.length} to set…`;
+                    if (addBtn) addBtn.textContent = `+ Add ${indices.length} to set…`;
                     ctx.refresh();
                 };
                 const offSel = chart.on('select', updateSel);

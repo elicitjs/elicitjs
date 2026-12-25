@@ -53,6 +53,12 @@ export type SetGraph = {
     ancestorsOf: (i: number) => number[];
     /** all members transitively (BFS, deduplicated) */
     descendantsOf: (i: number) => number[];
+    /** the members in it with no members of their own, through the sets inside it */
+    itemsOf: (i: number) => number[];
+    /** `list` without a set that holds another one in it: the sets a member is recorded in */
+    innermost: (list: number[]) => number[];
+    /** `list` without a node that another one in it holds: the members a set records */
+    outermost: (list: number[]) => number[];
     /** every node index, deepest first (members before their sets) */
     bottomUp: number[];
     /** containers beneath their members (top-down order) */
@@ -68,6 +74,9 @@ const FLAT: SetGraph = {
     depthOf: () => 0,
     ancestorsOf: () => [],
     descendantsOf: () => [],
+    itemsOf: () => [],
+    innermost: (list) => list,
+    outermost: (list) => list,
     bottomUp: [],
     paintRank: () => 0,
 };
@@ -146,6 +155,8 @@ export function setsOf(spec: SchemaSpec, tables: Record<string, Datum[]>, table?
 
     const ancestorsOf = (i: number) => walk(i, parents);
     const descendantsOf = (i: number) => walk(i, members);
+    const items: number[][] = [];
+    const itemsOf = (i: number) => items[i] || (items[i] = descendantsOf(i).filter((d) => !members[d].length));
 
     // Longest-path depth in the DAG (memoized).
     const depth: number[] = nodeRows.map(() => -1);
@@ -173,7 +184,7 @@ export function setsOf(spec: SchemaSpec, tables: Record<string, Datum[]>, table?
         const ha = members[a].length ? 0 : 1;
         const hb = members[b].length ? 0 : 1;
         if (ha !== hb) return ha - hb;
-        if (ha === 0 && members[a].length !== members[b].length) return members[b].length - members[a].length;
+        if (ha === 0 && itemsOf(a).length !== itemsOf(b).length) return itemsOf(b).length - itemsOf(a).length;
         if (ha === 0) return b - a;
         return a - b;
     });
@@ -189,6 +200,15 @@ export function setsOf(spec: SchemaSpec, tables: Record<string, Datum[]>, table?
         depthOf,
         ancestorsOf,
         descendantsOf,
+        itemsOf,
+        innermost: (list) => {
+            const outer = new Set(list.flatMap(ancestorsOf));
+            return list.filter((i) => !outer.has(i));
+        },
+        outermost: (list) => {
+            const inner = new Set(list.flatMap(descendantsOf));
+            return list.filter((i) => !inner.has(i));
+        },
         bottomUp,
         paintRank: (i) => rank[i] || 0,
     };

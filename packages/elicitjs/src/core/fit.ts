@@ -1237,7 +1237,7 @@ export function settleLayout({
     const setsInnerFirst = () => [...setGraph.bottomUp].sort((a, b) => {
         const da = setGraph.depthOf(a), db = setGraph.depthOf(b);
         if (da !== db) return db - da;
-        const la = setGraph.membersOf(a).length, lb = setGraph.membersOf(b).length;
+        const la = setGraph.itemsOf(a).length, lb = setGraph.itemsOf(b).length;
         if (la !== lb) return la - lb;
         return a - b;
     });
@@ -1319,12 +1319,13 @@ export function settleLayout({
                 y0 = Math.min(y0, kid.cy - kid.hh);
                 y1 = Math.max(y1, kid.cy + kid.hh);
             }
-            // Wrap outside any already-fitted set whose members are a subset of (or equal to)
-            // ours, so coincident or nested sets form distinct concentric rings instead of
+            // Wrap outside any already-fitted set whose items are a subset of (or equal to)
+            // ours, counted through nested sets as `arrangeSets` does, so coincident or nested sets form distinct concentric rings instead of
             // burying each other's borders and titles.
+            const myItems = new Set(setGraph.itemsOf(i));
             for (const j of fittedSets) {
-                const jm = setGraph.membersOf(j);
-                if (!jm.length || !jm.every((m) => myMembers.has(m))) continue;
+                const theirs = setGraph.itemsOf(j);
+                if (!theirs.length || !theirs.every((m) => myItems.has(m))) continue;
                 const jb = extentOf(j);
                 if (!jb) continue;
                 x0 = Math.min(x0, jb.cx - jb.hw);

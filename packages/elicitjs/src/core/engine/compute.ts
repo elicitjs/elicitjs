@@ -405,7 +405,7 @@ export function createCompute(
 
     /**
      * A node row an edit just appended at a point inside set container(s): joins
-     * every enclosing set under the sets table's invariants.
+     * the innermost enclosing sets under the sets table's invariants.
      */
     const joinedSets = (edit: Edit, event: GestureEvent, table: string, rows: Datum[]): any[] | null => {
         if (!setsContained || !setsSpec || table !== setsNodes || edit.cardinality !== 'append') return null;
@@ -417,7 +417,8 @@ export function createCompute(
         const point = { x: event.x, y: event.y };
         const under = containersAt(point, rows, nodeBox, setsContainsRule, new Set([memberIdx]));
         if (!under.length) return null;
-        const setKeys = under.map((i) => rows[i] && rows[i][setsSpec.key]).filter((k) => k != null);
+        const inner = setsOf(schemaSpec, { ...chart.tables, [table]: rows }, setsSpec.table).innermost(under);
+        const setKeys = inner.map((i) => rows[i] && rows[i][setsSpec.key]).filter((k) => k != null);
         if (!setKeys.length) return null;
         const next = setMembershipRows({
             data: chart.tables[setsSpec.table] || [],
@@ -651,7 +652,7 @@ export function createCompute(
                     yields: index != null ? new Set([index]) : null,
                 }, setsNodes),
                 pointer,
-                dropInto: index != null ? sg.setsOf(index) : [],
+                dropInto: index != null ? sg.ancestorsOf(index) : [],
                 live: true,
             };
             return true;

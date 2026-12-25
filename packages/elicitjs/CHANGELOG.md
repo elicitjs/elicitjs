@@ -6,10 +6,13 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 **Added**
 - `edit.sets.difference()` extracts the members of one set that another does not hold into a new set, as `intersect()` does for the shared ones. `ui.sets()` shows it as Subtract, and `edits: { difference }` names it.
+- `edit.sets.group()` puts nodes in a new set in one step. `ui.sets()` shows it as New set in the batch bar, and `edits: { group }` names it.
 - `chart.control(name, i).accepts()` on an edit that takes a set (`sets.toggle`, `union`, `intersect`, `difference`) gives every set in `domain`, and in `values` those the rules accept now. It gave nulls.
 - A constraint reads the tables as they were before the commit in `ctx.tablesBefore`.
 
 **Changed**
+- With one set inside another, dropping, joining or creating a node there records it in the inner set only; it is in the outer one through that. It recorded both, so the node took two places under `maxSets` and stayed in the outer set when the inner one moved out. Rows already in the data stay until a plain drop replaces them. `edit.sets.leave()` on the outer set also leaves the sets inside it, `intersect()` and `difference()` compare what the sets hold through nested ones, and `constraints.sets({ disjoint, subset })` count a member that is in a set through another. `maxSets`, `minSets`, `maxMembers` and `minMembers` still count direct memberships.
+- The batch menus of `ui.sets()` say how many of the selected items are in each set, as in `Alpha (2 of 3)`.
 - `layout.sets.arrange()` moves an item only when that clears an overlap or makes the sets clearly smaller, so its own output stands and an edit no longer moves the whole chart. It also separates sets that share no member, counts an empty set and rows its `where` leaves out as obstacles, and reads members through nested sets.
 - Hovering an item lights the sets it is in (`effects` over neighbours), as hovering a set lights its members.
 - `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it. Its batch bar shows only while two or more items are selected, and a set under the pointer shows its own buttons without a nearby item's chips.

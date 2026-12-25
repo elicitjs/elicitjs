@@ -532,6 +532,9 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
     'edit.sets.difference': {
         defaults: 'object',
     },
+    'edit.sets.group': {
+        defaults: 'object',
+    },
     'edit.sets.intersect': {
         defaults: 'object',
     },

@@ -36,6 +36,7 @@ import type {
   SetsToggleEditOptions,
   SetsUnionEditOptions,
   SetsDifferenceEditOptions,
+  SetsGroupEditOptions,
   SetsIntersectEditOptions,
   SetsUiOptions,
   ForceLayoutOptions,
@@ -439,6 +440,7 @@ export declare const edit: {
     union(options?: SetsUnionEditOptions): Edit;
     intersect(options?: SetsIntersectEditOptions): Edit;
     difference(options?: SetsDifferenceEditOptions): Edit;
+    group(options?: SetsGroupEditOptions): Edit;
   };
   /** Map edits: the universal edits with `lon`/`lat` (or a box's
    *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's

@@ -833,3 +833,156 @@ describe('arrangeSets', () => {
         }
     });
 });
+
+describe('a set inside another set', () => {
+    // O holds N and o1; N holds n1 and n2; P is on its own.
+    const nested = (rules = {}, memberships = null) => {
+        const spec = rectChartSpec({
+            width: 900, height: 600,
+            constraints: [constraints.sets({ set: (d) => d.kind === 'set', ...rules })],
+            data: {
+                nodes: [
+                    { id: 'O', label: 'Outer', kind: 'set', x: 30, y: 60, w: 300, h: 240 },
+                    { id: 'N', label: 'Inner', kind: 'set', x: 22, y: 60, w: 140, h: 100 },
+                    { id: 'P', label: 'Apart', kind: 'set', x: 80, y: 60, w: 140, h: 100 },
+                    { id: 'n1', label: 'n1', kind: 'item', x: 18, y: 70, w: 50, h: 24 },
+                    { id: 'n2', label: 'n2', kind: 'item', x: 26, y: 50, w: 50, h: 24 },
+                    { id: 'o1', label: 'o1', kind: 'item', x: 46, y: 50, w: 50, h: 24 },
+                    { id: 'p1', label: 'p1', kind: 'item', x: 80, y: 70, w: 50, h: 24 },
+                    { id: 'x', label: 'x', kind: 'item', x: 60, y: 10, w: 50, h: 24 },
+                ],
+                memberships: memberships || [
+                    { set: 'O', member: 'N' }, { set: 'O', member: 'o1' },
+                    { set: 'N', member: 'n1' }, { set: 'N', member: 'n2' }, { set: 'P', member: 'p1' },
+                ],
+            },
+        });
+        spec.marks[0].edits.push(
+            edit.sets.difference({ name: 'without', gesture: 'commit', defaults: { kind: 'set', w: 100, h: 60 } }),
+            edit.create({ name: 'add', gesture: 'commit', defaults: { kind: 'item' } }),
+        );
+        spec.marks[1].edits.push(edit.sets.group({ name: 'group', gesture: 'commit', defaults: { kind: 'set', label: 'New', w: 100, h: 60 } }));
+        return spec;
+    };
+    const mounted = async (...args) => { const c = mount(nested(...args)); await tick(); return c; };
+    const row = (chart, id) => chart.getData().nodes.findIndex((n) => n.id === id);
+    const setsWith = (chart, id) => chart.getData().memberships.filter((m) => m.member === id).map((m) => m.set);
+    const drop = (chart, id, to, rawEvent = {}) => {
+        const node = chart.scene({ mark: 'items', index: row(chart, id) })[0];
+        chart.emit({ type: 'dragstart', node, ...node.center, rawEvent });
+        chart.emit({ type: 'drag', node, ...to, rawEvent });
+        chart.emit({ type: 'dragend', node, ...to, rawEvent });
+    };
+    /** A place in Inner, and one in Outer beside it. */
+    const spots = (chart) => {
+        const box = (id) => chart.scene({ mark: 'sets', index: row(chart, id) })[0].box;
+        const o = box('O'), n = box('N');
+        return { inner: { x: n.x + n.width / 2, y: n.y + n.height / 2 }, outer: { x: o.x + o.width - 6, y: o.y + 6 } };
+    };
+
+    it('records a drop in the innermost set only', async () => {
+        const chart = await mounted({ maxSets: 1 });
+        drop(chart, 'x', spots(chart).inner);
+        expect(setsWith(chart, 'x')).toEqual(['N']);
+        drop(chart, 'x', spots(chart).outer);
+        expect(setsWith(chart, 'x')).toEqual(['O']);
+    });
+
+    it('takes the item along when the inner set leaves the outer one', async () => {
+        const chart = await mounted();
+        drop(chart, 'x', spots(chart).inner);
+        const graph = () => {
+            const { nodes, memberships } = chart.getData();
+            return setsOf(normalizeSchema(baseSchema()), { nodes, memberships });
+        };
+        expect(graph().ancestorsOf(row(chart, 'x'))).toHaveLength(2);
+        chart.dataset.set('set', 'P', { table: 'memberships', index: 0 });
+        expect(graph().ancestorsOf(row(chart, 'x')).map((i) => chart.getData().nodes[i].id)).toEqual(['N', 'P']);
+    });
+
+    it('puts a node created over a nested set in the inner one only', async () => {
+        const chart = await mounted();
+        chart.control('add').emit({ type: 'commit', ...spots(chart).inner });
+        const made = chart.getData().nodes.at(-1).id;
+        expect(chart.getData().nodes).toHaveLength(9);
+        expect(setsWith(chart, made)).toEqual(['N']);
+    });
+
+    it('joins and leaves by what the item is in, through a nested set too', async () => {
+        const chart = await mounted();
+        // In Outer already, through Inner.
+        drop(chart, 'n1', spots(chart).outer, { shiftKey: true });
+        expect(setsWith(chart, 'n1')).toEqual(['N']);
+        // Out of Outer is out of Inner.
+        drop(chart, 'n1', spots(chart).outer, { altKey: true });
+        expect(setsWith(chart, 'n1')).toEqual([]);
+    });
+
+    it('does not offer a set the item is in through another', async () => {
+        const chart = await mounted();
+        expect(chart.control('toggleSet', row(chart, 'n1')).accepts().values).toEqual(['N', 'P']);
+        const before = chart.getData();
+        chart.control('toggleSet', row(chart, 'n1')).set({ set: 'O', action: 'add' });
+        expect(chart.getData()).toEqual(before);
+    });
+
+    it('keeps a second membership the data came with', async () => {
+        const rows = [{ set: 'O', member: 'N' }, { set: 'O', member: 'n1' }, { set: 'N', member: 'n1' }];
+        const chart = await mounted({}, rows);
+        expect(chart.getData().memberships).toEqual(rows);
+        chart.control('toggleSet', row(chart, 'n1')).set({ set: 'O' });
+        expect(setsWith(chart, 'n1')).toEqual(['N']);
+    });
+
+    it('applies disjoint and subset through a nested set', async () => {
+        const apart = await mounted({ disjoint: (a, b) => a.id === 'O' && b.id === 'P' });
+        apart.control('toggleSet', row(apart, 'n1')).set({ set: 'P' });
+        expect(setsWith(apart, 'n1')).toEqual(['N']);
+        const within = await mounted({ subset: (a, b) => a.id === 'N' && b.id === 'O' });
+        drop(within, 'x', spots(within).inner);
+        expect(setsWith(within, 'x')).toEqual(['N']);
+    });
+
+    it('intersects and subtracts what the sets hold, nested sets included', async () => {
+        const chart = await mounted();
+        const last = () => chart.getData().nodes.at(-1).id;
+        const membersOf = (id) => chart.getData().memberships.filter((m) => m.set === id).map((m) => m.member);
+        chart.control('intersectSets', row(chart, 'O')).set({ with: 'N' });
+        expect(membersOf(last())).toEqual(['n1', 'n2']);
+        chart.undo();
+        chart.control('without', row(chart, 'O')).set({ with: 'N' });
+        expect(membersOf(last())).toEqual(['o1']);
+    });
+
+    it('drops the membership a union would repeat', async () => {
+        const chart = await mounted({}, [
+            { set: 'O', member: 'N' }, { set: 'N', member: 'n1' }, { set: 'P', member: 'n1' }, { set: 'P', member: 'p1' },
+        ]);
+        chart.control('unionSets', row(chart, 'O')).set({ with: 'P' });
+        expect(setsWith(chart, 'n1')).toEqual(['N']);
+        expect(setsWith(chart, 'p1')).toEqual(['O']);
+    });
+
+    it('groups nodes into a new set in one step, each keeping its sets', async () => {
+        const chart = await mounted();
+        const before = structuredClone(chart.getData());
+        const members = ['N', 'n1', 'p1'].map((id) => row(chart, id));
+        expect(chart.control('group', row(chart, 'p1')).perform({ members }).status).not.toBe('rejected');
+        const made = chart.getData().nodes.at(-1);
+        expect(made).toMatchObject({ kind: 'set', label: 'New' });
+        // n1 goes in with Inner.
+        expect(chart.getData().memberships.filter((m) => m.set === made.id).map((m) => m.member)).toEqual(['N', 'p1']);
+        expect(setsWith(chart, 'p1')).toEqual(['P', made.id]);
+        chart.undo();
+        expect(chart.getData()).toEqual(before);
+    });
+
+    it('refuses a group past maxSets, and warns about members that are not rows', async () => {
+        const chart = await mounted({ maxSets: 1 });
+        expect(chart.control('group', row(chart, 'p1')).perform({ members: [row(chart, 'p1'), row(chart, 'x')] }).status).toBe('rejected');
+        expect(chart.getData().nodes).toHaveLength(8);
+        const warnings = captureWarnings(() => { chart.control('group', row(chart, 'x')).perform({ members: [row(chart, 'x'), 99] }); });
+        expect(warnings.some((w) => w.includes('sets.group'))).toBe(true);
+        expect(chart.getData().memberships.at(-1).member).toBe('x');
+    });
+});

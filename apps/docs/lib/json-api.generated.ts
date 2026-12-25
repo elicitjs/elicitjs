@@ -197,6 +197,7 @@ export const JSON_KEYWORDS: Record<string, JsonKeyword> = {
   "edit.sets.union": {"type":"sets.union","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.sets.intersect": {"type":"sets.intersect","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.sets.difference": {"type":"sets.difference","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
+  "edit.sets.group": {"type":"sets.group","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.stack.cut": {"type":"stack.cut","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":["edit.stack.cut"]},
   "edit.stack.edge": {"type":"stack.edge","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.stack.merge": {"type":"stack.merge","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},

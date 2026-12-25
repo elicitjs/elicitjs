@@ -117,15 +117,34 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
             }
         });
 
+        /** Each set `m` is in, itself or through a set inside it -> the row that puts it there. */
+        const reachOf = (m: number): Map<number, number> => {
+            const reached: Map<number, number> = new Map();
+            for (const s of setsByMember.get(m) || []) {
+                const row = rowOfPair.get(`${s}:${m}`) ?? 0;
+                const queue = [s];
+                while (queue.length) {
+                    const at = queue.shift() as number;
+                    if (at === m || (reached.has(at) && at !== s)) continue;
+                    // Its own row names a set better than one that reaches it.
+                    if (!reached.has(at) || at === s) reached.set(at, row);
+                    queue.push(...(setsByMember.get(at) || []).filter((up) => !reached.has(up)));
+                }
+            }
+            return reached;
+        };
+
         // Disjoint sets: no member may belong to both A and B.
         if (typeof disjoint === 'function') {
-            for (const [m, sList] of setsByMember) {
+            for (const m of setsByMember.keys()) {
+                const reached = reachOf(m);
+                const sList = [...reached.keys()];
                 for (let i = 0; i < sList.length; i++) {
                     for (let j = i + 1; j < sList.length; j++) {
                         const a = sList[i], b = sList[j];
                         if (disjoint(nodeRows[a], nodeRows[b]) || disjoint(nodeRows[b], nodeRows[a])) {
                             const pair = [keyOf(a), keyOf(b)].sort().join(':');
-                            const r = Math.max(rowOfPair.get(`${a}:${m}`) ?? 0, rowOfPair.get(`${b}:${m}`) ?? 0);
+                            const r = Math.max(reached.get(a) ?? 0, reached.get(b) ?? 0);
                             out.push({ row: r, key: `disjoint:${keyOf(m)}:${pair}` });
                         }
                     }
@@ -138,13 +157,13 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
             const setIndices = nodeRows
                 .map((row, i) => (row && (typeof set !== 'function' || set(row, i, nodeRows)) ? i : -1))
                 .filter((i) => i >= 0);
-            for (const [m, sList] of setsByMember) {
-                const inSets = new Set(sList);
-                for (const sub of sList) {
+            for (const m of setsByMember.keys()) {
+                const inSets = reachOf(m);
+                for (const sub of inSets.keys()) {
                     for (const sup of setIndices) {
                         if (sub === sup || inSets.has(sup)) continue;
                         if (subset(nodeRows[sub], nodeRows[sup])) {
-                            const r = rowOfPair.get(`${sub}:${m}`) ?? 0;
+                            const r = inSets.get(sub) ?? 0;
                             out.push({ row: r, key: `subset:${keyOf(m)}:${keyOf(sub)}>${keyOf(sup)}` });
                         }
                     }

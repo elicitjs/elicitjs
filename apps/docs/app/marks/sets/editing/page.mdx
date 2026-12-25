@@ -14,7 +14,7 @@ export default function Layout({ children }) {
 
 # Editing sets
 
-<Lead>Three drag edits change an item&rsquo;s memberships: `edit.sets.assign()`, `join()` and `leave()`. Give each one a `when` predicate to pick the edit by modifier key. A drag of a set moves the set&rsquo;s members and keeps every membership. The commit edits `toggle`, `union`, `intersect` and `difference` run from `chart.control()` or `ui.sets()`, each as one undo step.</Lead>
+<Lead>Three drag edits change an item&rsquo;s memberships: `edit.sets.assign()`, `join()` and `leave()`. Give each one a `when` predicate to pick the edit by modifier key. A drag of a set moves the set&rsquo;s members and keeps every membership. The commit edits `toggle`, `union`, `intersect`, `difference` and `group` run from `chart.control()` or `ui.sets()`, each as one undo step.</Lead>
 
 <ApiReference entries={api} />
 
@@ -34,9 +34,11 @@ edits: [
 ],
 ```
 
-- `edit.sets.assign()` replaces the item&rsquo;s memberships with the sets of every container around the drop point. A drop on empty space removes the item from every set.
-- `edit.sets.join()` keeps the item&rsquo;s memberships and adds the sets of every container around the drop point.
-- `edit.sets.leave()` removes the item from the sets of every container around the drop point, and keeps the item&rsquo;s other memberships. A drop on empty space removes the item from every set.
+- `edit.sets.assign()` replaces the item&rsquo;s memberships with the sets of the containers around the drop point. A drop on empty space removes the item from every set.
+- `edit.sets.join()` keeps the item&rsquo;s memberships and adds the sets of the containers around the drop point.
+- `edit.sets.leave()` removes the item from the sets of the containers around the drop point, and keeps the item&rsquo;s other memberships. A drop on empty space removes the item from every set.
+
+When a set belongs to another set, a drop into the inner set writes one membership row, for the inner set. The item belongs to the outer set through the inner set, so the item leaves the outer set when the inner set does. `edit.sets.leave()` on the outer set also removes the item from every set inside the outer set.
 
 During the drag, Elicit.js redraws the containers as the drop would leave them, and highlights each container that would receive the item. The edit commits to the dataset on release.
 
@@ -59,7 +61,7 @@ A drag of a set container with `edit.move()` moves the set&rsquo;s members by th
 
 <Section id="add-remove" title="Adding and dissolving sets">
 
-`edit.create()` on a node mark mints a node at the clicked point. In a chart with `layout.sets.contain()`, a node created inside containers joins the set of every container around the point, in the same undo step. `constraints.sets()` checks the new memberships.
+`edit.create()` on a node mark mints a node at the clicked point. In a chart with `layout.sets.contain()`, a node created inside containers joins the sets of the containers around the point, in the same undo step. Of two nested sets, the node joins the inner set. `constraints.sets()` checks the new memberships.
 
 `edit.remove()` on a set node dissolves the set. Elicit.js drops the set&rsquo;s membership rows. Every member stays in `nodes` and keeps the member&rsquo;s other memberships. With `constraints.sets({ minSets })`, Elicit.js refuses to dissolve a set when a member would fall below the minimum.
 
@@ -67,12 +69,15 @@ A drag of a set container with `edit.move()` moves the set&rsquo;s members by th
 
 <Section id="operations" title="Running set operations from code">
 
-`edit.sets.toggle()`, `edit.sets.union()`, `edit.sets.intersect()` and `edit.sets.difference()` default to `gesture: "commit"`, so the four edits run only when `chart.control()` or [Sets UI](/marks/sets/ui) fires them. Call `chart.control()` from your own buttons. In the example below, the edits take the names `toggleSet`, `merge` and `extract`:
+`edit.sets.toggle()`, `edit.sets.union()`, `edit.sets.intersect()`, `edit.sets.difference()` and `edit.sets.group()` default to `gesture: "commit"`, so the five edits run only when `chart.control()` or [Sets UI](/marks/sets/ui) fires them. Call `chart.control()` from your own buttons. In the example below, the edits take the names `toggleSet`, `merge` and `extract`:
 
 - `chart.control("toggleSet", itemIndex).set({ set: setKey })` adds the item to the set, or removes the item when the item already belongs. Pass `{ set, action: "add" | "remove", members: [i1, i2] }` to add or remove several items in one commit.
 - `chart.control("merge", keepSetIndex).set({ with: otherSetKey })` moves every member of the other set into the set at `keepSetIndex`, once each, and removes the other set&rsquo;s node. Each link that named the other set names the kept set instead. Elicit.js drops a moved link that repeats a link or joins the kept set to itself, when the links table forbids such a link. The union is one undo step.
 - `chart.control("extract", setIndex).set({ with: otherSetKey })` mints a set node that holds the members the two sets share (`A ∩ B`), in one undo step. The new node takes the values in `intersect({ defaults })`, and an unset `x` or `y` takes the mean position of the shared members. When the two sets share no members, the edit leaves the dataset unchanged.
 - `edit.sets.difference({ name, defaults })` takes the same payload as `intersect()`. The edit mints a set node that holds the members of the set that the other set does not hold (`A ∖ B`). When the two sets share no members, or the other set holds every member, the edit leaves the dataset unchanged.
+- `edit.sets.group({ name, defaults })` goes on the item mark. `chart.control(name, itemIndex).perform({ members: [i1, i2] })` mints a set node that holds the listed node rows, in one undo step. Each member keeps the sets that the member belongs to. The new node takes the values in `defaults`, and an unset `x` or `y` takes the mean position of the members.
+
+`intersect()` and `difference()` compare the items that each set holds, including the items inside nested sets.
 
 `chart.control(name, index).accepts()` lists every set key in `domain`. `values` lists the keys that the constraints accept at the time of the call, so your own buttons can disable the rest.
 

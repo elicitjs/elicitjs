@@ -238,6 +238,7 @@ export const EDIT_OPTIONS: Record<string, string[]> = {
     'sets.union': [],
     'sets.intersect': ['defaults'],
     'sets.difference': ['defaults'],
+    'sets.group': ['defaults'],
     'geo.move': ['mode'],
     'geo.create': ['defaults'],
     'geo.draw': ['minDist', 'into', 'defaults'],

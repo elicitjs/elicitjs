@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.8.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-25T13:54:10.856Z";
+export const API_GENERATED_AT = "2026-12-25T14:07:44.350Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,7 +31,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 66
+    "count": 67
   },
   {
     "namespace": "constraints",
@@ -3066,6 +3066,43 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "difference",
     "qualified": "edit.sets.difference",
     "call": "edit.sets.difference(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "slot",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "group",
+    "qualified": "edit.sets.group",
+    "call": "edit.sets.group(options)",
     "own": [
       "defaults"
     ],

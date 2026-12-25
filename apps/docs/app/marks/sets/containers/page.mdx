@@ -73,11 +73,11 @@ When one set&rsquo;s members form a subset of another set&rsquo;s members, or tw
 `constraints.sets()` checks membership rules on every edit and every `ds.set` call. The rules read the rows only, never pixels. Elicit.js keeps a seed row that breaks a rule and reports the row once. Elicit.js refuses an edit only when the edit adds a new violation.
 
 - `set` and `member` decide which node rows may act as sets and which may act as members.
-- `maxSets` and `minSets` set the most and the fewest sets a member may belong to. `maxSets: 1` keeps the sets disjoint, and `minSets: 1` puts every member in at least one set.
+- `maxSets` and `minSets` set the most and the fewest sets a member may belong to directly. A set that holds the member through a nested set does not count. `maxSets: 1` keeps the sets disjoint, and `minSets: 1` puts every member in at least one set.
 - `maxMembers` and `minMembers` set the most and the fewest direct members a set may hold.
 - `maxDepth` sets the most levels of containment. `maxDepth: 1` keeps sets one level deep.
-- `disjoint(setA, setB)` returns `true` for two sets that may share no member.
-- `subset(sub, sup)` returns `true` when every member of `sub` must also belong to `sup`.
+- `disjoint(setA, setB)` returns `true` for two sets that may share no member, including a member inside a nested set.
+- `subset(sub, sup)` returns `true` when every member of `sub` must also belong to `sup`, directly or through a nested set.
 
 When a rule refuses a drop, Elicit.js highlights no container and leaves the memberships unchanged. A `move` edit on the item&rsquo;s mark still writes the item&rsquo;s new position.
 
