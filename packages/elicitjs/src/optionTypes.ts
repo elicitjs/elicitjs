@@ -673,6 +673,12 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
         place: "'new' | 'all'",
         rankGap: 'number',
     },
+    'layout.network.readable': {
+        direction: "'down' | 'right' | 'up' | 'left'",
+        place: "'new' | 'all'",
+        prefer: "'flow' | 'untangled' | 'compact' | 'hub'",
+        rankGap: 'number',
+    },
     'layout.network.tree': {
         direction: "'down' | 'right' | 'up' | 'left' | 'radial'",
         place: "'new' | 'all'",

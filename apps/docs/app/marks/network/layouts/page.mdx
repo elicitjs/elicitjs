@@ -7,6 +7,7 @@ import { LayoutExplorer } from '../../../../components/LayoutExplorer';
 import { api } from './api';
 
 import networkLayered from './_examples/network-layered.example.txt';
+import networkReadable from './_examples/network-readable.example.txt';
 import networkTree from './_examples/network-tree.example.txt';
 import networkForce from './_examples/network-force.example.txt';
 
@@ -16,21 +17,22 @@ export default function Layout({ children }) {
 
 # Network layouts
 
-<Lead>`layout.network.layered`, `layout.network.tree` and `layout.network.force` place a network&rsquo;s nodes from the links between them. Declare a layout in the spec&rsquo;s `layout` array. `place` sets whether a layout moves only new rows or every row.</Lead>
+<Lead>`layout.network.layered`, `layout.network.readable`, `layout.network.tree` and `layout.network.force` place a network&rsquo;s nodes from the links between them. Declare a layout in the spec&rsquo;s `layout` array. `place` sets whether a layout moves only new rows or every row.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="network" title="Network layouts">
 
-Each `layout.network.*` layout places the nodes that one links table joins. `layered` and `force` take the dataset's only links table, and `tree` takes the links table declared `tree: true` or `nesting: true`. When several tables fit, name one with `table`. When no table fits, the layout logs a warning and places nothing. `where` picks the nodes that the layout places.
+Each `layout.network.*` layout places the nodes that one links table joins. `layered`, `readable` and `force` take the dataset's only links table, and `tree` takes the links table declared `tree: true` or `nesting: true`. When several tables fit, name one with `table`. When no table fits, the layout logs a warning and places nothing. `where` picks the nodes that the layout places.
 
 - `layout.network.layered({ direction, gap, rankGap, place, where, table })` places nodes in ranks, for flowcharts and causal maps. Every link runs in one `direction`: `"down"`, `"right"`, `"up"` or `"left"`. Elicit.js orders the nodes in each rank to cut crossings. Each node lines up with a node that it links to wherever no other link is in the way, so a chain runs straight down. A link already drawn straight stays straight, so the yes branches of a flowchart, drawn as one line, stay one line. One link in each cycle points back against `direction`, because a cycle cannot run one way.
+- `layout.network.readable({ direction, prefer, gap, rankGap, place, where, table })` searches for the drawing whose links cross and turn least. See [Searching for fewer crossings](#readable).
 - `layout.network.tree({ direction, gap, rankGap, place, where, table })` places nodes as a tidy tree, for trees and mind maps. Each parent sits centred on its children, and siblings keep the order in which the drawing shows them. Siblings with no position yet keep the order of their rows. `direction: "radial"` puts the root in the middle and places each depth on a ring. The root is the node that no link points to. Name any links table with `table` to draw a tree from that table. Elicit.js leaves out of the layout every link that makes a cycle or gives a node a second parent, and logs a warning.
 - `layout.network.force({ length, gap, place, where, table })` spreads the nodes of a concept map. Linked nodes sit about `length` px apart, and `length` defaults to `100`. Other pairs of nodes sit farther apart the more links lie between them. Elicit.js draws each group of linked nodes on its own, and packs the groups round the middle of the plot, biggest first, `gap` px apart. The same rows always give the same drawing, and a settled drawing stays in place when the layout runs again. Nodes stay inside the plot. When the plot is too small for `length`, the links come out shorter and Elicit.js logs a warning.
 
 A layout runs when an edit commits: on release after a drag, or when you finish typing. While you type a node&rsquo;s name, the node grows in place, and the other nodes keep their places until you commit the name.
 
-`gap` sets the space in px between neighbouring boxes, and `rankGap` sets the space between ranks or depths. When a `link` mark draws labels on the links, `layered` widens each gap between two ranks to fit the largest label that crosses the gap, plus a little room on each side. `layered` also keeps labels that sit side by side apart. `force` draws a labelled link longer than `length` when the label needs more room between the two boxes. A link without a label keeps the spacing that `rankGap` and `length` set.
+`gap` sets the space in px between neighbouring boxes, and `rankGap` sets the space between ranks or depths. When a `link` mark draws labels on the links, `layered` widens each gap between two ranks to fit the largest label that crosses the gap, plus a little room on each side. `layered` also keeps labels that sit side by side apart. `readable` leaves room for the label of a link between two nodes that sit next to each other. `force` draws a labelled link longer than `length` when the label needs more room between the two boxes. A link without a label keeps the spacing that `rankGap` and `length` set.
 
 In a chart that draws containers, a layout places whole containers. A link from a row inside a container counts as a link from the nearest row that the layout places. With no `where`, the layout places the top-level rows, so links between the fields of two tables place the two tables. A placed container moves its contents with it. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
 
@@ -60,12 +62,48 @@ In a chart that draws containers, a layout places whole containers. A link from 
 
 </Section>
 
+<Section id="readable" title="Searching for fewer crossings">
+
+`layout.network.readable` tries many drawings of the same network and keeps the drawing whose links cross and turn least. `layered` puts every node in a rank before it orders the ranks, so some links cross in any order. Two causes that both lead to the same two effects are the smallest case. `readable` can put a node in any column and row, so one cause can sit between the two effects.
+
+`prefer` sets what the search looks for:
+
+| `prefer` | The drawing |
+| --- | --- |
+| `"flow"` (default) | Runs every link in `direction`, except one link in each cycle. Suits plans, processes and causal maps. |
+| `"untangled"` | Crosses the fewest links. Some links run against `direction`. |
+| `"compact"` | Takes the least room. Suits a small chart. |
+| `"hub"` | Puts the node with the most links in the middle and its neighbours around it. |
+
+`gap` sets the space in px between neighbours across `direction` and defaults to `40`. `rankGap` sets the space between neighbours along `direction` and defaults to `56`. Elicit.js widens a gap when several links turn in the gap.
+
+<Example
+  code={networkReadable}
+  title="Causes of health laid out by search"
+  blurb='layout.network.readable places the eight factors, which have no position. prefer: "flow" runs every link to the right.'
+  tall
+  try={(
+    <>
+      <b>Drag</b> a factor anywhere, and the factor stays where you drop it. <b>Drag</b> from a port to another factor to add a cause.
+    </>
+  )}
+/>
+
+Choose between `layered` and `readable` by the size of the network and by how much its links cross:
+
+- Use `layered` for a large network, for a network that `layered` already draws with few crossings, and when the nodes of one step must line up. `layered` places 300 nodes in about 50 ms.
+- Use `readable` for a network of up to about 60 nodes whose links cross in ranks. The page waits while the search runs: about 0.1 seconds for 12 nodes, 0.4 seconds for 30 nodes and 1 second for 60 nodes on a laptop. Larger networks also take about a second, because Elicit.js tries fewer drawings of a larger network, so more crossings stay. A drawing by `readable` often takes more room than a drawing by `layered`.
+
+The same nodes and links always give the same drawing. The search runs again only when a node's size, a link or a link's label changes.
+
+</Section>
+
 <Section id="place" title="Placing new rows or every row">
 
 `place` sets which rows a network layout moves.
 
-- `place: "new"`, the default, positions only rows that have no `x` or `y` value yet: rows in the seed data, rows from a `setData` call, or rows added from outside the chart. Every row that has a position keeps the position, so Elicit.js never redraws a participant&rsquo;s arrangement. In `layered` and `tree`, a new row keeps the offset that the drawing gives it from the placed row nearest to it by links, inside the plot. A group of new rows linked to no placed row goes into free room beside the placed rows.
-- `place: "all"` redraws every row whenever the nodes or links change. The layout starts from the current drawing, so a dragged node changes the node&rsquo;s rank order, sibling order or starting point instead of springing back.
+- `place: "new"`, the default, positions only rows that have no `x` or `y` value yet: rows in the seed data, rows from a `setData` call, or rows added from outside the chart. Every row that has a position keeps the position, so Elicit.js never redraws a participant&rsquo;s arrangement. In `layered`, `readable` and `tree`, a new row keeps the offset that the drawing gives it from the placed row nearest to it by links, inside the plot. A group of new rows linked to no placed row goes into free room beside the placed rows.
+- `place: "all"` redraws every row whenever the nodes or links change. The layout starts from the current drawing, so a dragged node changes the node&rsquo;s rank order, sibling order or starting point instead of springing back. `readable` keeps the current drawing unless the search finds a clearly better drawing. A dropped node stays where you drop the node while the links read about as well as before. With `prefer: "flow"`, dropping a node before a node that leads to the dropped node lays every row out again.
 
 Locked rows keep their places under both settings.
 

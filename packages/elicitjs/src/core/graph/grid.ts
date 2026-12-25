@@ -116,14 +116,15 @@ export function sound(cells: Cells, frames: Frame[] = []): boolean {
  * column, boxes whose middles do share a row. Two boxes may land in one cell, so
  * check it with `sound`.
  * @param boxes where each box is, in the frame that runs right
+ * @param near how close in line two boxes share a line, in px, for a drawing with small gaps
  */
-export function gridOf(boxes: Box[]): Cells {
+export function gridOf(boxes: Box[], near: number = IN_LINE): Cells {
     const lines = (at: (b: Box) => number) => {
         const v = boxes.map(at);
         const out = new Int16Array(boxes.length);
         let line = 0;
         v.map((_, i) => i).sort((a, b) => v[a] - v[b] || a - b).forEach((i, k, order) => {
-            if (k && v[i] - v[order[k - 1]] > IN_LINE) line++;
+            if (k && v[i] - v[order[k - 1]] > near) line++;
             out[i] = line;
         });
         return out;

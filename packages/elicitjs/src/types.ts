@@ -4481,7 +4481,7 @@ export interface LayoutSpec {
   links?: string;
   /** A `slot` layout's arrangement (`core/arrange.ts`): `'row' | 'column' | 'grid' | 'pack'`. */
   arrange?: string;
-  /** A `network` layout's algorithm (`core/graph/`): `'layered' | 'tree' | 'force'`. */
+  /** A `network` layout's algorithm (`core/graph/`): `'layered' | 'readable' | 'tree' | 'force'`. */
   algorithm?: string;
   apply?: (ctx: LayoutContext) => void;
 }
@@ -4588,6 +4588,27 @@ export interface LayeredLayoutOptions {
   /** Space in px between neighbours in a rank (default 24). */
   gap?: number;
   /** Space in px between ranks (default 48). */
+  rankGap?: number;
+  /** Which rows the layout positions (default `'new'`). */
+  place?: LayoutPlace;
+  /** Which nodes the layout places (default: every node). The others stay where they are. */
+  where?: (d: Datum, i: number, data: Datum[]) => boolean;
+}
+/** `layout.network.readable`: places the nodes a links table joins. */
+export interface ReadableLayoutOptions {
+  /** The links table it follows. Needed only when the schema declares several that fit. */
+  table?: string;
+  /** Which way the links run (default `'down'`). */
+  direction?: 'down' | 'right' | 'up' | 'left';
+  /**
+   * What the drawing goes for: `'flow'` (default) runs every link in `direction`, except
+   * one in each cycle; `'untangled'` crosses fewest links; `'compact'` takes least room;
+   * `'hub'` puts the node with the most links in the middle and has no direction.
+   */
+  prefer?: 'flow' | 'untangled' | 'compact' | 'hub';
+  /** Space in px between neighbours across the direction (default 40). */
+  gap?: number;
+  /** Space in px between neighbours along the direction (default 56). */
   rankGap?: number;
   /** Which rows the layout positions (default `'new'`). */
   place?: LayoutPlace;
