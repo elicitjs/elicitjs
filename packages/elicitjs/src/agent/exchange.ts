@@ -625,8 +625,14 @@ export function exchange(target: any, options: ExchangeOptions = {}) {
                 continue;
             }
 
+            const selIdx = selectedIndexFor(chart, e.table, primaryTable);
             const choices = kind === 'set' && targetChart && typeof targetChart.control === 'function'
                 ? (() => {
+                    // An edit that takes a set: what the rules let the selected row take now.
+                    if (!(e.fields || []).length) {
+                        const taken = selIdx == null ? null : targetChart.control(e.name, selIdx).accepts();
+                        return taken && taken.values ? taken.values : undefined;
+                    }
                     const acc = targetChart.control(e.name, 0).accepts();
                     return acc && Array.isArray(acc.domain) && acc.domain.length
                         && acc.measure !== 'quantitative' && acc.measure !== 'temporal'
@@ -635,7 +641,6 @@ export function exchange(target: any, options: ExchangeOptions = {}) {
                 })()
                 : undefined;
 
-            const selIdx = selectedIndexFor(chart, e.table, primaryTable);
             if (selIdx == null) {
                 actions.push({
                     id,

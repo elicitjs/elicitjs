@@ -162,6 +162,16 @@ const chart = Elicit({
             h: 68,
           },
         }),
+        edit.sets.difference({
+          name: "subtract",
+          gesture: "commit",
+          defaults: {
+            kind: "set",
+            label: "Difference",
+            w: 110,
+            h: 68,
+          },
+        }),
       ],
       channels: {
         x: { field: "x" },
@@ -195,6 +205,16 @@ const chart = Elicit({
         edit.sets.toggle({
           name: "toggleSet",
           gesture: "commit",
+        }),
+        edit.sets.group({
+          name: "group",
+          gesture: "commit",
+          defaults: {
+            kind: "set",
+            label: "New set",
+            w: 110,
+            h: 68,
+          },
         }),
         select(),
         brushSelect(),

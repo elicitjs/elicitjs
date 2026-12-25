@@ -105,7 +105,7 @@ memberships: {
 
 Each row records one membership: the `set` column names the set, and the `member` column names the member. A node that appears in no row as a member belongs to no set. `sets: true` sets `directed: true`, `multi: false` and `selfLoops: false`. Declaring the opposite of one of these facts throws an error. A table with `nesting: true` gives each node one parent, but a sets table lets a node belong to any number of sets.
 
-Elicit.js drops a seed row that puts a node inside itself, repeats a `(set, member)` pair or closes a cycle, and logs a warning. Elicit.js refuses an edit that would add such a row.
+When a seed row puts a node inside itself, repeats a `(set, member)` pair or closes a cycle, Elicit.js keeps the row in the data and logs a warning. The containers ignore the row. Elicit.js refuses an edit that would add such a row.
 
 Add columns to record facts about each membership, such as confidence or provenance. When a drop mints a membership row, each extra column takes its value from the edit&rsquo;s `defaults` option, else from the column&rsquo;s schema `default`. `edit.sets.assign`, `join` and `toggle` take `defaults`.
 
@@ -161,7 +161,7 @@ Marks, constraints, layouts and edits find the node table by its role and the me
 
 - [Containers & shapes](/marks/sets/containers) fits rectangles and circles around their members, draws subsets and equal sets as concentric rings, and sets membership rules with `constraints.sets()`.
 - [Arranging & labels](/marks/sets/arrange) groups members that share sets with `layout.sets.arrange()`, and keeps set titles apart with `avoidOverlap: true`.
-- [Editing sets](/marks/sets/editing) picks the `assign`, `join` or `leave` drag with `when`, moves members with their container, and runs the `toggle`, `union` and `intersect` commit edits.
-- [Sets UI](/marks/sets/ui) attaches `ui.sets()`, which shows membership chips on items, union and intersect menus on sets, and batch controls for several selected items.
+- [Editing sets](/marks/sets/editing) picks the `assign`, `join` or `leave` drag with `when`, moves members with their container, edits sets inside other sets, and runs the `toggle`, `union`, `intersect`, `difference` and `group` commit edits.
+- [Sets UI](/marks/sets/ui) attaches `ui.sets()`, which shows membership chips on items, union, intersect and subtract menus on sets, and a bar that adds several selected items to a set or puts the items in a new set.
 
 </Section>

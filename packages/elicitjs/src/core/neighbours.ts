@@ -55,7 +55,8 @@ function matchingIndices(rows: Datum[], field: string, value: any): number[] {
  * The rows linked to a row: the rows it references, the rows that reference it,
  * and through a row of another table that references it, the other rows that
  * one names. So a node lights its links and the nodes at their other ends, and a
- * link its two nodes. In a hierarchy, everything nested inside it too.
+ * link its two nodes. In a hierarchy, everything nested inside it too. In a sets
+ * chart, a set's members, and the sets a member is in.
  */
 export function neighboursOf(
     spec: SchemaSpec,
@@ -105,6 +106,10 @@ export function neighboursOf(
         if (table === setsSpec.nodes) lit.push(index);
         for (const i of lit) {
             for (const d of sg.descendantsOf(i)) out.push({ table: setsSpec.nodes, index: d });
+        }
+        // The sets around the row itself, without their other members.
+        if (table === setsSpec.nodes) {
+            for (const s of sg.ancestorsOf(index)) out.push({ table: setsSpec.nodes, index: s });
         }
     }
     // Each row once, and not the row itself.

@@ -405,7 +405,7 @@ export function createCompute(
 
     /**
      * A node row an edit just appended at a point inside set container(s): joins
-     * every enclosing set under the sets table's invariants.
+     * the innermost enclosing sets under the sets table's invariants.
      */
     const joinedSets = (edit: Edit, event: GestureEvent, table: string, rows: Datum[]): any[] | null => {
         if (!setsContained || !setsSpec || table !== setsNodes || edit.cardinality !== 'append') return null;
@@ -417,7 +417,8 @@ export function createCompute(
         const point = { x: event.x, y: event.y };
         const under = containersAt(point, rows, nodeBox, setsContainsRule, new Set([memberIdx]));
         if (!under.length) return null;
-        const setKeys = under.map((i) => rows[i] && rows[i][setsSpec.key]).filter((k) => k != null);
+        const inner = setsOf(schemaSpec, { ...chart.tables, [table]: rows }, setsSpec.table).innermost(under);
+        const setKeys = inner.map((i) => rows[i] && rows[i][setsSpec.key]).filter((k) => k != null);
         if (!setKeys.length) return null;
         const next = setMembershipRows({
             data: chart.tables[setsSpec.table] || [],
@@ -651,7 +652,7 @@ export function createCompute(
                     yields: index != null ? new Set([index]) : null,
                 }, setsNodes),
                 pointer,
-                dropInto: index != null ? sg.setsOf(index) : [],
+                dropInto: index != null ? sg.ancestorsOf(index) : [],
                 live: true,
             };
             return true;
@@ -761,11 +762,17 @@ export function createCompute(
         const key = `${feature.id}\u0000${edit.name}\u0000${node.index}`;
         const hit = byNode.get(key);
         if (hit !== undefined) return hit;
-        // `when` chooses between pointer gestures, so it is not asked (`latched`).
-        const event = { type: edit.gesture, node, editName: edit.name, latched: true, x: node.cx || 0, y: node.cy || 0 };
-        const ok = computeEdit(feature, edit, event, node.index, true) !== null;
+        const ok = takes(feature, edit, node);
         byNode.set(key, ok);
         return ok;
+    };
+
+    // Would this edit, run on a row with this value (`control(name, i).set(value)`),
+    // be let through? A trial commit as a preview: nothing is written or said.
+    const takes = (feature: Feature, edit: Edit, node: FeatureNode, value?: unknown): boolean => {
+        // `when` chooses between pointer gestures, so it is not asked (`latched`).
+        const event = { type: edit.gesture, node, value, editName: edit.name, latched: true, x: node.cx || 0, y: node.cy || 0 };
+        return computeEdit(feature, edit, event, node.index as number, true) !== null;
     };
 
     const portAvailable = (feature: Feature, node: any, geoCache: Map<any, any> | null = null): boolean => {
@@ -790,6 +797,6 @@ export function createCompute(
 
     return {
         frameScalesFor, arbitrates, runEdit,
-        commitDomainEdit, previewEdit, reachableKeys, portAvailable, stepFires,
+        commitDomainEdit, previewEdit, reachableKeys, portAvailable, stepFires, takes,
     };
 }

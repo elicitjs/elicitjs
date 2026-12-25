@@ -1,6 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { membershipOf, setsOf } from '../core/sets.ts';
-import { warnInvalid } from './shared.ts';
+import { warnInvalid, worse } from './shared.ts';
+import type { Break } from './shared.ts';
 import type { Constraint, SetsConstraintOptions } from '../types.ts';
 
 // sets: pure-data invariant over a sets table (`sets: true`).
@@ -17,8 +18,9 @@ import type { Constraint, SetsConstraintOptions } from '../types.ts';
 //   })
 //
 // Runs on every sets commit (`edit.sets.*` and `ds.set`). Pure data: never reads
-// pixels or scales. Judges only what an edit adds: violations already present in
-// the seed are reported once (`audit`) and kept without blocking unrelated edits.
+// pixels or scales. Judges only what an edit adds or makes worse: violations already
+// present in the seed are reported once (`audit`) and kept without blocking an edit
+// that leaves them alone or brings them nearer the rule.
 
 export function sets(options: SetsConstraintOptions = {}): Constraint {
     const {
@@ -47,15 +49,16 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
     }
 
     /**
-     * Every way these membership rows break the rule, with stable keys so a
-     * proposal is judged only on the breaks it adds.
+     * Every way these membership rows break the rule. A break is named by the
+     * nodes' own keys, not their row numbers, so it is the same one after an edit
+     * that also adds or removes nodes.
      */
     const problems = (
         schemaSpec: any,
         tables: Record<string, any[]>,
         memRows: any[],
         name?: string,
-    ): { row: number, key: string }[] => {
+    ): Break[] => {
         const specM = schemaSpec ? membershipOf(schemaSpec, name) : null;
         if (!specM) return [];
         const nodeRows = (tables && tables[specM.nodes]) || [];
@@ -71,7 +74,8 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
             ? setsOf(schemaSpec, { ...tables, [specM.table]: rows }, specM.table)
             : null;
 
-        const out: { row: number, key: string }[] = [];
+        const out: Break[] = [];
+        const keyOf = (i: number) => JSON.stringify(nodeRows[i][specM.key]);
         /** member -> set indices */
         const setsByMember: Map<number, number[]> = new Map();
         /** set -> member indices */
@@ -86,10 +90,10 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
             if (s < 0 || m < 0) return;
 
             if (typeof set === 'function' && !set(nodeRows[s], s, nodeRows)) {
-                out.push({ row: r, key: `set:${m}>${s}` });
+                out.push({ row: r, key: `set:${keyOf(m)}>${keyOf(s)}` });
             }
             if (typeof member === 'function' && !member(nodeRows[m], m, nodeRows)) {
-                out.push({ row: r, key: `member:${m}>${s}` });
+                out.push({ row: r, key: `member:${keyOf(m)}>${keyOf(s)}` });
             }
 
             let ms = setsByMember.get(m);
@@ -103,26 +107,45 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
             rowOfPair.set(`${s}:${m}`, r);
 
             if (typeof maxMembers === 'number' && sm.length > maxMembers) {
-                out.push({ row: r, key: `maxMembers:${s}:${sm.length}` });
+                out.push({ row: r, key: `maxMembers:${keyOf(s)}`, by: sm.length });
             }
             if (typeof maxSets === 'number' && ms.length > maxSets) {
-                out.push({ row: r, key: `maxSets:${m}:${ms.length}` });
+                out.push({ row: r, key: `maxSets:${keyOf(m)}`, by: ms.length });
             }
             if (graph && graph.depthOf(m) > (maxDepth as number)) {
-                out.push({ row: r, key: `depth:${m}:${graph.depthOf(m)}` });
+                out.push({ row: r, key: `depth:${keyOf(m)}`, by: graph.depthOf(m) });
             }
         });
 
+        /** Each set `m` is in, itself or through a set inside it -> the row that puts it there. */
+        const reachOf = (m: number): Map<number, number> => {
+            const reached: Map<number, number> = new Map();
+            for (const s of setsByMember.get(m) || []) {
+                const row = rowOfPair.get(`${s}:${m}`) ?? 0;
+                const queue = [s];
+                while (queue.length) {
+                    const at = queue.shift() as number;
+                    if (at === m || (reached.has(at) && at !== s)) continue;
+                    // Its own row names a set better than one that reaches it.
+                    if (!reached.has(at) || at === s) reached.set(at, row);
+                    queue.push(...(setsByMember.get(at) || []).filter((up) => !reached.has(up)));
+                }
+            }
+            return reached;
+        };
+
         // Disjoint sets: no member may belong to both A and B.
         if (typeof disjoint === 'function') {
-            for (const [m, sList] of setsByMember) {
+            for (const m of setsByMember.keys()) {
+                const reached = reachOf(m);
+                const sList = [...reached.keys()];
                 for (let i = 0; i < sList.length; i++) {
                     for (let j = i + 1; j < sList.length; j++) {
                         const a = sList[i], b = sList[j];
                         if (disjoint(nodeRows[a], nodeRows[b]) || disjoint(nodeRows[b], nodeRows[a])) {
-                            const lo = Math.min(a, b), hi = Math.max(a, b);
-                            const r = Math.max(rowOfPair.get(`${a}:${m}`) ?? 0, rowOfPair.get(`${b}:${m}`) ?? 0);
-                            out.push({ row: r, key: `disjoint:${m}:${lo}:${hi}` });
+                            const pair = [keyOf(a), keyOf(b)].sort().join(':');
+                            const r = Math.max(reached.get(a) ?? 0, reached.get(b) ?? 0);
+                            out.push({ row: r, key: `disjoint:${keyOf(m)}:${pair}` });
                         }
                     }
                 }
@@ -134,14 +157,14 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
             const setIndices = nodeRows
                 .map((row, i) => (row && (typeof set !== 'function' || set(row, i, nodeRows)) ? i : -1))
                 .filter((i) => i >= 0);
-            for (const [m, sList] of setsByMember) {
-                const inSets = new Set(sList);
-                for (const sub of sList) {
+            for (const m of setsByMember.keys()) {
+                const inSets = reachOf(m);
+                for (const sub of inSets.keys()) {
                     for (const sup of setIndices) {
                         if (sub === sup || inSets.has(sup)) continue;
                         if (subset(nodeRows[sub], nodeRows[sup])) {
-                            const r = rowOfPair.get(`${sub}:${m}`) ?? 0;
-                            out.push({ row: r, key: `subset:${m}:${sub}>${sup}` });
+                            const r = inSets.get(sub) ?? 0;
+                            out.push({ row: r, key: `subset:${keyOf(m)}:${keyOf(sub)}>${keyOf(sup)}` });
                         }
                     }
                 }
@@ -157,7 +180,7 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
                     : (typeof set === 'function' ? !set(row, m, nodeRows) : true);
                 if (!eligible) return;
                 const count = (setsByMember.get(m) || []).length;
-                if (count < minSets) out.push({ row: -1, key: `minSets:${m}:${count}` });
+                if (count < minSets) out.push({ row: -1, key: `minSets:${keyOf(m)}`, by: minSets - count });
             });
         }
 
@@ -168,7 +191,7 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
                 if (typeof set === 'function' && !set(row, s, nodeRows)) return;
                 if (typeof set !== 'function' && !membersBySet.has(s)) return;
                 const count = (membersBySet.get(s) || []).length;
-                if (count < minMembers) out.push({ row: -1, key: `minMembers:${s}:${count}` });
+                if (count < minMembers) out.push({ row: -1, key: `minMembers:${keyOf(s)}`, by: minMembers - count });
             });
         }
 
@@ -179,8 +202,20 @@ export function sets(options: SetsConstraintOptions = {}): Constraint {
         (ctx) => {
             const next = problems(ctx.schemaSpec, ctx.tables || {}, ctx.data, ctx.table);
             if (!next.length) return undefined;
-            const had = new Set(problems(ctx.schemaSpec, ctx.tables || {}, ctx.oldData, ctx.table).map((p) => p.key));
-            return next.some((p) => !had.has(p.key)) ? false : undefined;
+            // The old memberships beside the old nodes: a dissolved set still held its members.
+            const before = ctx.tablesBefore || ctx.tables || {};
+            const had = problems(ctx.schemaSpec, before, ctx.oldData, ctx.table);
+            // A node this commit adds starts with nothing, so a minimum is not broken by adding it.
+            const specM = ctx.schemaSpec ? membershipOf(ctx.schemaSpec, ctx.table) : null;
+            if (specM) {
+                const old = new Set((before[specM.nodes] || []).map((row) => row && row[specM.key]));
+                for (const row of (ctx.tables || {})[specM.nodes] || []) {
+                    if (!row || old.has(row[specM.key])) continue;
+                    const k = JSON.stringify(row[specM.key]);
+                    had.push({ row: -1, key: `minSets:${k}`, by: Infinity }, { row: -1, key: `minMembers:${k}`, by: Infinity });
+                }
+            }
+            return worse(next, had) ? false : undefined;
         },
         {
             type: 'sets',

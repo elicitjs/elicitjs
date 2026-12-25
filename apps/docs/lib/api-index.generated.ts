@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.8.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-22T21:57:24.211Z";
+export const API_GENERATED_AT = "2026-12-25T17:21:45.402Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,7 +31,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 65
+    "count": 67
   },
   {
     "namespace": "constraints",
@@ -41,7 +41,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "layout",
     "blurb": "Layouts arrange and space marks in pixel space after each edit, writing the settled boxes back to the data.",
-    "count": 13
+    "count": 14
   },
   {
     "namespace": "guides",
@@ -3063,6 +3063,80 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "edit",
     "group": "edit.sets",
+    "name": "difference",
+    "qualified": "edit.sets.difference",
+    "call": "edit.sets.difference(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "slot",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "group",
+    "qualified": "edit.sets.group",
+    "call": "edit.sets.group(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "slot",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
     "name": "intersect",
     "qualified": "edit.sets.intersect",
     "call": "edit.sets.intersect(options)",
@@ -4341,6 +4415,19 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "layered",
     "qualified": "layout.network.layered",
     "call": "layout.network.layered(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/network/layouts"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.network",
+    "name": "readable",
+    "qualified": "layout.network.readable",
+    "call": "layout.network.readable(options)",
     "own": [],
     "universal": [
       "table",

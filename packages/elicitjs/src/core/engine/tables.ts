@@ -197,13 +197,15 @@ export function createTables(
      * @param context
      *   the touched row and column(s); an edit also passes its scales and channels,
      *   which give a constraint's `domain` (else the schema's), and a removal what
-     *   becomes of the nodes inside (`edit.remove({ children })`)
+     *   becomes of the nodes inside (`edit.remove({ children })`). `before`: the rows
+     *   to judge against, when not the committed ones (a key rename reached this table);
+     *   `tablesBefore`: every table those rows sat beside
      * @returns the repaired rows, or null if rejected
      */
     const checkRows = (
         table: string,
         rows: Datum[],
-        context: { activeIndex?: number | null, field?: string, fields?: string[], scales?: ScaleMap, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]>, actor?: Actor } = {},
+        context: { activeIndex?: number | null, field?: string, fields?: string[], scales?: ScaleMap, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]>, before?: Datum[], tablesBefore?: Record<string, Datum[]>, actor?: Actor } = {},
         extra: Constraint[] = [],
     ): any[] | null => {
         const actor = context.actor || 'person';
@@ -237,7 +239,7 @@ export function createTables(
             // `fields` is every column, when the edit writes several.
             field: context.field,
             fields: context.fields,
-            tables: tablesView, table,
+            tables: tablesView, tablesBefore: context.tablesBefore || state.tables, table,
             schema: fieldsOf(schemaSpec, table),
             // The table as declared: with `schema`, the limit on a value (`valueDomain`).
             seedSchema: seedSchemaSpec ? fieldsOf(seedSchemaSpec, table) : undefined,
@@ -246,7 +248,7 @@ export function createTables(
             isContext: (d: Datum) => isContextRow(table, d),
         };
         let out = rows;
-        const before = state.tables[table] || [];
+        const before = context.before || state.tables[table] || [];
         for (const constraint of invariants) {
             const r = applyConstraint(constraint, out, before, cctx);
             if (r === false) return null;
@@ -342,7 +344,11 @@ export function createTables(
                     return null;
                 }
             }
-            const checked = checkRows(t, cascadedRows, { actor, preview, tables: plan.draft });
+            // The plan already took what sits inside a removed tree node.
+            const checked = checkRows(t, cascadedRows, {
+                actor, preview, tables: plan.draft, before: plan.renamed[t],
+                tablesBefore: { ...state.tables, ...plan.renamed }, children: 'keep',
+            });
             if (!checked) return null;
             if (options.afterCascade && !options.afterCascade(t, checked, plan.draft)) return null;
             plan.draft[t] = checked;

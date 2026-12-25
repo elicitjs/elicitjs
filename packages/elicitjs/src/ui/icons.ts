@@ -15,6 +15,7 @@ const registry: Map<string, string> = new Map(Object.entries({
     move: 'M8 2v12M2 8h12M6 4l2-2 2 2M6 12l2 2 2-2M4 6l-2 2 2 2M12 6l2 2-2 2',
     union: 'M4.5 3.5v5a3.5 3.5 0 0 0 7 0v-5',
     intersect: 'M4.5 12.5v-5a3.5 3.5 0 0 1 7 0v5',
+    difference: 'M5 3l6 10',
 }));
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -1,21 +1,29 @@
 // edit.sets.* — edits over a sets table (`sets: true`).
-//   assign     drag-drop replaces memberships with every container enclosing the pointer
-//   join       drag-drop adds every container enclosing the pointer (keeps existing)
-//   leave      drag-drop removes every container enclosing the pointer (or all if over none)
+//   assign     drag-drop replaces memberships with the containers enclosing the pointer
+//   join       drag-drop adds the containers enclosing the pointer (keeps existing)
+//   leave      drag-drop removes the containers enclosing the pointer (or all if over none)
 //   toggle     commit/step toggle (or batch add/remove) of one set for member(s)
 //   union      commit merge of two sets: moves members into target set and removes the other
 //   intersect  commit extract of A ∩ B into a newly minted set node + memberships
+//   difference commit extract of A \ B into a newly minted set node + memberships
+//   group      commit extract of the named node(s) into a newly minted set node + memberships
+//
+// A set inside another holds its members for both, so an edit records a member only
+// in the innermost sets: a second row for the outer one would count towards `maxSets`
+// and stay behind when the inner set moves out.
 
 import { makeEdit, mintDatum, acceptPick, acceptGesture, editOptions, COMMIT_GESTURES, DRAG_GESTURES } from './shared.ts';
 import { membershipOf, setsOf } from '../core/sets.ts';
 import { toBox } from '../plot/linkRouter.ts';
 import { insideOutline } from '../plot/linkDock.ts';
 import { fieldsOf, tableNamed } from '../core/schema.ts';
+import { linkProblems, refEdgesOf } from '../core/relations.ts';
+import { treeProblems } from '../core/hierarchy.ts';
 import { warn } from '../core/dev.ts';
 import type { SetsSpec } from '../core/sets.ts';
 import type {
-    Datum, Edit, EditContext, NodeBoxRule, Schema, SetsDropEditOptions, SetsIntersectEditOptions,
-    SetsLeaveEditOptions, SetsToggleEditOptions, SetsUnionEditOptions,
+    Datum, Edit, EditContext, NodeBoxRule, Schema, SchemaSpec, SetsDifferenceEditOptions, SetsDropEditOptions,
+    SetsGroupEditOptions, SetsIntersectEditOptions, SetsLeaveEditOptions, SetsToggleEditOptions, SetsUnionEditOptions,
 } from '../types.ts';
 
 /**
@@ -112,22 +120,25 @@ function makeSetsDrop(mode: 'assign' | 'join' | 'leave', options: any = {}): Edi
 
             const off: Set<number> = new Set(targets.flatMap((i: number) => [i, ...graph.descendantsOf(i)]));
             const under = containersAt(ctx.pointer, rows, c.nodeBox, c.setsContains, off);
-            const underKeys = under.map((idx) => rows[idx][specM.key]).filter((k) => k != null);
+            const keysOf = (list: number[]) => list.map((idx) => rows[idx] && rows[idx][specM.key]).filter((k) => k != null);
+            const receiving = graph.innermost(under);
 
             let next = ctx.data;
             let changed = false;
             for (const i of targets) {
                 const memberId = rows[i][specM.key];
-                const curKeys = graph.setsOf(i).map((idx) => rows[idx] && rows[idx][specM.key]).filter((k) => k != null);
-                let desired: any[];
+                const cur = graph.setsOf(i);
+                const curKeys = keysOf(cur);
+                let desired: unknown[];
                 if (mode === 'assign') {
-                    desired = underKeys;
+                    desired = keysOf(receiving);
                 } else if (mode === 'join') {
-                    desired = [...new Set([...curKeys, ...underKeys])];
+                    const has = new Set(graph.ancestorsOf(i));
+                    desired = [...curKeys, ...keysOf(receiving.filter((s) => !has.has(s)))];
                 } else {
-                    desired = underKeys.length
-                        ? curKeys.filter((k) => !underKeys.includes(k))
-                        : [];
+                    // Out of a set is out of the sets inside it too.
+                    const left = new Set(under.flatMap((s) => [s, ...graph.descendantsOf(s)]));
+                    desired = under.length ? keysOf(cur.filter((s) => !left.has(s))) : [];
                 }
                 const same = desired.length === curKeys.length && desired.every((k) => curKeys.includes(k));
                 if (same) continue;
@@ -268,6 +279,8 @@ export function toggle(options: SetsToggleEditOptions = {}): Edit {
                 if (memberId == null) continue;
                 const curKeys = graph.setsOf(mIdx).map((idx) => nodeRows[idx] && nodeRows[idx][specM.key]).filter((k) => k != null);
                 const has = curKeys.includes(setKey);
+                // In it already, through a set inside it: another row would say nothing new.
+                if (!has && graph.ancestorsOf(mIdx).includes(setIdx)) continue;
                 let desired = curKeys;
                 if (action === 'add' && !has) desired = [...curKeys, setKey];
                 else if (action === 'remove' && has) desired = curKeys.filter((k) => k !== setKey);
@@ -301,8 +314,41 @@ function membershipNamed(c: any, type: string, named: any): SetsSpec | null {
 }
 
 /**
+ * Every other table with rows that name node `from`, with those rows naming `to`
+ * in its place. A links table drops a row the change makes a self-loop, a
+ * repeat, a second parent or a cycle, where the table forbids one.
+ * @param nodeRows the node rows after the change
+ */
+function repointed(
+    c: { schemaSpec: SchemaSpec, tables: Record<string, Datum[]> },
+    specM: SetsSpec, nodeRows: Datum[], from: unknown, to: unknown,
+): Record<string, Datum[]> {
+    const out: Record<string, Datum[]> = {};
+    for (const edge of refEdgesOf(c.schemaSpec)) {
+        if (edge.table === specM.table || edge.target.table !== specM.nodes || edge.target.field !== specM.key) continue;
+        const rows = out[edge.table] || (edge.table === specM.nodes ? nodeRows : c.tables[edge.table]) || [];
+        if (rows.some((r: Datum) => r && r[edge.field] === from)) {
+            out[edge.table] = rows.map((r: Datum) => (r && r[edge.field] === from ? { ...r, [edge.field]: to } : r));
+        }
+    }
+    for (const [name, rows] of Object.entries(out)) {
+        if (name === specM.nodes) continue;
+        const kept = new Set(c.tables[name]);
+        // The rows left alone come first, so a clash is named on the changed one.
+        const moved = rows.filter((r) => !kept.has(r));
+        const ordered = [...rows.filter((r) => kept.has(r)), ...moved];
+        const view = { ...c.tables, [specM.nodes]: nodeRows, [name]: ordered };
+        const bad = new Set([...linkProblems(c.schemaSpec, view, name), ...treeProblems(c.schemaSpec, view, name)]
+            .map((p) => ordered[p.row]).filter((r) => !kept.has(r)));
+        if (bad.size) out[name] = rows.filter((r) => !bad.has(r));
+    }
+    return out;
+}
+
+/**
  * union — merge another set into the targeted set: every member of the other set
- * joins this set (deduplicated) and the other set node is removed in one commit.
+ * joins this set (deduplicated), links to the other set move to this one, and the
+ * other set node is removed, in one commit.
  *
  * Event payload: `{ with: otherSetKey | undefined, withIndex?: number }`
  */
@@ -311,7 +357,7 @@ export function union(options: SetsUnionEditOptions = {}): Edit {
         acceptPick(editOptions(options, 'sets.union'), 'sets.union', ['direct'], 'it merges another set into the named set', true),
         'sets.union', COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
     );
-    return makeEdit({
+    const merge = makeEdit({
         ...rest,
         type: 'sets.union',
         gesture: 'commit',
@@ -362,7 +408,123 @@ export function union(options: SetsUnionEditOptions = {}): Edit {
                 nextMem.push(s === r[specM.set] && m === r[specM.member] ? r : { ...r, [specM.set]: s, [specM.member]: m });
             }
             const nextNodes = nodeRows.filter((_: any, i: number) => i !== otherIdx);
-            return { rows: nextNodes, tables: { [specM.table]: nextMem } };
+            // A moved member that a set inside this one holds is in it already.
+            const kept = new Set(memRows);
+            const graph = setsOf(c.schemaSpec, { ...c.tables, [specM.nodes]: nextNodes, [specM.table]: nextMem }, specM.table);
+            const told = nextMem.filter((r) => {
+                if (kept.has(r)) return true;
+                const s = graph.indexOf(r[specM.set]);
+                return !graph.setsOf(graph.indexOf(r[specM.member])).some((k) => k !== s && graph.ancestorsOf(k).includes(s));
+            });
+            const { [specM.nodes]: relinked, ...others } = repointed(c, specM, nextNodes, dropKey, keepKey);
+            return { rows: relinked || nextNodes, tables: { [specM.table]: told, ...others } };
+        },
+    });
+    // What sat inside the merged set moves to this one, so nothing goes with it.
+    return { ...merge, children: 'keep' };
+}
+
+/**
+ * A new set node that holds `picked`, as an edit's result: the node, placed at the
+ * middle of its members unless `values` say where, and a membership row for each.
+ */
+function mintSet(
+    ctx: { pointer?: unknown },
+    c: { schemaSpec: SchemaSpec, tables: Record<string, Datum[]> },
+    specM: SetsSpec, picked: number[], values: Record<string, unknown>,
+) {
+    const nodeRows = c.tables[specM.nodes] || [];
+    // Seed the new set node near the centroid of its members (in data coords if x/y exist).
+    const seed = { ...values };
+    const nodeSchema = fieldsOf(c.schemaSpec, specM.nodes);
+    for (const coord of ['x', 'y']) {
+        if (seed[coord] === undefined && nodeSchema[coord] && nodeSchema[coord].type === 'quantitative') {
+            const vals = picked.map((idx) => nodeRows[idx] && nodeRows[idx][coord]).filter((v) => typeof v === 'number');
+            if (vals.length) seed[coord] = vals.reduce((a, b) => a + b, 0) / vals.length;
+        }
+    }
+    const newNode = mintDatum({
+        data: nodeRows, schema: nodeSchema, channels: [], pointer: ctx.pointer,
+    } as any, { seed: Object.keys(seed).length ? seed : { [specM.key]: undefined }, label: 'Set' });
+    if (!newNode || newNode[specM.key] == null) return undefined;
+
+    const newKey = newNode[specM.key];
+    const memRows = c.tables[specM.table] || [];
+    const memSchema = fieldsOf(c.schemaSpec, specM.table);
+    const addedMem = [];
+    for (const mIdx of picked) {
+        const mKey = nodeRows[mIdx] && nodeRows[mIdx][specM.key];
+        if (mKey == null) continue;
+        const row = mintDatum({
+            data: memRows, schema: memSchema, channels: [], pointer: ctx.pointer,
+        } as any, { seed: { [specM.set]: newKey, [specM.member]: mKey } });
+        if (row) addedMem.push(row);
+    }
+    if (!addedMem.length) return undefined;
+    return {
+        rows: [...nodeRows, newNode],
+        tables: { [specM.table]: [...memRows, ...addedMem] },
+    };
+}
+
+/**
+ * The factory behind `intersect` and `difference`: mint a set node that holds the
+ * items of this one that `take` keeps, told whether the other set holds each. A set
+ * inside this one goes in whole when every item in it is kept. No members, no set.
+ */
+function makeSetsExtract(
+    type: 'sets.intersect' | 'sets.difference',
+    why: string,
+    take: (shared: boolean) => boolean,
+    options: SetsIntersectEditOptions,
+): Edit {
+    const { defaults = {}, table: setsTable = 'sets', ...rest } = acceptGesture(
+        acceptPick(editOptions(options, type), type, ['direct'], why, true),
+        type, COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
+    );
+    return makeEdit({
+        ...rest,
+        type,
+        gesture: 'commit',
+        pick: 'direct',
+        describeParameters: (ctx: any) => {
+            const found = setKeysFor(ctx, setsTable, ctx.index);
+            return found
+                ? [{ name: 'with', channel: null, field: found.specM.set, type: 'categorical', domain: found.keys, required: true }]
+                : [];
+        },
+        apply: (ctx: EditContext) => {
+            const c = ctx as any;
+            const specM = membershipNamed(c, type, setsTable);
+            if (!specM || ctx.index == null) return undefined;
+            const nodeRows = (c.tables || {})[specM.nodes] || [];
+            if (ctx.index < 0 || ctx.index >= nodeRows.length) return undefined;
+            const ev = ctx.event || {};
+            const val = ctx.value;
+            const payload = val && typeof val === 'object' ? val : ev;
+            const otherKeyArg = typeof val === 'string' || typeof val === 'number' ? val : payload.with;
+            const otherIdx = resolveNodeIndex(nodeRows, specM, otherKeyArg, payload.withIndex);
+            if (otherIdx < 0 || otherIdx === ctx.index) {
+                if (otherIdx < 0 && !ctx.preview) {
+                    warn(
+                        'invalid-value', `${type}:with:${String(otherKeyArg ?? payload.withIndex)}`,
+                        `edit.${type}() needs another set via { with } (key) or { withIndex }, ` +
+                        `got ${JSON.stringify(val !== undefined ? val : { with: payload.with, withIndex: payload.withIndex })}. Nothing was extracted.`
+                    );
+                }
+                return undefined;
+            }
+
+            const graph = setsOf(c.schemaSpec, c.tables, specM.table);
+            // Compared by what they hold through the sets inside them, or a set and one
+            // inside it would seem to share nothing.
+            const theirs = new Set(graph.itemsOf(otherIdx));
+            if (!graph.itemsOf(ctx.index).some((i) => theirs.has(i))) return undefined;
+            const keeps = (i: number) => (graph.hasMembers(i) ? graph.itemsOf(i) : [i]).every((d) => take(theirs.has(d)));
+            const picked = graph.outermost(graph.descendantsOf(ctx.index).filter((i) => i !== otherIdx && keeps(i)));
+            if (!picked.length) return undefined;
+
+            return mintSet(ctx, c, specM, picked, { ...defaults, ...(payload.defaults || {}) });
         },
     });
 }
@@ -375,80 +537,60 @@ export function union(options: SetsUnionEditOptions = {}): Edit {
  * Event payload: `{ with: otherSetKey | undefined, withIndex?: number, defaults?: Record<string, any> }`
  */
 export function intersect(options: SetsIntersectEditOptions = {}): Edit {
+    return makeSetsExtract('sets.intersect', 'it extracts the intersection of two sets',
+        (shared) => shared, options);
+}
+
+/**
+ * difference — extract the members of this set that are not in another set into
+ * a newly minted set node, in one commit. Both sets stay as they are. Returns
+ * no-op if the two share no members (nothing to leave out) or the other set
+ * holds them all.
+ *
+ * Event payload: as `intersect`.
+ */
+export function difference(options: SetsDifferenceEditOptions = {}): Edit {
+    return makeSetsExtract('sets.difference', 'it extracts what one set holds and another does not',
+        (shared) => !shared, options);
+}
+
+/**
+ * group — put the named node(s) in a newly minted set node, in one commit. Each
+ * keeps the sets it is in. A node inside another named one goes in with it.
+ *
+ * Event payload: `{ members?: number[], defaults?: Record<string, any> }`; without
+ * `members`, the node the edit runs on.
+ */
+export function group(options: SetsGroupEditOptions = {}): Edit {
     const { defaults = {}, table: setsTable = 'sets', ...rest } = acceptGesture(
-        acceptPick(editOptions(options, 'sets.intersect'), 'sets.intersect', ['direct'], 'it extracts the intersection of two sets', true),
-        'sets.intersect', COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
+        acceptPick(editOptions(options, 'sets.group'), 'sets.group', ['direct'], 'it puts the named node(s) in a new set', true),
+        'sets.group', COMMIT_GESTURES, 'it expects a commit payload naming { members }'
     );
     return makeEdit({
         ...rest,
-        type: 'sets.intersect',
+        type: 'sets.group',
         gesture: 'commit',
         pick: 'direct',
-        describeParameters: (ctx: any) => {
-            const found = setKeysFor(ctx, setsTable, ctx.index);
-            return found
-                ? [{ name: 'with', channel: null, field: found.specM.set, type: 'categorical', domain: found.keys, required: true }]
-                : [];
-        },
         apply: (ctx: EditContext) => {
             const c = ctx as any;
-            const specM = membershipNamed(c, 'sets.intersect', setsTable);
-            if (!specM || ctx.index == null) return undefined;
+            const specM = membershipNamed(c, 'sets.group', setsTable);
+            if (!specM) return undefined;
             const nodeRows = (c.tables || {})[specM.nodes] || [];
-            if (ctx.index < 0 || ctx.index >= nodeRows.length) return undefined;
-            const ev = ctx.event || {};
-            const val = ctx.value;
-            const payload = val && typeof val === 'object' ? val : ev;
-            const otherKeyArg = typeof val === 'string' || typeof val === 'number' ? val : payload.with;
-            const otherIdx = resolveNodeIndex(nodeRows, specM, otherKeyArg, payload.withIndex);
-            if (otherIdx < 0 || otherIdx === ctx.index) {
-                if (otherIdx < 0 && !ctx.preview) {
-                    warn(
-                        'invalid-value', `sets.intersect:with:${String(otherKeyArg ?? payload.withIndex)}`,
-                        'edit.sets.intersect() needs another set via { with } (key) or { withIndex }, ' +
-                        `got ${JSON.stringify(val !== undefined ? val : { with: payload.with, withIndex: payload.withIndex })}. Nothing was extracted.`
-                    );
-                }
-                return undefined;
+            const payload = ctx.value && typeof ctx.value === 'object' ? ctx.value : (ctx.event || {});
+            const named: unknown[] = Array.isArray(payload.members) && payload.members.length
+                ? payload.members
+                : (ctx.index != null ? [ctx.index] : []);
+            const members = [...new Set(named)].filter((i): i is number =>
+                typeof i === 'number' && !!nodeRows[i] && nodeRows[i][specM.key] != null);
+            if (members.length < named.length && !ctx.preview) {
+                warn(
+                    'invalid-value', `sets.group:members:${JSON.stringify(named)}`,
+                    `edit.sets.group() takes { members } as row indices of "${specM.nodes}", each once, got ${JSON.stringify(named)}. Leaving out the others.`
+                );
             }
-
+            if (!members.length) return undefined;
             const graph = setsOf(c.schemaSpec, c.tables, specM.table);
-            const mA = graph.membersOf(ctx.index);
-            const mB = new Set(graph.membersOf(otherIdx));
-            const shared = mA.filter((idx) => mB.has(idx));
-            if (!shared.length) return undefined;
-
-            // Seed new set node near the centroid of shared members (in data coords if x/y exist).
-            const seed = { ...defaults, ...(payload.defaults || {}) };
-            const nodeSchema = fieldsOf(c.schemaSpec, specM.nodes);
-            for (const coord of ['x', 'y']) {
-                if (seed[coord] === undefined && nodeSchema[coord] && nodeSchema[coord].type === 'quantitative') {
-                    const vals = shared.map((idx) => nodeRows[idx] && nodeRows[idx][coord]).filter((v) => typeof v === 'number');
-                    if (vals.length) seed[coord] = vals.reduce((a, b) => a + b, 0) / vals.length;
-                }
-            }
-            const newNode = mintDatum({
-                data: nodeRows, schema: nodeSchema, channels: [], pointer: ctx.pointer,
-            } as any, { seed: Object.keys(seed).length ? seed : { [specM.key]: undefined }, label: 'Set' });
-            if (!newNode || newNode[specM.key] == null) return undefined;
-
-            const newKey = newNode[specM.key];
-            const memRows = (c.tables || {})[specM.table] || [];
-            const memSchema = fieldsOf(c.schemaSpec, specM.table);
-            const addedMem = [];
-            for (const mIdx of shared) {
-                const mKey = nodeRows[mIdx] && nodeRows[mIdx][specM.key];
-                if (mKey == null) continue;
-                const row = mintDatum({
-                    data: memRows, schema: memSchema, channels: [], pointer: ctx.pointer,
-                } as any, { seed: { [specM.set]: newKey, [specM.member]: mKey } });
-                if (row) addedMem.push(row);
-            }
-            if (!addedMem.length) return undefined;
-            return {
-                rows: [...nodeRows, newNode],
-                tables: { [specM.table]: [...memRows, ...addedMem] },
-            };
+            return mintSet(ctx, c, specM, graph.outermost(members), { ...defaults, ...(payload.defaults || {}) });
         },
     });
 }

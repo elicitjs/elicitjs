@@ -241,11 +241,11 @@ export const api: ApiEntry[] = [
     json: ['constraints.custom'],
     summary: (
       <>
-        Defines your own constraint, as <code className="inline">edit.custom</code> and <code className="inline">guides.custom</code> define an edit and a guide. Every constraint is a descriptor, <code className="inline">{'{ type, field?, options, apply }'}</code>. Without <code className="inline">field</code>, the rule reads the column the edit writes. <code className="inline">apply</code> takes a context of rows and domains and returns one of the shapes below.
+        Defines your own constraint, as <code className="inline">edit.custom</code> and <code className="inline">guides.custom</code> define an edit and a guide. Every constraint is a descriptor, <code className="inline">{'{ type, field?, options, apply }'}</code>. Without <code className="inline">field</code>, the rule reads the column the edit writes. <code className="inline">apply</code> takes a context of rows and domains and returns one of the shapes below. <code className="inline">tables</code> holds the dataset&rsquo;s tables, including the rows that the same change writes to other tables. <code className="inline">tablesBefore</code> holds the tables as they were before the change.
       </>
     ),
     signatures: [
-      "constraints.custom(({ data, oldData, activeIndex, active, field, fields, value, domain, table, tables }) => result, meta?) → Constraint",
+      "constraints.custom(({ data, oldData, activeIndex, active, field, fields, value, domain, table, tables, tablesBefore }) => result, meta?) → Constraint",
     ],
     options: [
       {

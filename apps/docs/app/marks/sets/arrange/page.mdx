@@ -23,10 +23,13 @@ A fitted container covers the bounding box of the set&rsquo;s members. When an i
 
 `layout.sets.arrange({ gap, margin })` runs on the seed data and after every commit that changes memberships or moves an item:
 
-- Each item moves toward the centre of its sets, and items that belong to exactly the same sets move together.
+- Items that share sets move toward each other.
 - Overlapping items move apart until `gap` px separates them.
 - Each item that does not belong to a set moves out of the set&rsquo;s rectangle or circle, to `margin` px past the edge.
+- Two sets that share no member move apart until `margin` px separates the containers.
 - A drag of a set container moves the set&rsquo;s members by the same distance, and the layout leaves the moved members where the drag put them.
+
+The layout moves an item only when the move clears an overlap or makes the sets clearly smaller. A drawing with no overlap to clear keeps its positions, so an edit moves the items near the change and leaves the rest. In a crowded plot, some overlaps can remain.
 
 With `place: "new"`, the layout moves only rows that arrive without an `x` or `y` value. Every row that has a position stays where it is.
 

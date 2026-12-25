@@ -286,7 +286,8 @@ function boundsOf(m: Marker, id: number, dir: { x: number, y: number }): RouteBo
  * over the whole table. Directed: each link bows to the same side of its own
  * direction, so a reciprocal pair lands on opposite sides. Undirected: the group
  * fans symmetrically about one shared direction, whichever way each row runs. A
- * lone link stays straight.
+ * lone link stays straight. Ends in two tables (`sameTable` false) never swap: 1→2
+ * and 2→1 join four different nodes there.
  * @returns one signed bow per row, aligned by index
  */
 function separationBows(
@@ -295,6 +296,7 @@ function separationBows(
     targetField: string,
     directed: boolean | undefined,
     spread: number,
+    sameTable: boolean,
 ): number[] {
     const pairs: Map<string, number[]> = new Map();
     const seen: Map<string, number> = new Map();
@@ -302,7 +304,7 @@ function separationBows(
     const pairKey = (d: Datum) => {
         const a = String(d[sourceField]);
         const b = String(d[targetField]);
-        return a < b ? `${a}\0${b}` : `${b}\0${a}`;
+        return !sameTable || a < b ? `${a}\0${b}` : `${b}\0${a}`;
     };
 
     rows.forEach((d, i) => {
@@ -327,7 +329,7 @@ function separationBows(
                 // Symmetric fan: …, -1.5, -0.5, +0.5, +1.5, … times the spread.
                 // A bow is to one side of the row's own direction, so a row that
                 // runs the other way flips it to keep its place in the fan.
-                const reversed = String(d[sourceField]) > String(d[targetField]);
+                const reversed = sameTable && String(d[sourceField]) > String(d[targetField]);
                 bows[i] = (reversed ? -1 : 1) * spread * ((2 * k - (members.length - 1)) / 2);
             }
         });
@@ -497,7 +499,7 @@ export function link(options: any = {}): Mark {
             const directed = isDirected(spec, (context as MarkBuildContext).table);
             // `curvature: 'auto'` bows per row; a number applies to every link.
             const autoBows = curvature === 'auto'
-                ? separationBows(currentData, join.sourceField, join.targetField, directed, spread)
+                ? separationBows(currentData, join.sourceField, join.targetField, directed, spread, join.sameTable)
                 : null;
             const loopRank = join.sameTable ? loopRanks(currentData, join.sourceField, join.targetField) : currentData.map(() => -1);
 

@@ -35,10 +35,13 @@ import type {
   SetsLeaveEditOptions,
   SetsToggleEditOptions,
   SetsUnionEditOptions,
+  SetsDifferenceEditOptions,
+  SetsGroupEditOptions,
   SetsIntersectEditOptions,
   SetsUiOptions,
   ForceLayoutOptions,
   LayeredLayoutOptions,
+  ReadableLayoutOptions,
   TidyLayoutOptions,
   TreeLayoutOptions,
   CountOptions,
@@ -437,6 +440,8 @@ export declare const edit: {
     toggle(options?: SetsToggleEditOptions): Edit;
     union(options?: SetsUnionEditOptions): Edit;
     intersect(options?: SetsIntersectEditOptions): Edit;
+    difference(options?: SetsDifferenceEditOptions): Edit;
+    group(options?: SetsGroupEditOptions): Edit;
   };
   /** Map edits: the universal edits with `lon`/`lat` (or a box's
    *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's
@@ -495,6 +500,8 @@ export declare const layout: {
   network: {
     /** Ranks for flowcharts and causal maps: links run one way, crossings cut. */
     layered(options?: LayeredLayoutOptions): LayoutSpec;
+    /** A drawing found by search, whose links cross and turn least. Slower than `layered`. */
+    readable(options?: ReadableLayoutOptions): LayoutSpec;
     /** A tidy tree for trees and mind maps, or rings with `direction: 'radial'`. */
     tree(options?: TreeLayoutOptions): LayoutSpec;
     /** A spread for concept maps: linked nodes `length` px apart (stress majorization). */
@@ -587,7 +594,7 @@ export declare const ui: {
   handles(options?: HandlesOptions): UiPart;
   /** The preset for a node-link chart: port icons, link icons, a menu, resize grips. */
   network(options?: NetworkOptions): UiPart;
-  /** The preset for a sets chart: item membership chips, set Union/Intersect/Dissolve controls, and multi-select batch bar. */
+  /** The preset for a sets chart: item membership chips, set Union/Intersect/Difference/Dissolve controls, and multi-select batch bar. */
   sets(options?: SetsUiOptions): UiPart;
 };
 

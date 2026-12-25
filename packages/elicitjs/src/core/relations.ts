@@ -4,6 +4,7 @@
 // key-rename cascades, ref validation, and onDelete cascade/restrict/setNull).
 
 import { isRefType, linksIn, refTargetOf } from './schema.ts';
+import { insideOf, nestingOf } from './hierarchy.ts';
 import type {
     DatasetStructure, Datum, OnDeletePolicy, RefSummary, SchemaSpec,
 } from '../types.ts';
@@ -46,7 +47,13 @@ export type IntegrityRejection =
 
 export type IntegrityPlan =
     | IntegrityRejection
-    | { ok: true; draft: Record<string, Datum[]>; cascadedTables: string[] };
+    | {
+        ok: true;
+        draft: Record<string, Datum[]>;
+        cascadedTables: string[];
+        /** the committed rows of each table a key rename changed or reached, with the new keys: what the rules compare the draft with */
+        renamed: Record<string, Datum[]>;
+    };
 
 const VALID_ON_DELETE: ReadonlySet<string> = new Set(['cascade', 'restrict', 'setNull']);
 
@@ -255,7 +262,8 @@ export function linkProblems(spec: SchemaSpec, tables: Record<string, Datum[]>, 
         }
         if (!multi) {
             const sa = stableVal(a), sb = stableVal(b);
-            const pk = !directed && sb < sa ? `dup:${sb}\0${sa}` : `dup:${sa}\0${sb}`;
+            // Ends in two tables have an order even when undirected: the same key names two rows.
+            const pk = !directed && sameTable && sb < sa ? `dup:${sb}\0${sa}` : `dup:${sa}\0${sb}`;
             const n = (pairCounts.get(pk) || 0) + 1;
             pairCounts.set(pk, n);
             if (n > 1) {
@@ -356,35 +364,48 @@ export function planIntegrity(
     }
 
     const renamedFromByTable: Map<string, Set<unknown>> = new Map();
+    const renamed: Record<string, Datum[]> = {};
     if (renames.length && edges.length) {
         for (const r of renames) {
             let set = renamedFromByTable.get(r.table);
             if (!set) renamedFromByTable.set(r.table, (set = new Set()));
             set.add(r.from);
         }
+        for (const { table, field, from, to } of renames) {
+            renamed[table] = (renamed[table] || committed[table] || [])
+                .map((row) => (row && row[field] === from ? { ...row, [field]: to } : row));
+        }
         for (const edge of edges) {
             const matching = renames.filter((r) => r.table === edge.target.table && r.field === edge.target.field);
             if (!matching.length) continue;
             const map = new Map(matching.map((r) => [r.from, r.to]));
+            const rekey = (rows: Datum[]) => {
+                let touched = false;
+                const next = rows.map((row) => {
+                    if (!row) return row;
+                    const v = row[edge.field];
+                    if (!map.has(v)) return row;
+                    touched = true;
+                    return { ...row, [edge.field]: map.get(v) };
+                });
+                return touched ? next : rows;
+            };
             const rows = draft[edge.table] || [];
-            let touched = false;
-            const next = rows.map((row) => {
-                if (!row) return row;
-                const v = row[edge.field];
-                if (!map.has(v)) return row;
-                touched = true;
-                return { ...row, [edge.field]: map.get(v) };
-            });
-            if (touched) {
+            const next = rekey(rows);
+            if (next !== rows) {
                 draft[edge.table] = next;
                 cascaded.add(edge.table);
             }
+            renamed[edge.table] = rekey(renamed[edge.table] || committed[edge.table] || []);
         }
     }
 
-    // 3. Validate newly written non-null `ref` cells on directly modified tables.
+    // 3. Validate newly written non-null `ref` cells on directly modified tables. A row
+    // the proposal left alone names a key this commit removes: step 4 decides that one.
     for (const t of changed) {
-        const added = hasNewProblem(refProblems(spec, committed, t), refProblems(spec, draft, t));
+        const kept = new Set(committed[t] || []);
+        const written = refProblems(spec, draft, t).filter((p) => !kept.has(draft[t][p.row]));
+        const added = hasNewProblem(refProblems(spec, committed, t), written);
         if (added) {
             return {
                 ok: false,
@@ -404,16 +425,18 @@ export function planIntegrity(
         const removedValues = (tableName: string, colName: string): Set<unknown> => {
             const before = keyIndexOf(committed[tableName], colName);
             const after = keyIndexOf(draft[tableName], colName);
-            const renamed = renamedFromByTable.get(tableName);
+            const rekeyed = renamedFromByTable.get(tableName);
             const gone: Set<unknown> = new Set();
             for (const k of before.keys()) {
-                if (!after.has(k) && !(renamed && renamed.has(k))) gone.add(k);
+                if (!after.has(k) && !(rekeyed && rekeyed.has(k))) gone.add(k);
             }
             return gone;
         };
 
-        for (let pass = 0; pass <= edges.length; pass++) {
-            let passChanged = false;
+        const nesting = nestingOf(spec);
+        // Every pass that changes something drops a row or clears a cell, so it ends.
+        for (let passChanged = true; passChanged;) {
+            passChanged = false;
             for (const edge of edges) {
                 const gone = removedValues(edge.target.table, edge.target.field);
                 if (!gone.size) continue;
@@ -451,16 +474,22 @@ export function planIntegrity(
                 }
 
                 // 'cascade' (default)
-                const kept = rows.filter((row) => !row || row[edge.field] == null || !gone.has(row[edge.field]));
+                let kept = rows.filter((row) => !row || row[edge.field] == null || !gone.has(row[edge.field]));
                 if (kept.length !== rows.length) {
+                    // A tree node takes every row inside it, so their links go too.
+                    if (nesting && nesting.nodes === edge.table) {
+                        const stay = new Set(kept);
+                        const dropped = rows.filter((row) => !stay.has(row)).map((row) => row[nesting.key]);
+                        const inside = insideOf(spec, committed, dropped);
+                        if (inside.size) kept = kept.filter((row) => !row || !inside.has(row[nesting.key]));
+                    }
                     draft[edge.table] = kept;
                     cascaded.add(edge.table);
                     passChanged = true;
                 }
             }
-            if (!passChanged) break;
         }
     }
 
-    return { ok: true, draft, cascadedTables: [...cascaded] };
+    return { ok: true, draft, cascadedTables: [...cascaded], renamed };
 }

@@ -1,6 +1,7 @@
 import { rawChannel } from '../../plot/mark.ts';
 import { portRule } from '../../plot/port.ts';
 import { boxBounds } from '../../plot/linkRouter.ts';
+import { linkSides } from '../../plot/linkEnds.ts';
 import { linksIn, soleLinks, linksProblem } from '../schema.ts';
 import { keyIndexOf } from '../relations.ts';
 import { treeOf, nestingOf } from '../hierarchy.ts';
@@ -673,132 +674,186 @@ export function createNodes(
         }));
     };
 
+    const missing = (v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isNaN(v));
+
+    /** One table a bipartite layout places: its rows, marks and position columns. */
+    type Side = {
+        table: string;
+        hosts: Feature[];
+        x: ReturnType<typeof layoutIO>[number] | null;
+        y: ReturnType<typeof layoutIO>[number] | null;
+        /** where its rows start in the combined list */
+        offset: number;
+    };
+    const sideOf = (table: string, offset: number): Side => {
+        const hosts = cachedHostsFor(table);
+        const io = layoutIO(chart.baseScales || chart.scales, hosts);
+        const at = (channel: 'x' | 'y') => io.find((c) => !c.extent && c.channel === channel) || null;
+        return { table, hosts, x: at('x'), y: at('y'), offset };
+    };
+    const lacksPlace = (side: Side, row: Datum) =>
+        (!!side.x && missing(row[side.x.field])) || (!!side.y && missing(row[side.y.field]));
+    /** The row, mid-plot in each column it has no position in, so its mark can size it. */
+    const started = (side: Side, row: Datum): Datum => {
+        if (!row || !lacksPlace(side, row)) return row;
+        const out = { ...row };
+        if (side.x && missing(row[side.x.field])) out[side.x.field] = side.x.invert(chart.innerWidth / 2);
+        if (side.y && missing(row[side.y.field])) out[side.y.field] = side.y.invert(chart.innerHeight / 2);
+        return out;
+    };
+
     /**
-     * Settle a bipartite network layout (`source.table !== target.table`): combine
-     * both node tables' boxes into one shared pixel pass, run `placeNetwork`, and
-     * write each side back through its own table's `x`/`y` channels.
+     * The rows of the bipartite layouts' tables with no position yet, per table.
+     * Read before the table's own layouts run: those may give a nested row a spot.
      */
-    const settleBipartite = (onlyTable: string | null = null): boolean => {
-        if (!bipartiteLayouts.length || chart.stroking) return false;
-        let moved = false;
+    const bipartiteUnplaced = (): Map<string, Set<number>> => {
+        const out: Map<string, Set<number>> = new Map();
+        if (chart.stroking) return out;
+        for (const { links } of bipartiteLayouts) {
+            for (const table of [links.sourceEnd.table, links.targetEnd.table]) {
+                if (out.has(table)) continue;
+                const side = sideOf(table, 0);
+                const rows = chart.tables[table] || [];
+                out.set(table, new Set(rows.flatMap((row, i) => (row && lacksPlace(side, row) ? [i] : []))));
+            }
+        }
+        return out;
+    };
+
+    /**
+     * Settle the bipartite network layouts (ends in two tables): both tables' boxes
+     * go through one `placeNetwork` pass, and each row is written back through its
+     * own table's x and y. As in the GRAPH pass of core/fit.ts, `where` picks the
+     * rows; without it, a table drawn as containers takes its top-level rows, each
+     * moved with what it holds.
+     * @param unplaced what `bipartiteUnplaced` read before the tables settled
+     * @returns the tables whose rows moved
+     */
+    const settleBipartite = (unplaced: Map<string, Set<number>>, onlyTable: string | null = null): Set<string> => {
+        const moved: Set<string> = new Set();
+        if (!bipartiteLayouts.length || chart.stroking) return moved;
         const s0 = chart.baseScales || chart.scales;
-        const missingVal = (v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isNaN(v));
         for (const { layout: l, links } of bipartiteLayouts) {
             const sTable = links.sourceEnd.table;
             const tTable = links.targetEnd.table;
             if (onlyTable && onlyTable !== sTable && onlyTable !== tTable && onlyTable !== links.table) continue;
             if (!links.sourceEnd.key || !links.targetEnd.key || !links.source || !links.target) continue;
-            const sRows = chart.tables[sTable] || [];
-            const tRows = chart.tables[tTable] || [];
-            const sHosts = cachedHostsFor(sTable);
-            const tHosts = cachedHostsFor(tTable);
-            if (!sHosts.length && !tHosts.length) continue;
+            const rowsOf = (table: string) => chart.tables[table] || [];
+            const source = sideOf(sTable, 0);
+            // Two key columns of one table are still one set of rows.
+            const target = tTable === sTable ? source : sideOf(tTable, rowsOf(sTable).length);
+            const sides = target === source ? [source] : [source, target];
+            if (!sides.some((s) => s.hosts.length)) continue;
 
-            const sIo = layoutIO(s0, sHosts);
-            const tIo = layoutIO(s0, tHosts);
-            const posCols = (io: ReturnType<typeof layoutIO>) => ({
-                x: io.find((c) => !c.extent && c.channel === 'x') || null,
-                y: io.find((c) => !c.extent && c.channel === 'y') || null,
-            });
-            const sPos = posCols(sIo);
-            const tPos = posCols(tIo);
-
-            const boxOf = (hosts: Feature[], row: Datum, i: number, rows: Datum[]) => {
-                for (const h of hosts) {
-                    const b = boxBounds(h.nodeBox(row, i, rows, s0, chart.innerWidth, chart.innerHeight));
+            const where = l.options && typeof l.options.where === 'function' ? l.options.where : null;
+            const treeIn = (side: Side) => (contained && side.table === hierarchyNodes ? treeOf(schemaSpec, chart.tables) : null);
+            const takesPart = (side: Side, i: number) => {
+                const rows = rowsOf(side.table);
+                if (!rows[i]) return false;
+                if (where) return !!where(rows[i], i, rows);
+                const tree = treeIn(side);
+                return !tree || tree.parentOf(i) === null;
+            };
+            const boxIn = (side: Side, i: number, rows: Datum[]) => {
+                for (const h of side.hosts) {
+                    const b = boxBounds(h.nodeBox(rows[i], i, rows, s0, chart.innerWidth, chart.innerHeight));
                     if (finiteBox(b)) return { cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh };
                 }
                 return null;
             };
 
-            const sLen = sRows.length;
-            const combinedBoxes: Array<{ cx: number; cy: number; hw: number; hh: number } | null> = [];
-            const unplacedSet: Set<number> = new Set();
-            const lockedSet: Set<number> = new Set();
-            const heldSet: Set<number> = new Set();
-            const sLocked = isLockedIn(sTable);
-            const tLocked = isLockedIn(tTable);
-            const hasPos = (row: Datum, pos: { x: { field: string } | null; y: { field: string } | null }) =>
-                (!pos.x || !missingVal(row[pos.x.field])) && (!pos.y || !missingVal(row[pos.y.field]));
-
-            for (let i = 0; i < sLen; i++) {
-                const row = sRows[i];
-                const b = row ? boxOf(sHosts, row, i, sRows) : null;
-                combinedBoxes.push(b);
-                if (!row || !b) continue;
-                const unplaced = !hasPos(row, sPos);
-                if (unplaced) unplacedSet.add(i);
-                if ((!unplaced && sLocked && sLocked(row, i)) || (!sPos.x && !sPos.y)) lockedSet.add(i);
-            }
-            for (let j = 0; j < tRows.length; j++) {
-                const row = tRows[j];
-                const b = row ? boxOf(tHosts, row, j, tRows) : null;
-                combinedBoxes.push(b);
-                if (!row || !b) continue;
-                const unplaced = !hasPos(row, tPos);
-                if (unplaced) unplacedSet.add(sLen + j);
-                if ((!unplaced && tLocked && tLocked(row, j)) || (!tPos.x && !tPos.y)) lockedSet.add(sLen + j);
+            const boxes: ({ cx: number; cy: number; hw: number; hh: number } | null)[] = [];
+            const fresh: Set<number> = new Set();
+            const locked: Set<number> = new Set();
+            for (const side of sides) {
+                const rows = rowsOf(side.table).map((row) => started(side, row));
+                const isLocked = isLockedIn(side.table);
+                const news = unplaced.get(side.table);
+                rows.forEach((row, i) => {
+                    const box = takesPart(side, i) ? boxIn(side, i, rows) : null;
+                    boxes.push(box);
+                    if (!box) return;
+                    const isNew = !!(news && news.has(i));
+                    if (isNew) fresh.add(side.offset + i);
+                    if ((!isNew && isLocked && isLocked(row, i)) || (!side.x && !side.y)) locked.add(side.offset + i);
+                });
             }
 
-            const sIdx = keyIndexOf(sRows, links.sourceEnd.key);
-            const tIdx = keyIndexOf(tRows, links.targetEnd.key);
+            // A link to a row inside a placed row counts as a link to that row.
+            const endAt = (side: Side, key: string, value: unknown) => {
+                let i: number | null | undefined = keyIndexOf(rowsOf(side.table), key).get(value);
+                const tree = treeIn(side);
+                while (i != null && !takesPart(side, i)) i = tree ? tree.parentOf(i) : null;
+                return i == null ? null : side.offset + i;
+            };
             const edges: [number, number][] = [];
             const labels: Array<{ w: number; h: number } | null> = [];
-            (chart.tables[links.table] || []).forEach((row, li) => {
+            rowsOf(links.table).forEach((row, li) => {
                 if (!row) return;
-                const a = sIdx.get(row[links.source as string]);
-                const b = tIdx.get(row[links.target as string]);
-                if (a === undefined || b === undefined) return;
-                edges.push([a, sLen + b]);
+                const a = endAt(source, links.sourceEnd.key as string, row[links.source as string]);
+                const b = endAt(target, links.targetEnd.key as string, row[links.target as string]);
+                if (a === null || b === null || a === b) return;
+                edges.push([a, b]);
                 labels.push(linkLabel(l, li, chart.tables));
             });
 
             const placed = placeNetwork(l, {
-                boxes: combinedBoxes,
-                edges,
-                labels,
-                unplaced: unplacedSet,
-                locked: lockedSet,
-                held: heldSet,
-                width: chart.innerWidth,
-                height: chart.innerHeight,
+                boxes, edges, labels, unplaced: fresh, locked, held: new Set(),
+                width: chart.innerWidth, height: chart.innerHeight, sides: linkSides,
             });
-            if (!placed || !placed.size) continue;
+            if (!placed.size) continue;
 
-            const writeSide = (
-                tableName: string,
-                rows: Datum[],
-                offset: number,
-                pos: ReturnType<typeof posCols>,
-            ) => {
-                if (!pos.x && !pos.y) return;
+            for (const side of sides) {
+                if (!side.x && !side.y) continue;
+                const rows = rowsOf(side.table);
+                const isLocked = isLockedIn(side.table);
+                const news = unplaced.get(side.table);
+                const tree = treeIn(side);
+                const next = rows.slice();
                 let changed = false;
-                const next = rows.map((row, i) => {
-                    const p = placed.get(offset + i);
-                    if (!p || !row) return row;
+                const shift = (i: number, dx: number, dy: number) => {
+                    if (isLocked && isLocked(rows[i], i) && !(news && news.has(i))) return;
                     const patch: Record<string, unknown> = {};
-                    if (pos.x) {
-                        const vx = pos.x.invert(p.x);
-                        if (vx !== undefined && vx !== row[pos.x.field]) patch[pos.x.field] = vx;
+                    for (const [io, d] of [[side.x, dx], [side.y, dy]] as const) {
+                        if (!io || Math.abs(d) < 0.01) continue;
+                        const to = io.invert(io.encode(next[i][io.field]) + d);
+                        if (to !== undefined) patch[io.field] = to;
                     }
-                    if (pos.y) {
-                        const vy = pos.y.invert(p.y);
-                        if (vy !== undefined && vy !== row[pos.y.field]) patch[pos.y.field] = vy;
-                    }
-                    if (!Object.keys(patch).length) return row;
+                    if (!Object.keys(patch).length) return;
                     changed = true;
-                    return { ...row, ...patch };
-                });
-                if (changed) {
-                    chart.tables[tableName] = keepConstraints(tableName, rows, next);
-                    moved = true;
+                    next[i] = { ...next[i], ...patch };
+                };
+                // Outermost first, so a placed row inside another placed row ends where it was put.
+                const mine = rows.map((_, i) => i).filter((i) => placed.has(side.offset + i));
+                if (tree) mine.sort((a, b) => tree.depthOf(a) - tree.depthOf(b));
+                for (const i of mine) {
+                    const p = placed.get(side.offset + i) as { x: number, y: number };
+                    const at = started(side, next[i]);
+                    if (at !== next[i]) { next[i] = at; changed = true; }
+                    const box = boxIn(side, i, next);
+                    if (!box) continue;
+                    const dx = p.x - box.cx, dy = p.y - box.cy;
+                    shift(i, dx, dy);
+                    if (tree) for (const j of tree.descendantsOf(i)) shift(j, dx, dy);
                 }
-            };
-
-            writeSide(sTable, sRows, 0, sPos);
-            writeSide(tTable, tRows, sLen, tPos);
+                if (!changed) continue;
+                chart.tables[side.table] = keepConstraints(side.table, rows, next);
+                moved.add(side.table);
+            }
         }
         return moved;
+    };
+
+    /** The bipartite layouts, then again the layouts of each table they moved. */
+    const settleAcross = (
+        unplaced: Map<string, Set<number>>,
+        frozen: Set<number> | null,
+        dodge: { keepSize?: Set<number> | null, preview?: boolean } | null,
+        table: string | null = null,
+    ): boolean => {
+        const moved = settleBipartite(unplaced, table);
+        for (const t of moved) if (tableConfigs.has(t)) chart.tables[t] = settledNodes(chart.tables, null, frozen, dodge, t);
+        return moved.size > 0;
     };
 
     /**
@@ -812,11 +867,12 @@ export function createNodes(
         table: string | null = null,
     ): void => {
         if (!hasLayout) return;
-        settleBipartite(table);
+        const unplaced = bipartiteUnplaced();
         const targets = table ? (tableConfigs.has(table) ? [table] : []) : layoutTables;
         for (const t of targets) {
             chart.tables[t] = settledNodes(chart.tables, before, frozen, dodge, t);
         }
+        settleAcross(unplaced, frozen, dodge ? { keepSize: dodge.keepSize, preview: dodge.preview } : null, table);
         holders = holdersOf(chart.tables);
     };
 
@@ -829,12 +885,14 @@ export function createNodes(
         if (!hasLayout) return false;
         const turn = deps.settleTurn(chart.stroking);
         if (!turn) { holders = holdersOf(chart.tables); return false; }
-        let moved = settleBipartite(null);
+        const unplaced = bipartiteUnplaced();
+        let moved = false;
         for (const t of layoutTables) {
             const was = chart.tables[t];
             chart.tables[t] = settledNodes(chart.tables, null, heldStill(), turn.space ? {} : null, t);
             if (chart.tables[t] !== was) moved = true;
         }
+        if (settleAcross(unplaced, heldStill(), turn.space ? {} : null)) moved = true;
         holders = holdersOf(chart.tables);
         return moved;
     };

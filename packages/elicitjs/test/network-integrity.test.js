@@ -426,3 +426,89 @@ describe('getStructure, multi-table selection, and agent helpers', () => {
         expect(summary).toBe('My answer to "Cause map": 2 nodes, 1 links.');
     });
 });
+
+describe('cascades and renames that reach a tree, a chain or a broken seed', () => {
+    const key = { type: 'categorical', key: true, open: true };
+    const ends = { nesting: ['parent', 'child'], sets: ['set', 'member'], plain: ['source', 'target'] };
+
+    it('removes what sits inside a tree node that a cascade removes, with its links', () => {
+        const ds = Elicit.dataset({
+            schema: {
+                structure: 'network',
+                tables: {
+                    owners: { id: key },
+                    nodes: { id: key, owner: { type: 'ref', to: 'owners' } },
+                    nesting: { nesting: true, fields: { parent: { type: 'parent' }, child: { type: 'child' } } },
+                    links: { fields: { source: { type: 'source' }, target: { type: 'target' } } },
+                },
+            },
+            data: {
+                owners: [{ id: 'o1' }, { id: 'o2' }],
+                nodes: [{ id: 'box', owner: 'o1' }, { id: 'in', owner: 'o2' }, { id: 'deep', owner: 'o2' }, { id: 'out', owner: 'o2' }],
+                nesting: [{ parent: 'box', child: 'in' }, { parent: 'in', child: 'deep' }],
+                links: [{ source: 'in', target: 'out' }, { source: 'deep', target: 'out' }],
+            },
+        });
+        const before = ds.getData();
+        expect(ds.apply({ op: 'remove', table: 'owners', index: 0 })).toBe(true);
+        expect(ds.getData()).toEqual({
+            owners: [{ id: 'o2' }], nodes: [{ id: 'out', owner: 'o2' }], nesting: [], links: [],
+        });
+        ds.undo();
+        expect(ds.getData()).toEqual(before);
+    });
+
+    it('follows a self-reference down a chain of any length', () => {
+        const ds = Elicit.dataset({
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: key, boss: { type: 'ref' } },
+                    links: { fields: { source: { type: 'source' }, target: { type: 'target' } } },
+                },
+            },
+            data: {
+                nodes: [{ id: 'a', boss: null }, ...['b', 'c', 'd', 'e', 'f'].map((id, i) => ({ id, boss: 'abcde'[i] })), { id: 'z', boss: null }],
+                links: [{ source: 'f', target: 'z' }],
+            },
+        });
+        expect(ds.apply({ op: 'remove', table: 'nodes', index: 0 })).toBe(true);
+        expect(ds.getData()).toEqual({ nodes: [{ id: 'z', boss: null }], links: [] });
+    });
+
+    it.each(['nesting', 'sets', 'plain'])('renames a node whose %s rows already break a rule', (kind) => {
+        const [a, b] = ends[kind];
+        const seed = kind === 'nesting'
+            ? [{ a: 'A', b: 'c' }, { a: 'B', b: 'c' }]
+            : [{ a: 'A', b: 'c' }, { a: 'A', b: 'c' }];
+        let ds;
+        captureWarnings(() => {
+            ds = Elicit.dataset({
+                schema: {
+                    structure: 'network',
+                    tables: { nodes: { id: key }, rows: { ...(kind === 'plain' ? {} : { [kind]: true }), fields: { a: { type: a }, b: { type: b } } } },
+                },
+                data: { nodes: [{ id: 'A' }, { id: 'B' }, { id: 'c' }], rows: seed },
+            });
+        });
+        expect(ds.set('id', 'renamed', { index: 2 })).toBe(true);
+        expect(ds.getData().rows).toEqual(seed.map((r) => ({ ...r, b: 'renamed' })));
+        // The rule still holds for a new row.
+        expect(ds.apply({ op: 'add', table: 'rows', row: { a: 'A', b: 'renamed' } })).toBe(false);
+    });
+
+    it('keeps undirected links between two tables apart when the tables share keys', () => {
+        const ds = Elicit.dataset({
+            schema: {
+                structure: 'network',
+                tables: {
+                    people: { id: key }, tasks: { id: key },
+                    does: { fields: { who: { type: 'source', to: 'people' }, what: { type: 'target', to: 'tasks' } } },
+                },
+            },
+            data: { people: [{ id: 1 }, { id: 2 }], tasks: [{ id: 1 }, { id: 2 }], does: [{ who: 1, what: 2 }] },
+        });
+        expect(ds.apply({ op: 'add', table: 'does', row: { who: 2, what: 1 } })).toBe(true);
+        expect(ds.apply({ op: 'add', table: 'does', row: { who: 1, what: 2 } })).toBe(false);
+    });
+});

@@ -529,6 +529,12 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
     'edit.sets.assign': {
         defaults: 'object',
     },
+    'edit.sets.difference': {
+        defaults: 'object',
+    },
+    'edit.sets.group': {
+        defaults: 'object',
+    },
     'edit.sets.intersect': {
         defaults: 'object',
     },
@@ -668,6 +674,12 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
     'layout.network.layered': {
         direction: "'down' | 'right' | 'up' | 'left'",
         place: "'new' | 'all'",
+        rankGap: 'number',
+    },
+    'layout.network.readable': {
+        direction: "'down' | 'right' | 'up' | 'left'",
+        place: "'new' | 'all'",
+        prefer: "'flow' | 'untangled' | 'compact' | 'hub'",
         rankGap: 'number',
     },
     'layout.network.tree': {

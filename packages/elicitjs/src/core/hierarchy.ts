@@ -271,6 +271,20 @@ export function keptChildren(
 }
 
 /**
+ * The keys of every row inside the nodes named by `keys`, at any depth.
+ * @param tables the committed tables
+ */
+export function insideOf(spec: SchemaSpec, tables: Record<string, Datum[]>, keys: Iterable<unknown>): Set<unknown> {
+    const nesting = nestingOf(spec);
+    const out: Set<unknown> = new Set();
+    if (!nesting) return out;
+    const tree = treeOf(spec, tables);
+    const rows = (tables && tables[nesting.nodes]) || [];
+    for (const k of keys) for (const d of tree.descendantsOf(tree.indexOf(k))) out.add(rows[d][nesting.key]);
+    return out;
+}
+
+/**
  * What a removal from the tree's node table takes with it: every row inside a
  * removed node, at any depth, that the proposal still holds. A removed node is a
  * committed row whose key the proposal no longer has; only a proposal with fewer

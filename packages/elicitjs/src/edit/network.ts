@@ -271,7 +271,9 @@ function linked(
     const spec = (ctx as any).schemaSpec;
     const table = (ctx as any).table;
     if (linkRulesOf(spec, table).multi) return false;
-    const undirected = isDirected(spec, table) === false;
+    // Between two tables the ends are not interchangeable, directed or not.
+    const links = linksIn(spec, table);
+    const undirected = isDirected(spec, table) === false && !!links && links.nodes != null;
     return ctx.data.some((d, i) => {
         if (!d || i === skip) return false;
         if (d[fields.source] === a && d[fields.target] === b) return true;

@@ -7,8 +7,8 @@ import { warn } from '../dev.ts';
 import { driverFor } from '../../edit/drivers/index.ts';
 import { computeZoomWrites, computePanWrites, viewStateOf, viewResetRefs, viewOptionsOf } from '../../edit/view.ts';
 import type {
-    Actor, Chart, ChartView, ControlResult, Dataset, Edit, EditInfo, FeatureNode, GestureEvent,
-    Point, Renderer, ScaleMap, SchemaSpec, Theme, ViewZoomByOptions,
+    Actor, Chart, ChartView, ControlResult, Dataset, Datum, Edit, EditInfo, FeatureNode, GestureEvent,
+    MeasureType, Point, Renderer, ScaleMap, SchemaSpec, Theme, ViewZoomByOptions,
 } from '../../types.ts';
 import type { ChartState } from './state.ts';
 import type { Feature } from './types.ts';
@@ -44,6 +44,9 @@ export type ApiDeps = {
     tableOf: (feature: Feature) => any[];
     rowIndexOf: (name: string, i: number) => number;
     frameScalesFor: (feature: Feature, node: any, index?: number | null) => ScaleMap | null;
+    /** would this edit let this value through, on this row? A trial commit */
+    takes: (feature: Feature, edit: Edit, node: FeatureNode, value?: unknown) => boolean;
+    setsContainsRule: ((row: Datum, i: number, rows: Datum[]) => boolean) | null;
     rowTargeted: (edit: Edit) => boolean;
     /** abort the gesture in flight, uncommitted */
     abortGesture: () => void;
@@ -259,6 +262,24 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
             return pointerForValue(resolveChannels(edit.channels, channels, editScales, feature), value, { x, y, center, datum });
         };
 
+        const payloadAccepts = (feature: Feature, edit: Edit, active: boolean) => {
+            const row = rowOf(feature);
+            const [main] = (edit.describeParameters as NonNullable<Edit['describeParameters']>)({
+                schemaSpec, tables: chart.tables, table: feature.table,
+                index: row, datum: tableOf(feature)[row], setsContains: deps.setsContainsRule,
+            });
+            if (!main) return null;
+            const domain = main.domain || [];
+            const node = row >= 0 ? nodeFor(feature, edit, row, ref) : null;
+            const values = node && !node.locked && active
+                ? domain.filter((v) => deps.takes(feature, edit, node, { [main.name as string]: v }))
+                : [];
+            return {
+                field: main.field, type: main.type as MeasureType, kind: null, temporal: false, invertible: false,
+                domain: copyOf(domain), values: copyOf(values), range: null,
+            };
+        };
+
         const handle = {
             perform(value?: any): ControlResult {
                 const rejected = (reason: string) => ({ status: 'rejected', requested: value, reason } as const);
@@ -424,6 +445,9 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
                 const found = find();
                 if (!found) return null;
                 const { feature, edit } = found;
+                // A commit that takes a payload (a set to join) writes no channel: its
+                // parameter lists the values, and a trial commit says which pass now.
+                if (typeof edit.describeParameters === 'function') return payloadAccepts(feature, edit, found.active);
                 const editScales = frameScalesFor(feature, null, rowOf(feature)) || chart.scales;
                 const ch = resolveChannels(edit.channels, feature.channels || {}, editScales, feature)[0];
                 const scale = (ch && ch.scale) as any;

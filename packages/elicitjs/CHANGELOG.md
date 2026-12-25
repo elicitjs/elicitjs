@@ -2,6 +2,33 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Added**
+- `layout.network.readable()` places a network's nodes by searching for the drawing whose links cross and turn least. `prefer` sets what it goes for: `'flow'` (default) runs every link in `direction` except one in each cycle, `'untangled'` has the fewest crossings, `'compact'` takes the least room and `'hub'` puts the busiest node in the middle. The page waits for the search: about 0.4 s for 30 nodes and 1 s for 60 or more. Adding a node with `place: 'new'` takes a few ms. `layered` stays the fast choice, and no widget changes its layout.
+- `edit.sets.difference()` extracts the members of one set that another does not hold into a new set, as `intersect()` does for the shared ones. `ui.sets()` shows it as Subtract, and `edits: { difference }` names it.
+- `edit.sets.group()` puts nodes in a new set in one step. `ui.sets()` shows it as New set in the batch bar, and `edits: { group }` names it.
+- `chart.control(name, i).accepts()` on an edit that takes a set (`sets.toggle`, `union`, `intersect`, `difference`) gives every set in `domain`, and in `values` those the rules accept now. It gave nulls.
+- A constraint reads the tables as they were before the commit in `ctx.tablesBefore`.
+
+**Changed**
+- With one set inside another, dropping, joining or creating a node there records it in the inner set only; it is in the outer one through that. It recorded both, so the node took two places under `maxSets` and stayed in the outer set when the inner one moved out. Rows already in the data stay until a plain drop replaces them. `edit.sets.leave()` on the outer set also leaves the sets inside it, `intersect()` and `difference()` compare what the sets hold through nested ones, and `constraints.sets({ disjoint, subset })` count a member that is in a set through another. `maxSets`, `minSets`, `maxMembers` and `minMembers` still count direct memberships.
+- The batch menus of `ui.sets()` say how many of the selected items are in each set, as in `Alpha (2 of 3)`.
+- `layout.sets.arrange()` moves an item only when that clears an overlap or makes the sets clearly smaller, so its own output stands and an edit no longer moves the whole chart. It also separates sets that share no member, counts an empty set and rows its `where` leaves out as obstacles, and reads members through nested sets.
+- Hovering an item lights the sets it is in (`effects` over neighbours), as hovering a set lights its members.
+- `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it. Its batch bar shows only while two or more items are selected, and a set under the pointer shows its own buttons without a nearby item's chips.
+- Dissolving a set is refused when it would leave a member below `constraints.sets({ minSets })`.
+- `layout.network.layered` and `layout.network.tree` with `place: 'new'` put each new node at the free place where the links cross least, in line with the nodes already drawn and after what leads to it. A new node used to keep its offset from the nearest placed node, which ran links through each other and, in a crowded drawing, left nodes overlapping. The other nodes stay as they are. `layout.network.force` places new nodes as before.
+
+**Fixed**
+- `constraints.sets()` with `minSets` or `minMembers` above 1 refused every step towards the minimum. `maxDepth`, there and in `constraints.contain()`, refused moving a node that was too deep to a shallower place that was still too deep.
+- `edit.sets.union()` deleted the links that named the merged set. They now name the set that stays.
+- Deleting a row whose cascade removes a tree node left the links and nesting rows of the nodes inside it. They go in the same step.
+- Deleting a row that other rows of its own table reference was refused as a dangling reference. `onDelete` now decides, at any depth.
+- Renaming a node's key was refused, with no warning, when the seed already held a duplicate link, a second parent or a repeated membership at that node.
+- Links between two tables that share key values: folding a node hid links to the other table's row of the same key, and on an undirected table 1→2 and 2→1 counted as one link.
+- `layout.network.*` over links between two tables ignored `where`, placed a container beside its own contents, and skipped a row with no position that its mark could not size.
+
 ## 0.8.0-alpha.0
 
 The library is now written in TypeScript. The import paths and the API are the same, and the package still holds plain JavaScript that runs on Node 20.11 or later. An option given a value of the wrong type now warns.

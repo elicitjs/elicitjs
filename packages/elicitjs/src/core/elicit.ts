@@ -373,7 +373,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
     // trial commits that decide which drop targets show.
     const {
         frameScalesFor, arbitrates, runEdit,
-        previewEdit, reachableKeys, portAvailable, stepFires,
+        previewEdit, reachableKeys, portAvailable, stepFires, takes,
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes, layoutTables, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained, setsContained,
@@ -491,7 +491,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
         view, theme,
         dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, seedSchemaSpec, setDomains: dataset.setDomains, mode,
         container: container as HTMLDivElement,
-        stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion,
+        stages, tableOf, rowIndexOf, frameScalesFor, takes, setsContainsRule, rowTargeted, abortGesture, measure, stopMotion,
         handleEvent: (event: GestureEvent) => handleEvent(event),
         update: () => update(),
         drawNow: () => drawNow(),

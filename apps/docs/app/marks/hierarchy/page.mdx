@@ -106,7 +106,7 @@ nesting: {
 },
 ```
 
-Each row places one node inside one container. A node that no row names as `child` sits at the top level. `nesting: true` allows each node at most one container, and forbids a node from containing itself or any node inside it. Elicit.js drops a row from `data` or `setData` that breaks either rule, and logs a warning. Elicit.js also drops, with a warning, a row that names a missing node.
+Each row places one node inside one container. A node that no row names as `child` sits at the top level. `nesting: true` allows each node at most one container, and forbids a node from containing itself or any node inside it. When a row from `data` or `setData` breaks either rule or names a missing node, Elicit.js keeps the row in the data and logs a warning. The containers ignore the row. Elicit.js refuses an edit that would add such a row.
 
 Add columns to the nesting table to record facts about each membership. Each extra column takes a `type`, a `domain` and a `default`, as in any other table. A row that a drop creates takes each column's `default`, or the value you pass in `edit.hierarchy.nest({ defaults })`.
 

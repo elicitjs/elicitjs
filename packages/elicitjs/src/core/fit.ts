@@ -17,11 +17,14 @@
 import { scaleFor, isDiscrete } from './scales.ts';
 import { treeOf, nestingOf } from './hierarchy.ts';
 import { setsOf, membershipOf } from './sets.ts';
+import { arrangeSets } from './setsArrange.ts';
 import { SLOTTED, slotsOf, nearestSlot, insertSlot, readingOrder } from './arrange.ts';
 import { warn } from './dev.ts';
 import { clamp } from './util.ts';
 import { boxBounds } from '../plot/linkRouter.ts';
+import { linkSides } from '../plot/linkEnds.ts';
 import { placeNetwork, tidy } from './graph/index.ts';
+import type { ArrangeItem, ArrangeSet } from './setsArrange.ts';
 import type { Datum, FieldSchema, LayoutContext, LayoutSpec, ScaleMap, SchemaSpec } from '../types.ts';
 
 /** Padding between a container's edge and its contents, when none is stated. */
@@ -1213,13 +1216,14 @@ export function settleLayout({
             const places = placeNetwork(l, {
                 boxes: work.map((_, i) => (takesPart(i) ? extentOf(i) : null)),
                 edges,
-                labels: graph.labelOf && (l.algorithm === 'layered' || l.algorithm === 'force') ? edges.map((e) => (graph as any).labelOf(l, e[2], tables)) : null,
+                labels: graph.labelOf && ['layered', 'force', 'readable'].includes(l.algorithm as string) ? edges.map((e) => (graph as any).labelOf(l, e[2], tables)) : null,
                 unplaced,
                 floating,
                 locked: lockedRows,
                 held,
                 width,
                 height,
+                sides: linkSides,
             });
             // Outermost first, so a placed row inside another placed row ends where it was put.
             const order = [...places].sort((a, b) => tree.depthOf(a[0]) - tree.depthOf(b[0]));
@@ -1230,17 +1234,28 @@ export function settleLayout({
     containers();
 
     // ── SETS ARRANGE & FIT ───────────────────────────────────────────────────
+    // Deepest first, then fewest members first: inner subsets and earlier
+    // equal-member sets before the sets drawn round them.
+    const setsInnerFirst = () => [...setGraph.bottomUp].sort((a, b) => {
+        const da = setGraph.depthOf(a), db = setGraph.depthOf(b);
+        if (da !== db) return db - da;
+        const la = setGraph.itemsOf(a).length, lb = setGraph.itemsOf(b).length;
+        if (la !== lb) return la - lb;
+        return a - b;
+    });
+    /** A row that arrived with no position starts mid-plot, so its mark can size it. */
+    const startMiddle = (i: number) => {
+        const patch: Record<string, unknown> = {};
+        for (const [name, px] of [['x', width / 2], ['y', height / 2]] as ['x' | 'y', number][]) {
+            const io = channelIO(scales, hosts[0].channels, name);
+            if (io && missingValue(work[i][io.field])) patch[io.field] = io.invert(px);
+        }
+        if (Object.keys(patch).length) write(i, patch);
+    };
+    const isCircle = (b: { round?: boolean, hw: number, hh: number }) => !!b.round && Math.abs(b.hw - b.hh) < EPSILON;
     const fitSets = () => {
         if (!isSets || !setsContained) return;
-        // Fit deepest first, then fewest members first (inner subsets and earlier
-        // equal-member sets fit before enclosing / concentric outer sets).
-        const fitOrder = [...setGraph.bottomUp].sort((a, b) => {
-            const da = setGraph.depthOf(a), db = setGraph.depthOf(b);
-            if (da !== db) return db - da;
-            const la = setGraph.membersOf(a).length, lb = setGraph.membersOf(b).length;
-            if (la !== lb) return la - lb;
-            return a - b;
-        });
+        const fitOrder = setsInnerFirst();
         const fittedSets: Set<number> = new Set();
         for (const i of fitOrder) {
             if (frozen && frozen.has(i)) continue;
@@ -1306,12 +1321,13 @@ export function settleLayout({
                 y0 = Math.min(y0, kid.cy - kid.hh);
                 y1 = Math.max(y1, kid.cy + kid.hh);
             }
-            // Wrap outside any already-fitted set whose members are a subset of (or equal to)
-            // ours, so coincident or nested sets form distinct concentric rings instead of
+            // Wrap outside any already-fitted set whose items are a subset of (or equal to)
+            // ours, counted through nested sets as `arrangeSets` does, so coincident or nested sets form distinct concentric rings instead of
             // burying each other's borders and titles.
+            const myItems = new Set(setGraph.itemsOf(i));
             for (const j of fittedSets) {
-                const jm = setGraph.membersOf(j);
-                if (!jm.length || !jm.every((m) => myMembers.has(m))) continue;
+                const theirs = setGraph.itemsOf(j);
+                if (!theirs.length || !theirs.every((m) => myItems.has(m))) continue;
                 const jb = extentOf(j);
                 if (!jb) continue;
                 x0 = Math.min(x0, jb.cx - jb.hw);
@@ -1348,189 +1364,41 @@ export function settleLayout({
                 const onlyNew = opt.place === 'new';
                 const where = typeof opt.where === 'function' ? opt.where : null;
 
-                // Identify sets (rows with members, or eligible holders) and member items.
-                const setIds: number[] = [];
+                // The items, and the sets inner first, as the fit takes them.
                 const itemIds: number[] = [];
+                const items: ArrangeItem[] = [];
                 work.forEach((row, i) => {
-                    if (!row) return;
-                    const isHolder = setGraph.hasMembers(i) || !!(holds && holds(row, i, work));
-                    if (isHolder) {
-                        setIds.push(i);
-                    } else if (!where || where(row, i, work)) {
-                        itemIds.push(i);
-                    }
-                });
-                if (!itemIds.length) return;
-
-                // Snapshot current centres and half-extents for items.
-                const state: Map<number, { cx: number, cy: number, hw: number, hh: number, round: boolean, fixed: boolean }> = new Map();
-                for (const i of itemIds) {
+                    if (!row || setGraph.hasMembers(i) || (holds && holds(row, i, work))) return;
+                    if (arrivedUnplaced.has(i)) startMiddle(i);
                     const b = extentOf(i);
-                    if (!b) continue;
-                    const isFixed = pinned(i) || (onlyNew && !arrivedUnplaced.has(i));
-                    state.set(i, { cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh, round: !!b.round && Math.abs(b.hw - b.hh) < EPSILON, fixed: isFixed });
-                }
-                const activeItems = itemIds.filter((i) => state.has(i));
-                if (!activeItems.length) return;
-
-                // Set anchor centres from current member centroids (or current box centre).
-                const setMeta: Map<number, { cx: number, cy: number, round: boolean, pad: Sides }> = new Map();
-                for (const s of setIds) {
-                    const ms = setGraph.membersOf(s).filter((m) => state.has(m));
+                    if (!b) return;
+                    const free = !where || where(row, i, work);
+                    itemIds.push(i);
+                    items.push({
+                        cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh, round: isCircle(b),
+                        fixed: !free || pinned(i) || (onlyNew && !arrivedUnplaced.has(i)),
+                    });
+                });
+                if (!items.some((it) => !it.fixed)) return;
+                const itemAt = new Map(itemIds.map((i, k) => [i, k]));
+                const setIds = setsInnerFirst().filter((s) => setGraph.hasMembers(s) || !!(holds && holds(work[s], s, work)));
+                const setAt = new Map(setIds.map((s, k) => [s, k]));
+                const sets: ArrangeSet[] = setIds.map((s) => {
                     const at = drawn(s);
                     const cSpec = setsContainOf ? setsContainOf(work[s], s, work) : null;
-                    const pad = paddingOf(cSpec ? cSpec.padding : undefined);
-                    const round = !!(at && at.box.round && Math.abs(at.box.hw - at.box.hh) < EPSILON);
-                    if (ms.length) {
-                        let cx = 0, cy = 0;
-                        for (const m of ms) { const st = state.get(m) as any; cx += st.cx; cy += st.cy; }
-                        setMeta.set(s, { cx: cx / ms.length, cy: cy / ms.length, round, pad });
-                    } else if (at) {
-                        setMeta.set(s, { cx: at.box.cx, cy: at.box.cy, round, pad });
-                    }
-                }
-
-                // Group items by exact membership signature.
-                const sigGroups: Map<string, number[]> = new Map();
-                for (const i of activeItems) {
-                    const key = setGraph.setsOf(i).slice().sort((a, b) => a - b).join(',');
-                    let g = sigGroups.get(key);
-                    if (!g) sigGroups.set(key, (g = []));
-                    g.push(i);
-                }
-
-                for (let iter = 0; iter < 32; iter++) {
-                    // 1. Pull members toward the mean centre of their own sets, gently away from non-member sets.
-                    for (const i of activeItems) {
-                        const st = state.get(i) as any;
-                        if (st.fixed) continue;
-                        const own = setGraph.setsOf(i).filter((s) => setMeta.has(s));
-                        if (own.length) {
-                            let tx = 0, ty = 0;
-                            for (const s of own) { const sm = setMeta.get(s) as any; tx += sm.cx; ty += sm.cy; }
-                            tx /= own.length; ty /= own.length;
-                            st.cx += (tx - st.cx) * 0.12;
-                            st.cy += (ty - st.cy) * 0.12;
-                        }
-                    }
-
-                    // 2. Keep items sharing the exact same membership signature compact.
-                    for (const group of sigGroups.values()) {
-                        if (group.length < 2) continue;
-                        let gx = 0, gy = 0;
-                        for (const i of group) { const st = state.get(i) as any; gx += st.cx; gy += st.cy; }
-                        gx /= group.length; gy /= group.length;
-                        for (const i of group) {
-                            const st = state.get(i) as any;
-                            if (st.fixed) continue;
-                            st.cx += (gx - st.cx) * 0.08;
-                            st.cy += (gy - st.cy) * 0.08;
-                        }
-                    }
-
-                    // 3. Dodge overlapping items.
-                    for (let a = 0; a < activeItems.length; a++) {
-                        for (let b = a + 1; b < activeItems.length; b++) {
-                            const sa = state.get(activeItems[a]) as any;
-                            const sb = state.get(activeItems[b]) as any;
-                            if (sa.fixed && sb.fixed) continue;
-                            const dx = sb.cx - sa.cx, dy = sb.cy - sa.cy;
-                            if (sa.round && sb.round) {
-                                const minD = sa.hw + sb.hw + gap;
-                                const d = Math.hypot(dx, dy);
-                                if (d < minD - EPSILON) {
-                                    const push = minD - d;
-                                    const ux = d > EPSILON ? dx / d : 1, uy = d > EPSILON ? dy / d : 0;
-                                    if (sa.fixed) { sb.cx += ux * push; sb.cy += uy * push; }
-                                    else if (sb.fixed) { sa.cx -= ux * push; sa.cy -= uy * push; }
-                                    else { sa.cx -= ux * push * 0.5; sa.cy -= uy * push * 0.5; sb.cx += ux * push * 0.5; sb.cy += uy * push * 0.5; }
-                                }
-                            } else {
-                                const ox = sa.hw + sb.hw + gap - Math.abs(dx);
-                                const oy = sa.hh + sb.hh + gap - Math.abs(dy);
-                                if (ox > EPSILON && oy > EPSILON) {
-                                    if (oy <= ox) {
-                                        const sgn = dy >= 0 ? 1 : -1;
-                                        if (sa.fixed) sb.cy += sgn * oy;
-                                        else if (sb.fixed) sa.cy -= sgn * oy;
-                                        else { sa.cy -= sgn * oy * 0.5; sb.cy += sgn * oy * 0.5; }
-                                    } else {
-                                        const sgn = dx >= 0 ? 1 : -1;
-                                        if (sa.fixed) sb.cx += sgn * ox;
-                                        else if (sb.fixed) sa.cx -= sgn * ox;
-                                        else { sa.cx -= sgn * ox * 0.5; sb.cx += sgn * ox * 0.5; }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 4. Push non-members outside fitted set shapes (circle-aware via `round`).
-                    for (const s of setIds) {
-                        const ms = setGraph.membersOf(s).filter((m) => state.has(m));
-                        if (!ms.length) continue;
-                        const sm = setMeta.get(s) as any;
-                        if (!sm) continue;
-                        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-                        for (const m of ms) {
-                            const st = state.get(m) as any;
-                            x0 = Math.min(x0, st.cx - st.hw); x1 = Math.max(x1, st.cx + st.hw);
-                            y0 = Math.min(y0, st.cy - st.hh); y1 = Math.max(y1, st.cy + st.hh);
-                        }
-                        const pad = sm.pad;
-                        const bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
-                        const bhw = (x1 - x0) / 2, bhh = (y1 - y0) / 2;
-                        const rad = sm.round ? FIT_OF.size({ cx: bx, cy: by, hw: bhw, hh: bhh }, pad) : 0;
-                        const left = x0 - pad.left, right = x1 + pad.right;
-                        const top = y0 - pad.top, bottom = y1 + pad.bottom;
-
-                        for (const i of activeItems) {
-                            if (setGraph.inSet(i, s)) continue;
-                            const st = state.get(i) as any;
-                            if (st.fixed) continue;
-                            if (sm.round) {
-                                const minD = rad + Math.max(st.hw, st.hh) + margin;
-                                const dx = st.cx - bx, dy = st.cy - by;
-                                const d = Math.hypot(dx, dy);
-                                if (d < minD - EPSILON) {
-                                    const ux = d > EPSILON ? dx / d : 1, uy = d > EPSILON ? dy / d : 0;
-                                    const push = (minD - d) * 0.55;
-                                    st.cx += ux * push;
-                                    st.cy += uy * push;
-                                }
-                            } else {
-                                const l = left - st.hw - margin, r = right + st.hw + margin;
-                                const t = top - st.hh - margin, b = bottom + st.hh + margin;
-                                if (st.cx > l && st.cx < r && st.cy > t && st.cy < b) {
-                                    const dL = st.cx - l, dR = r - st.cx, dT = st.cy - t, dB = b - st.cy;
-                                    const min = Math.min(dL, dR, dT, dB);
-                                    if (min === dL) st.cx -= dL * 0.55;
-                                    else if (min === dR) st.cx += dR * 0.55;
-                                    else if (min === dT) st.cy -= dT * 0.55;
-                                    else st.cy += dB * 0.55;
-                                }
-                            }
-                        }
-                    }
-
-                    // 5. Keep inside plot bounds.
-                    for (const i of activeItems) {
-                        const st = state.get(i) as any;
-                        if (st.fixed) continue;
-                        const mx = st.hw + 16, my = st.hh + 16;
-                        st.cx = mx < width - mx ? clamp(st.cx, mx, width - mx) : width / 2;
-                        st.cy = my < height - my ? clamp(st.cy, my, height - my) : height / 2;
-                    }
-                }
-
-                // Write final deltas via `shift`.
-                for (const i of activeItems) {
-                    const st = state.get(i) as any;
-                    if (st.fixed) continue;
-                    const cur = extentOf(i);
-                    if (!cur) continue;
-                    shift(i, st.cx - cur.cx, st.cy - cur.cy);
-                }
+                    const members = setGraph.membersOf(s);
+                    const sized = members.length > 0 && !(cSpec && !(cSpec.fit.x && cSpec.fit.y));
+                    return {
+                        items: members.map((m) => itemAt.get(m)).filter((k): k is number => k != null),
+                        sets: members.map((m) => setAt.get(m)).filter((k): k is number => k != null),
+                        pad: paddingOf(cSpec ? cSpec.padding : undefined),
+                        round: !!at && isCircle(at.box),
+                        box: at && !sized ? { cx: at.box.cx, cy: at.box.cy, hw: at.box.hw, hh: at.box.hh } : null,
+                    };
+                });
+                const places = arrangeSets(items, sets, { gap, margin, width, height });
+                if (!places) return;
+                places.forEach((p, k) => { if (!items[k].fixed) shift(itemIds[k], p.x - items[k].cx, p.y - items[k].cy); });
             });
         }
     }

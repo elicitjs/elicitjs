@@ -6,13 +6,20 @@
 import { layered } from './layered.ts';
 import { tidyTree } from './tree.ts';
 import { force, linkLengths } from './force.ts';
+import { readable } from './readable.ts';
+import { fitNodes } from './fitNode.ts';
+import { TASTES } from './price.ts';
 import { removeOverlaps, middleOf, roomFor, components, freeSpot, boundsOf } from './shared.ts';
+import { clamp } from '../util.ts';
 import { warn } from '../dev.ts';
 import type { LayoutSpec } from '../../types.ts';
+import type { SideRule } from './sketch.ts';
 import type { Box, Point } from './shared.ts';
+import type { Prefer } from './readable.ts';
 
 export { tidy } from './tidy.ts';
 export { DIRECTIONS } from './shared.ts';
+export { PREFERS } from './readable.ts';
 
 /** The ways a network layout treats rows that already have a position. */
 export const PLACES = ['new', 'all'];
@@ -27,6 +34,8 @@ export type GraphInput = {
   held: Set<number>,
   width: number,
   height: number,
+  /** which sides the links take (`linkSides` in `plot/linkEnds.ts`), to foresee their routes */
+  sides: SideRule,
 };
 
 /** Where one network layout puts each node. Rows it leaves alone are absent. */
@@ -84,7 +93,27 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
         return out;
     }
 
+    // Among rows that keep their place, a new node takes the cheapest free place. No
+    // full drawing is made for it, so `readable` runs no search.
+    const anchors = ids.map((i, k) => (keep(i) ? k : -1)).filter((k) => k >= 0);
+    if (anchors.length && !all) {
+        // Rings run every way, so a radial tree is judged as a web.
+        const radial = opt.direction === 'radial';
+        const { places, clear } = fitNodes(sub, subEdges, ids.flatMap((i, k) => (keep(i) ? [] : [k])), {
+            rule: input.sides,
+            taste: radial ? TASTES.web : TASTES[layout.algorithm === 'readable' ? opt.prefer as Prefer : 'flow'],
+            direction: radial ? 'right' : opt.direction,
+            gap: opt.gap, rankGap: opt.rankGap, labels: subLabels, within: { x0: 0, y0: 0, x1: width, y1: height },
+        });
+        if (clear) {
+            places.forEach((p, k) => { out.set(ids[k], p); });
+            return out;
+        }
+    }
+
     let points: Point[];
+    /** The drawing on screen is good enough: nothing moves. */
+    let stays = false;
     if (layout.algorithm === 'tree') {
         const res = tidyTree(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap });
         if (res.spanning) {
@@ -97,6 +126,15 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
         points = res.points;
     } else if (layout.algorithm === 'layered') {
         points = layered(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap, labels: subLabels });
+    } else if (layout.algorithm === 'readable') {
+        const found = readable(
+            sub, subEdges,
+            { direction: opt.direction, prefer: opt.prefer, gap: opt.gap, rankGap: opt.rankGap, labels: subLabels },
+            input.sides,
+            { placed: !ids.some((i) => unplaced.has(i)), pinned: ids.some(keep) },
+        );
+        stays = !found;
+        points = found || sub.map((b) => ({ x: b.cx, y: b.cy }));
     } else {
         warn('invalid-value', `layout:${layout.type}:algorithm`, `layout.${layout.type}() names no network algorithm this engine has ("${layout.algorithm}"), so it places nothing.`);
         return out;
@@ -116,16 +154,29 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
             'Make the chart bigger, or lower `gap` or `rankGap`.'
         );
     }
+    if (stays) return out;
 
-    // With rows that keep their place, each other node keeps its offset from
-    // the nearest of them in the graph. Otherwise the drawing keeps the middle of
+    // With rows that keep their place, and no free place found above, each other node
+    // keeps its offset from the nearest of them in the graph. Otherwise the drawing keeps the middle of
     // the rows it moves, so a group laid out inside a container stays there; a
     // drawing with no positions at all goes mid-plot.
-    const anchors = ids.map((i, k) => (keep(i) ? k : -1)).filter((k) => k >= 0);
     if (anchors.length) {
         const moved = anchored(sub, subEdges, points, anchors, { gap: opt.gap ?? 0, width, height });
         moved.forEach((p, k) => { if (!anchors.includes(k)) out.set(ids[k], p); });
         return out;
+    }
+    if (layout.algorithm === 'readable') {
+        // The rows the gesture just set down hold their place, and the drawing goes round
+        // them: as far as the plot's edges, when it fits in the plot.
+        const dropped = (k: number) => held.has(ids[k]) && !unplaced.has(ids[k]);
+        const at = middleOf(sub, sub.map((b) => ({ x: b.cx, y: b.cy })), dropped);
+        if (at) {
+            const to = middleOf(sub, points, dropped) as Point;
+            const inside = (d: number, lo: number, hi: number, room: number) => (hi - lo > room ? d : clamp(d, -lo, room - hi));
+            const dx = inside(at.x - to.x, x0, x1, width), dy = inside(at.y - to.y, y0, y1, height);
+            points.forEach((p, k) => { out.set(ids[k], { x: p.x + dx, y: p.y + dy }); });
+            return out;
+        }
     }
     const placed = ids.some((i) => !floating.has(i));
     const was = placed
