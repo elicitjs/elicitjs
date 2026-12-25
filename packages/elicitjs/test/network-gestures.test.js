@@ -360,12 +360,12 @@ describe('rewiring a link by its source handle', () => {
         await tick();
         const before = el.getData();
         const handle = el.scene({ table: 'links', index: 0, channel: 'source' })[0];
-        const cleo = el.scene({ table: 'nodes', index: 2 }).find((v) => v.type === 'circle').center;
+        const dev = el.scene({ table: 'nodes', index: 3 }).find((v) => v.type === 'circle').center;
         el.emit({ type: 'dragstart', node: handle, x: handle.center.x, y: handle.center.y, rawEvent: {} });
-        el.emit({ type: 'drag', node: handle, x: cleo.x, y: cleo.y, rawEvent: {} });
-        el.emit({ type: 'dragend', node: handle, x: cleo.x, y: cleo.y, rawEvent: {} });
+        el.emit({ type: 'drag', node: handle, x: dev.x, y: dev.y, rawEvent: {} });
+        el.emit({ type: 'dragend', node: handle, x: dev.x, y: dev.y, rawEvent: {} });
         const after = el.getData();
-        expect(after.links).toEqual([{ source: 'c', target: 'b', strength: 0.9 }, ...before.links.slice(1)]);
+        expect(after.links).toEqual([{ source: 'd', target: 'b', strength: 0.9 }, ...before.links.slice(1)]);
         expect(after.nodes).toEqual(before.nodes);
     });
 });

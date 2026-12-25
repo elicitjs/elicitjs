@@ -78,28 +78,18 @@ function dropAt(control: EditControl, at: Point) {
     control.end();
 }
 
-/** A table entry's columns, in either spelling. */
-const columnsOf = (entry: any) => (entry && entry.fields) || entry || {};
-
-/** The column of a links table typed as one end. A tree's parent is its source. */
-function endColumn(columns: Record<string, any>, end: 'source' | 'target'): string | undefined {
-    const types = end === 'source' ? ['source', 'parent'] : ['target', 'child'];
-    return Object.keys(columns).find((f) => columns[f] && types.includes(columns[f].type));
-}
-
 /** The columns a link names its two nodes by, and the column that keys a node. */
 function linkColumns(
     chart: Chart,
     roles: { nodes: string, links: string },
 ): { source: string, target: string, key: string } | null {
-    const schema = chart.getSchema() as any;
-    const tables = (schema && schema.tables) || {};
-    const links = columnsOf(tables[roles.links]);
-    const source = endColumn(links, 'source');
-    const target = endColumn(links, 'target');
-    const nodeFields = columnsOf(tables[roles.nodes]);
-    const key = Object.keys(nodeFields).find((f) => nodeFields[f] && nodeFields[f].key);
-    return source && target && key ? { source, target, key } : null;
+    const st = chart.getStructure();
+    const link = st.links.find((l) => l.table === roles.links);
+    if (!link) return null;
+    const key = link.source.table === roles.nodes ? link.source.key : (st.tables[roles.nodes]?.key ?? null);
+    return link.source.field && link.target.field && key
+        ? { source: link.source.field, target: link.target.field, key }
+        : null;
 }
 
 /**
@@ -169,24 +159,16 @@ function splitLink(
 
 /**
  * The tables a network dataset names for its nodes and its links. With several
- * links tables, the one that is not a tree, when there is one such.
+ * links tables, the sole plain links table (neither tree nor sets), when one exists.
  */
 function rolesOf(chart: Chart): { nodes: string | null, links: string | null, all: string[] } {
-    const schema = chart.getSchema() as any;
-    const tables = (schema && schema.tables) || {};
-    let nodes: string | null = null;
-    const all: string[] = [];
-    const plain: string[] = [];
-    for (const name of Object.keys(tables)) {
-        const entry = tables[name];
-        // A table states its role, or takes it from its name.
-        if (((entry && entry.role) || name) === 'nodes') nodes = name;
-        const columns = columnsOf(entry);
-        if (!endColumn(columns, 'source') || !endColumn(columns, 'target')) continue;
-        all.push(name);
-        if (!(entry && (entry.tree || entry.nesting))) plain.push(name);
-    }
+    const st = chart.getStructure();
+    const all = st.links.map((l) => l.table);
+    const plain = st.links.filter((l) => !l.tree && !l.sets).map((l) => l.table);
     const links = all.length === 1 ? all[0] : plain.length === 1 ? plain[0] : null;
+    const chosen = links ? st.links.find((l) => l.table === links) : null;
+    const nodesEntry = Object.entries(st.tables).find(([, t]) => t.role === 'nodes');
+    const nodes = nodesEntry ? nodesEntry[0] : (chosen ? chosen.source.table : (st.structure === 'network' ? st.primary : null));
     return { nodes, links, all };
 }
 

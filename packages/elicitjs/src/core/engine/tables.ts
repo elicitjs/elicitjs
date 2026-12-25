@@ -2,6 +2,7 @@ import { resolveLock, resolveContext, lockConstraint } from '../lock.ts';
 import { isBareForm, fieldsOf, linksIn, tableNamed as namedTable } from '../schema.ts';
 import { treeProblems, removedInside, nestingOf } from '../hierarchy.ts';
 import { setsProblems } from '../sets.ts';
+import { hasNewProblem, linkProblems, planIntegrity } from '../relations.ts';
 import { applyConstraint } from '../../constraints/define.ts';
 import { constraintLabel, describe } from '../guards.ts';
 import { warn, joinPath } from '../dev.ts';
@@ -264,8 +265,89 @@ export function createTables(
             out = r;
         }
         const links = linksIn(schemaSpec, table);
-        if (links && links.tree && treeProblems(schemaSpec, { ...tablesView, [table]: out }, table).length) return null;
-        if (links && links.sets && setsProblems(schemaSpec, { ...tablesView, [table]: out }, table).length) return null;
+        if (links) {
+            const beforeView = { ...tablesView, [table]: before };
+            const nextView = { ...tablesView, [table]: out };
+            if (links.tree && hasNewProblem(treeProblems(schemaSpec, beforeView, table), treeProblems(schemaSpec, nextView, table))) return null;
+            if (links.sets && hasNewProblem(setsProblems(schemaSpec, beforeView, table), setsProblems(schemaSpec, nextView, table))) return null;
+            if (!links.tree && !links.sets && hasNewProblem(linkProblems(schemaSpec, beforeView, table), linkProblems(schemaSpec, nextView, table))) return null;
+        }
+        return out;
+    };
+
+    /**
+     * Validate a multi-table commit atomically: checks key uniqueness, cascades
+     * key renames, validates newly written refs, plans `onDelete` cascades, and
+     * runs locks, constraints, and link invariants on every cascaded table.
+     * Returns the final map of all changed + cascaded tables, or null if refused.
+     */
+    const checkCommit = (
+        proposedTables: Record<string, Datum[]>,
+        options: {
+            actor?: Actor;
+            preview?: boolean;
+            warnOnReject?: boolean;
+            keyRenames?: Array<{ table: string; from: unknown; to: unknown }>;
+            afterCascade?: (table: string, rows: Datum[], draft: Record<string, Datum[]>) => boolean;
+        } = {},
+    ): Record<string, Datum[]> | null => {
+        const actor = options.actor || 'person';
+        const preview = !!options.preview;
+        const plan = planIntegrity(schemaSpec, state.tables, proposedTables, Object.keys(proposedTables), {
+            preview,
+            keyRenames: options.keyRenames,
+        });
+        if (!plan.ok) {
+            if (options.warnOnReject && !preview) {
+                if (plan.reason === 'duplicate-key') {
+                    warn(
+                        'write-refused', `commit:dup-key:${plan.table}:${plan.field}`,
+                        `table "${plan.table}" already has a row with ${plan.field} = ${JSON.stringify(plan.value)}. Key values must be unique, so nothing was written.`
+                    );
+                } else if (plan.reason === 'null-key') {
+                    warn(
+                        'write-refused', `commit:null-key:${plan.table}:${plan.field}`,
+                        `table "${plan.table}" requires a non-null value in key column "${plan.field}", so nothing was written.`
+                    );
+                } else if (plan.reason === 'dangling-ref') {
+                    warn(
+                        'out-of-domain', `commit:ref:${plan.table}:${plan.field}`,
+                        `"${plan.table}.${plan.field}" value ${JSON.stringify(plan.value)} matches no row of "${plan.target.table}" (column "${plan.target.field}"), so nothing was written.`
+                    );
+                } else if (plan.reason === 'ref-restricted') {
+                    warn(
+                        'write-refused', `commit:restrict:${plan.table}:${plan.field}`,
+                        `cannot delete row ${JSON.stringify(plan.value)} of "${plan.target}": "${plan.table}.${plan.field}" still references it with onDelete: "restrict".`
+                    );
+                }
+            }
+            return null;
+        }
+
+        const out: Record<string, Datum[]> = { ...proposedTables };
+        for (const t of plan.cascadedTables) {
+            const committedRows = state.tables[t] || [];
+            const cascadedRows = plan.draft[t] || [];
+            const locked = isLockedIn(t, actor);
+            if (locked) {
+                const keptObjs = new Set(cascadedRows);
+                const touchedLocked = committedRows.some((row, i) => locked(row, i) && !keptObjs.has(row));
+                if (touchedLocked) {
+                    if (!preview) {
+                        warn(
+                            'write-refused', `commit:cascade:locked:${t}`,
+                            `a locked row of "${t}" depends on the changed or removed key, so nothing was written.`
+                        );
+                    }
+                    return null;
+                }
+            }
+            const checked = checkRows(t, cascadedRows, { actor, preview, tables: plan.draft });
+            if (!checked) return null;
+            if (options.afterCascade && !options.afterCascade(t, checked, plan.draft)) return null;
+            plan.draft[t] = checked;
+            out[t] = checked;
+        }
         return out;
     };
 
@@ -298,6 +380,6 @@ export function createTables(
     return {
         tableOf, targetTableOf, tableNamed, primaryRows, auditRows,
         seedContext, isContextRow, reportedRows, rowIndexOf, reportedIndexOf, shapeData,
-        recountSeed, isLockedIn, lockRowsIn, constraintsIn, checkRows,
+        recountSeed, isLockedIn, lockRowsIn, constraintsIn, checkRows, checkCommit,
     };
 }

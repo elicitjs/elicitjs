@@ -89,12 +89,54 @@ export interface FieldSchema {
   // demanding the keyboard (see nextCategory in edit/shared.ts).
   key?: boolean;
   // For a `ref` field: which column it points at.
-  //   omitted        the NODES-role table's `key: true` field — the case essentially
-  //                  every time, and why a link's source/target need no `to` at all
-  //   'id'           that column of the nodes table, named explicitly
-  //   'links.id'     a column of another table (table.column), for a cross-reference
+  //   omitted        the NODES-role table's `key: true` field (or primary table)
+  //   'claims'       another table's `key: true` field
+  //   'id'           that column of the nodes/primary table
+  //   'links.id'     a column of another table (table.column)
   // A ref's domain is DERIVED from the target column, so it is never declared here.
   to?: string;
+  // For a `ref` or end column: what happens when a referenced target row is deleted.
+  //   'cascade'  (default) delete the referencing row (checked against locks/constraints)
+  //   'restrict' refuse deleting the target row while any row references it
+  //   'setNull'  set this column to null on referencing rows
+  onDelete?: OnDeletePolicy;
+}
+
+export type OnDeletePolicy = 'cascade' | 'restrict' | 'setNull';
+
+export interface RefSummary {
+  field: string;
+  to: { table: string; field: string };
+  onDelete: OnDeletePolicy;
+}
+
+export interface LinkEndSpec {
+  field: string;
+  table: string;
+  key: string | null;
+}
+
+export interface LinkSummary {
+  table: string;
+  source: LinkEndSpec;
+  target: LinkEndSpec;
+  directed: boolean;
+  multi: boolean;
+  selfLoops: boolean;
+  acyclic: boolean;
+  tree: boolean;
+  sets: boolean;
+}
+
+export interface DatasetStructure {
+  structure: Structure;
+  primary: string;
+  tables: Record<string, {
+    role: string | null;
+    key: string | null;
+    refs: RefSummary[];
+  }>;
+  links: LinkSummary[];
 }
 
 // Who initiated a write to the dataset. `'person'` is the default for pointer
@@ -193,18 +235,22 @@ export type Structure = 'table' | 'network';
 export interface TableSpec {
   role?: string;
   fields: FieldMapInput;
-  // Links only: does an ordered pair of this table's ends mean a DIRECTION? See
-  // TableSchema.directed — the flag is tri-state on purpose.
+  // Links only: whether source→target has a direction (defaults to false).
   directed?: boolean;
-  // Links only: may one pair be joined by more than one link? See TableSchema.multi.
+  // Links only: may one pair be joined by more than one link? Defaults to false.
   multi?: boolean;
-  // Links only: may a link join a node to itself? See TableSchema.selfLoops.
+  // Links only: may a link join a node to itself? Defaults to false.
   selfLoops?: boolean;
+  // Links only: directed acyclic graph (no cycles). Brings `directed: true` and `selfLoops: false`.
+  acyclic?: boolean;
   // Links only: one parent per child and no cycles. Brings `directed: true`,
-  // `multi: false` and `selfLoops: false`; stating the opposite of one throws.
+  // `acyclic: true`, `multi: false` and `selfLoops: false`.
   tree?: boolean;
   // The same fact as `tree`, by its other name.
   nesting?: boolean;
+  // Links only: overlapping set memberships (acyclic DAG, many sets per member).
+  // Brings `directed: true`, `acyclic: true`, `multi: false` and `selfLoops: false`.
+  sets?: boolean;
 }
 
 // `DatasetSpec.schema` as an author may write it. A bare field map is a single-table
@@ -310,27 +356,15 @@ export interface TableSchema {
   stated?: Record<string, boolean>;
   // Links only. One parent per child and no cycles (`tree` or `nesting`).
   tree?: boolean;
-  // Links only. Does an ordered pair of this table's ends mean a
-  // DIRECTION? TRI-STATE, and callers must keep all three apart:
-  //   true       source→target is a direction — arrows by default, reciprocal
-  //              pairs bow apart, `edit.network.reverse` is meaningful.
-  //   false      the pair is unordered — `connect` refuses B→A once A→B exists.
-  //   undefined  the schema has no opinion; every chart written before this flag
-  //              existed, and the reason `arrow: 'auto'` resolves to none.
-  // Read it through `isDirected(spec)` rather than reaching for the table.
+  // Links only. Directed acyclic graph (no cycles). Implies directed: true, selfLoops: false.
+  acyclic?: boolean;
+  // Links only. Whether source→target has a direction. Defaults to false on links tables.
   directed?: boolean;
-  // Links only. May a GESTURE join one pair with a second link (a multigraph)?
-  // Unstated means no: `connect` and `rewire` refuse a pair that already has a link
-  // (and, with `directed: false`, its mirror). Rows that already hold a parallel
-  // pair still draw, fanned apart; only an explicit `false` reports them.
+  // Links only. May one pair be joined by more than one link? Defaults to false.
   multi?: boolean;
-  // Links only. A member may belong to any number of sets, with no self-containment,
-  // duplicates or cycles. Implies directed: true, multi: false, selfLoops: false.
+  // Links only. Overlapping set memberships (acyclic DAG, many sets per member).
   sets?: boolean;
-  // Links only. May a GESTURE join a node to itself? Unstated means no, since a
-  // drop back on the node you dragged from is usually a slip. A loop already in the
-  // data still draws; only an explicit `false` reports it. Read both through
-  // `linkRulesOf(spec)`.
+  // Links only. May a link join a node to itself? Defaults to false.
   selfLoops?: boolean;
 }
 
@@ -341,14 +375,14 @@ export interface SchemaSpec {
   tables: Record<string, TableSchema>;
   // role -> table NAME. The indirection that makes table names renameable.
   byRole: Record<string, string>;
-  // The primary table's NAME: `data` for a table, the `nodes` table for a network.
-  // A bare-array `data` seeds this one, and a mark with no `table` draws it.
+  // The primary table's NAME: `data` for a table, the `nodes` table (or first
+  // non-links table) for a network.
   primary: string;
   // Every links table, resolved. Read through `linksOf` / `linksIn` (core/schema.ts).
   links: LinksSpec[];
 }
 
-// A table whose rows join two rows of the nodes table, as the schema resolves it.
+// A table whose rows join two rows across one or two tables, as the schema resolves it.
 export interface LinksSpec {
   // The links table's name.
   table: string;
@@ -356,14 +390,20 @@ export interface LinksSpec {
   // target the child. Null when the table does not declare the column.
   source: string | null;
   target: string | null;
-  // The table both ends name, and its key column.
-  nodes: string;
+  // Resolved target table and key column for each end.
+  sourceEnd: LinkEndSpec;
+  targetEnd: LinkEndSpec;
+  // When both ends target one table, its name; null for bipartite links.
+  nodes: string | null;
+  // When both ends target one key column, its name; null for bipartite links.
   key: string | null;
   // One parent per child and no cycles: a nesting.
   tree: boolean;
   // Overlapping set memberships (acyclic DAG, many sets per member).
   sets?: boolean;
-  directed: boolean | undefined;
+  // No cycles along directed edges.
+  acyclic: boolean;
+  directed: boolean;
   multi: boolean;
   selfLoops: boolean;
 }
@@ -2085,10 +2125,14 @@ export interface MarkBuildContext {
   // The node table's box rule (see `Mark.nodeBox`), or null when no mark drawing
   // the nodes declares one. What `link` docks to and routes around.
   nodeBox?: NodeBoxRule | null;
+  // Per-table box rule lookup for bipartite and multi-node-table networks.
+  nodeBoxFor?: (table: string) => NodeBoxRule | null;
   // The node table's ports rule: which edges of one node row a link may leave or
   // enter by (from a node mark's `ports` channel), or null when no node has ports.
   // An end on a node with ports meets it at a port.
   nodePorts?: ((row: Datum, index: number, rows: Datum[]) => Record<string, 'out' | 'in' | 'both'> | null) | null;
+  // Per-table ports rule lookup for bipartite and multi-node-table networks.
+  nodePortsFor?: (table: string) => ((row: Datum, index: number, rows: Datum[]) => Record<string, 'out' | 'in' | 'both'> | null) | null;
   // Which node rows may hold others, in a chart that draws containers (`constraints.contain`,
   // a mark's `contains`), or null when nothing says. `link` routes across such a row
   // while it is empty, as it does across one that holds rows.
@@ -3338,6 +3382,8 @@ export interface Dataset<D extends DatasetData = DatasetData> {
   // (edit.axis.*) reshaped. The caller's original spec.schema is never mutated.
   // The original table shape, with type names and domain arrays expanded to field objects.
   getSchema(): SchemaOutput;
+  // Canonical resolved table, key, ref, and link metadata (read-only copy).
+  getStructure(): DatasetStructure;
   // Every row whose cells have been explicitly modified since the seed or last setData(),
   // with which fields were touched and by which actor. Survives returning a value to its seed.
   getTouched(): TouchedEntry[];
@@ -3428,24 +3474,24 @@ export interface Dataset<D extends DatasetData = DatasetData> {
   // Add or remove ONE row, leaving the rest of the selection alone — the external
   // counterpart of a shift-click under edit.select({ multi: true }).
   toggleSelection(row: RowRef): boolean;
-  // Select every row of the primary table.
-  selectAll(): boolean;
+  // Select every row of a table (defaults to the primary table).
+  selectAll(options?: { table?: string }): boolean;
   // Select by CATEGORY / predicate: select rows matching { field: value } (or a
   // predicate function receiving a copy of each tested row). No match clears.
   // `{ all: true }` takes every match; the default is the first only.
   selectWhere(
     predicate: (d: Datum, i: number) => boolean,
-    options?: { all?: boolean }
+    options?: { all?: boolean; table?: string }
   ): boolean;
   selectWhere(
     predicate: (d: Datum, i: number) => boolean,
     ignored: unknown,
-    options: { all?: boolean } | undefined
+    options: { all?: boolean; table?: string } | undefined
   ): boolean;
   selectWhere(
     field: string,
     value?: unknown,
-    options?: { all?: boolean }
+    options?: { all?: boolean; table?: string }
   ): boolean;
   // Clear the selection entirely.
   clearSelection(): boolean;

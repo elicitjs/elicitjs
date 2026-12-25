@@ -2083,7 +2083,7 @@
             "submitted": true
           },
           "context": "The person pressed Submit on \"What do you need to gather for the application?\" (chart c3f9a1b, specId s1): this is their answer.\nChanges from the starting rows (6):\n- notes \"portfolio\" added: {\"id\":\"portfolio\",\"label\":\"Portfolio\",\"kind\":\"sticky\",\"color\":\"green\",\"x\":18,\"y\":40}\n- notes \"sample\" added: {\"id\":\"sample\",\"label\":\"Writing sample\",\"kind\":\"sticky\",\"color\":\"pink\",\"x\":88,\"y\":70}\n- notes \"ask\" added: {\"id\":\"ask\",\"label\":\"Ask referees by Thursday\",\"kind\":\"sticky\",\"color\":\"pink\",\"x\":50,\"y\":12}\n- links[3] added: {\"source\":\"portfolio\",\"target\":\"app\",\"label\":\"\"}\n- links[4] added: {\"source\":\"sample\",\"target\":\"app\",\"label\":\"\"}\n- links[5] added: {\"source\":\"ask\",\"target\":\"refs\",\"label\":\"\"}\nThese rows are their answer. read_chart(\"c3f9a1b\") gives the chart as it is now, and update_chart changes it.",
-          "message": "I've submitted my answer to \"What do you need to gather for the application?\" (chart c3f9a1b).",
+          "message": "My answer to \"What do you need to gather for the application?\" (chart c3f9a1b): 7 notes, 6 links.",
           "card": {
             "spec": {
               "widget": {
@@ -4683,7 +4683,7 @@
             "specId": "s2",
             "file": "priorities"
           },
-          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1334162,\n  \"library\": \"elicitjs 0.8.0-alpha.0, embedded in the page\"\n}"
+          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1352627,\n  \"library\": \"elicitjs 0.8.0-alpha.0, embedded in the page\"\n}"
         },
         {
           "hidden": false,

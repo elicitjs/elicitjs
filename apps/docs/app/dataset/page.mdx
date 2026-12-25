@@ -150,7 +150,7 @@ A chart with no edits draws the dataset and redraws after every commit, like any
 
 `set` returns `true` when the write commits. `set` returns `false` when a constraint rejects the value or the value is unchanged. `set` also returns `false`, and logs a warning, when the row is locked, the field is undeclared, the index is out of range or the field's type cannot hold the value.
 
-`set` changes cells on rows that already exist. To add, update or remove rows in one undoable step, call `ds.apply(ops, { actor })` with `{ op: "add", row }`, `{ op: "set", index | key, values }` or `{ op: "remove", index | key }`. `ds.set`, `ds.setDomain`, `ds.apply` and `ds.transaction` all accept `{ actor }` (`"person"`, `"agent"` or `"seed"`), which attributes writes on `ChangeInfo`, `ds.getTouched()` and actor-aware [`lock`](/editing/existence#predicate) predicates. To replace every row and clear the undo history, call `setData`. To run a named edit through a chart's scales, use [`chart.control`](/editing/external-controls).
+`set` changes cells on rows that already exist. To add, update or remove rows in one undoable step, call `ds.apply(ops, { actor })` with `{ op: "add", row }`, `{ op: "set", index | key, values }` or `{ op: "remove", index | key }`. `ds.apply` validates keys, references, `onDelete` policies, constraints and locks across the finished batch, so adding a link and its target node in one batch commits in either order, and an invalid reference rejects the batch without writing. `ds.set`, `ds.setDomain`, `ds.apply` and `ds.transaction` all accept `{ actor }` (`"person"`, `"agent"` or `"seed"`), which attributes writes on `ChangeInfo`, `ds.getTouched()` and actor-aware [`lock`](/editing/existence#predicate) predicates. To replace every row and clear the undo history, call `setData`. To run a named edit through a chart's scales, use [`chart.control`](/editing/external-controls).
 
 <Example
   code={aSliderBesideTwoCharts}
@@ -248,6 +248,8 @@ Each event passes these arguments to its listener:
 - `render` and `destroy` pass no arguments.
 
 `ds.getTouched()` returns the rows and fields edited since the seed or last `setData()`, each with its `table`, reported `index`, optional `key`, `fields` and last `actor`. A row stays touched even when a drag returns the row to its starting value. `undo()` and `redo()` restore the touched list with each snapshot.
+
+`ds.getStructure()` returns a read-only summary of the dataset&rsquo;s structure: `structure`, `primary`, `nodes`, `tables`, `keys`, `refs` and `links`. Use `getStructure()` in custom UI or host code instead of inspecting raw schema objects.
 
 `chart.destroy()` fires `destroy` once, removes the listeners added through `chart.on()` and stops the chart from drawing. Later calls to `chart.on()` do nothing. Listeners added through `ds.on()` stay active.
 

@@ -562,6 +562,7 @@ export function createChartApi(chart: ChartState, deps: ApiDeps): Chart {
         // The dataset's methods, delegated (the same functions).
         getData: dataset.getData,
         getSchema: dataset.getSchema,
+        getStructure: dataset.getStructure,
         getTouched: dataset.getTouched,
         setData: dataset.setData,
         setDomain: dataset.setDomain,

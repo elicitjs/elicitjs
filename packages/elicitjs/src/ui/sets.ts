@@ -5,35 +5,25 @@ import { nearestView } from './place.ts';
 import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from './guard.ts';
 import type { Chart, Datum, EditInfo, Point, SceneView, SetsUiOptions, UiPart } from '../types.ts';
 
-/** A table entry's columns in either spelling. */
-const columnsOf = (entry: any) => (entry && entry.fields) || entry || {};
-
-/** Resolve the sets table and its key/end columns from the chart's public schema. */
+/** Resolve the sets table and its key/end columns from the chart's canonical structure. */
 function setsSchemaOf(
     chart: Chart,
     tableOpt: string | undefined,
 ): { nodes: string, sets: string, setCol: string, memberCol: string, keyCol: string } | null {
-    const schema = chart.getSchema() as any;
-    if (!schema || schema.structure !== 'network' || !schema.tables) return null;
-    const tables = schema.tables;
-    const candidates = Object.entries<any>(tables).filter(([, t]) => t && typeof t === 'object' && t.sets === true);
+    const st = chart.getStructure();
+    if (st.structure !== 'network') return null;
+    const candidates = st.links.filter((l) => l.sets);
     const hit = tableOpt != null
-        ? candidates.find(([n]) => n === tableOpt)
+        ? candidates.find((l) => l.table === tableOpt)
         : (candidates.length === 1 ? candidates[0] : null);
-    if (!hit) return null;
-    const [setsTable, setsEntry] = hit;
-    const fields = columnsOf(setsEntry);
-    const setCol = Object.keys(fields).find((f) => fields[f] && (fields[f].type === 'set' || fields[f].type === 'source'));
-    const memberCol = Object.keys(fields).find((f) => fields[f] && (fields[f].type === 'member' || fields[f].type === 'target'));
-    if (!setCol || !memberCol) return null;
-
-    const nodesEntry = Object.entries<any>(tables).find(([n, t]) => (t && t.role === 'nodes') || n === 'nodes');
-    if (!nodesEntry) return null;
-    const [nodesTable, nTable] = nodesEntry;
-    const nFields = columnsOf(nTable);
-    const keyCol = Object.keys(nFields).find((f) => nFields[f] && nFields[f].key === true);
-    if (!keyCol) return null;
-    return { nodes: nodesTable, sets: setsTable, setCol, memberCol, keyCol };
+    if (!hit || !hit.source.key) return null;
+    return {
+        nodes: hit.source.table,
+        sets: hit.table,
+        setCol: hit.source.field,
+        memberCol: hit.target.field,
+        keyCol: hit.source.key,
+    };
 }
 
 /**

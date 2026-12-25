@@ -192,15 +192,23 @@ describe('the engine holds the tree', () => {
         return el;
     };
 
-    it('drops seeded rows that break it and reports all three tables', () => {
+    it('keeps seeded rows that break the tree as given, warns, and treeOf ignores the cycle', () => {
         const el = chart({ nodes: nodes('a', 'b'), nesting: [nest('b', 'a'), nest('a', 'b')] });
-        expect(el.getData()).toEqual({ nodes: nodes('a', 'b'), nesting: [nest('b', 'a')] });
+        // Seed rows are preserved without silent deletion; treeOf tolerates and cuts the cycle.
+        expect(el.getData()).toEqual({ nodes: nodes('a', 'b'), nesting: [nest('b', 'a'), nest('a', 'b')] });
+        const tree = treeOf(normalizeSchema(schema()), el.getData());
+        expect(tree.parentOf(1)).toBe(0);
+        expect(tree.parentOf(0)).toBe(null);
     });
 
-    it('setData repairs a dangling membership and a cycle', () => {
+    it('setData preserves seeded rows as given while treeOf ignores dangling and cyclic rows', () => {
         const el = chart({ nodes: nodes('a', 'b'), nesting: [] });
         el.setData({ nodes: nodes('a', 'b', 'c'), nesting: [nest('b', 'a'), nest('c', 'zzz'), nest('a', 'b')] });
-        expect(el.getData().nesting).toEqual([nest('b', 'a')]);
+        expect(el.getData().nesting).toEqual([nest('b', 'a'), nest('c', 'zzz'), nest('a', 'b')]);
+        const tree = treeOf(normalizeSchema(schema()), el.getData());
+        expect(tree.parentOf(1)).toBe(0);
+        expect(tree.parentOf(0)).toBe(null);
+        expect(tree.parentOf(2)).toBe(null);
     });
 
     it('deleting a container removes what is inside it, at every depth', () => {

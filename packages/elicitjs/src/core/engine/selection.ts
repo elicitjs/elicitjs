@@ -375,23 +375,48 @@ export function createSelection(
         return moved;
     };
 
-    // Select every row of the primary table.
-    const selectAll = () => select(reportedRows(schemaSpec.primary).map((_, i) => i));
+    // Select every row of a table (defaults to the primary table).
+    const selectAll = (options?: { table?: string }) => {
+        const table = options && options.table != null ? options.table : schemaSpec.primary;
+        if (!Object.hasOwn(schemaSpec.tables, table)) {
+            warn(
+                'unknown-table', `selectAll:table:${table}`,
+                `selectAll({ table: "${table}" }): the dataset has no table "${table}". ` +
+                `Its tables are ${Object.keys(schemaSpec.tables || {}).map((t) => `"${t}"`).join(', ')}.`
+            );
+            return false;
+        }
+        const rows = reportedRows(table);
+        const refs: RowRef[] = table === schemaSpec.primary
+            ? rows.map((_, i) => i)
+            : rows.map((_, i) => ({ table, index: i }));
+        return select(refs);
+    };
 
     // Select rows where `field === value` (or a predicate matches). The first match
     // only, unless `{ all: true }`. No match clears the selection.
     const selectWhere = (where: any, value?: any, options?: any) => {
         if (typeof where === 'function' && options === undefined) options = value;
+        const table = options && options.table != null ? options.table : schemaSpec.primary;
+        if (!Object.hasOwn(schemaSpec.tables, table)) {
+            warn(
+                'unknown-table', `selectWhere:table:${table}`,
+                `selectWhere(..., { table: "${table}" }): the dataset has no table "${table}". ` +
+                `Its tables are ${Object.keys(schemaSpec.tables || {}).map((t) => `"${t}"`).join(', ')}.`
+            );
+            return false;
+        }
         const match = typeof where === 'function'
             ? (d: Datum, i: number) => where(structuredClone(d), i)
             : (d: Datum) => d && d[where] === value;
-        const rows = reportedRows(schemaSpec.primary);
+        const rows = reportedRows(table);
+        const toRef = (i: number): RowRef => (table === schemaSpec.primary ? i : { table, index: i });
         if (options && options.all) {
-            const hits = rows.map((d, i) => (match(d, i) ? i : -1)).filter((i) => i >= 0);
+            const hits = rows.map((d, i) => (match(d, i) ? toRef(i) : null)).filter((r): r is RowRef => r !== null);
             return select(hits.length ? hits : null);
         }
         const i = rows.findIndex(match);
-        return select(i < 0 ? null : i);
+        return select(i < 0 ? null : toRef(i));
     };
 
     // Clear the selection entirely.

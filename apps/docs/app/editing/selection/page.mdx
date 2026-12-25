@@ -125,7 +125,9 @@ chart.select(2);                                 // selects row 2 alone
 chart.select([0, 2]);                            // selects rows 0 and 2 alone
 chart.toggleSelection(3);                        // adds or removes row 3
 chart.selectAll();
+chart.selectAll({ table: "links" });             // selects every link row
 chart.selectWhere("group", "North", { all: true });   // selects every North row
+chart.selectWhere("weight", 1, { table: "links", all: true });
 chart.clearSelection();
 
 chart.getSelection();                            // 0  (the lowest, or null)
@@ -133,7 +135,7 @@ chart.getSelectionAll();                         // [0, 2]
 chart.on("select", (first, all) => …);
 ```
 
-A row of the primary table is named by its index. On a network or hierarchy, a row of another table is named by `{ table, index }`, as in `chart.select({ table: "links", index: 1 })`. `getSelectionAll()` lists such rows after the primary table’s rows, as in `[0, 2, { table: "links", index: 1 }]`.
+A row of the primary table is named by its index. On a network or hierarchy, a row of another table is named by `{ table, index }`, as in `chart.select({ table: "links", index: 1 })`. `getSelectionAll()` lists such rows after the primary table’s rows, as in `[0, 2, { table: "links", index: 1 }]`. Pass `{ table }` to `selectAll` or `selectWhere` to search another table.
 
 `selectWhere` selects the first match by default. Pass `{ all: true }` to select every row of a category, which a control that names a value usually needs. `chart.selectWhere(d => d.score > 80, { all: true })` selects every row with a score above 80. The predicate receives a copy of each row and the row’s index in `getData()`. `selectWhere` skips context rows, and clears the selection when no row matches.
 

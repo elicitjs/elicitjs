@@ -29,7 +29,7 @@ const memberships = new WeakMap();
 export function membershipOf(spec: SchemaSpec, table?: string | null): SetsSpec | null {
     const list = spec && spec.links ? spec.links.filter((l) => l.sets) : [];
     const found = table != null ? list.find((l) => l.table === table) : (list.length === 1 ? list[0] : null);
-    if (!found || !found.source || !found.target || !found.key) return null;
+    if (!found || !found.source || !found.target || !found.nodes || !found.key) return null;
     let out = memberships.get(found);
     if (!out) {
         out = { table: found.table, set: found.source, member: found.target, nodes: found.nodes, key: found.key };
@@ -196,7 +196,7 @@ export function setsOf(spec: SchemaSpec, tables: Record<string, Datum[]>, table?
     return graph;
 }
 
-export type SetsProblem = { kind: 'self' | 'duplicate' | 'cycle'; row: number; set: any; member: any };
+export type SetsProblem = { kind: 'self' | 'duplicate' | 'cycle'; row: number; set: any; member: any; key: string };
 
 /**
  * The membership rows that contradict a sets DAG: a node inside itself, a
@@ -212,7 +212,15 @@ export function setsProblems(
     if (!specM) return [];
     const problems: SetsProblem[] = [];
     const childrenByKey: Map<any, Set<any>> = new Map();
+    const counts: Map<string, number> = new Map();
     const rows = (tables && tables[specM.table]) || [];
+
+    const push = (kind: 'self' | 'duplicate' | 'cycle', row: number, set: unknown, member: unknown) => {
+        const base = `${kind}:${String(set)}>${String(member)}`;
+        const n = (counts.get(base) || 0) + 1;
+        counts.set(base, n);
+        problems.push({ kind, row, set, member, key: `${base}:${n}` });
+    };
 
     const reachesKey = (start: any, target: any) => {
         const seen = new Set([start]);
@@ -234,10 +242,10 @@ export function setsProblems(
         const set = row[specM.set];
         const member = row[specM.member];
         if (set === undefined || set === null || member === undefined || member === null) return;
-        if (set === member) { problems.push({ kind: 'self', row: i, set, member }); return; }
+        if (set === member) { push('self', i, set, member); return; }
         let kids = childrenByKey.get(set);
-        if (kids && kids.has(member)) { problems.push({ kind: 'duplicate', row: i, set, member }); return; }
-        if (reachesKey(member, set)) { problems.push({ kind: 'cycle', row: i, set, member }); return; }
+        if (kids && kids.has(member)) { push('duplicate', i, set, member); return; }
+        if (reachesKey(member, set)) { push('cycle', i, set, member); return; }
         if (!kids) childrenByKey.set(set, (kids = new Set()));
         kids.add(member);
     });

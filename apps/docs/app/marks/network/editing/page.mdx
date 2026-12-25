@@ -25,7 +25,7 @@ Three edits apply only to networks: `connect`, `rewire` and `reverse`. Nodes and
 
 `edit.network.rewire()` moves a link's ends to other nodes. When the link has side and offset columns, drag an end along its own node's edge to place the end there. Drop the end on the node's body to let `dock` place the end. See [Placing ends on an edge](/marks/network/ports#placing).
 
-`edit.network.reverse()` on the `link` mark swaps a link's two ends when you click the link. The side and offset columns that the link's channels name swap with the ends, so each node keeps the port where the link meets the node. Every other column keeps its value. Give `reverse` a `when` if the `link` mark carries another click edit. On a links table declared `directed: false`, `reverse` leaves the row unchanged and logs a warning. When the opposite link already exists and the links table does not declare `multi: true`, `reverse` also leaves the row unchanged and logs a warning.
+`edit.network.reverse()` on the `link` mark swaps a link's two ends when you click the link. The side and offset columns that the link's channels name swap with the ends, so each node keeps the port where the link meets the node. Every other column keeps its value. Give `reverse` a `when` if the `link` mark carries another click edit. On an undirected links table (the default, `directed: false`) or a bipartite links table, `reverse` leaves the row unchanged and logs a warning. When the opposite link already exists and the links table does not declare `multi: true`, `reverse` also leaves the row unchanged and logs a warning.
 
 `create()` mints a node where you click. The new node gets a value in the nodes table's `key` column, so you can link the node at once.
 

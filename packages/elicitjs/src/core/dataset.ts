@@ -1,6 +1,5 @@
-import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, valueField, domainProblem, readDomain, schemaDefaults } from './schema.ts';
-import { nestingOf, enforceTree } from './hierarchy.ts';
-import { membershipOf, enforceSets } from './sets.ts';
+import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, coerceToType, coerceTables, fitToDomain, valueField, domainProblem, readDomain, schemaDefaults } from './schema.ts';
+import { structureOf } from './relations.ts';
 import { warn } from './dev.ts';
 import { createTables } from './engine/tables.ts';
 import { sameCell } from '../constraints/define.ts';
@@ -95,19 +94,16 @@ export function createDataset(spec: DatasetSpec, makeChart: (dataset: any, spec:
     const accessors = createTables(state, { spec, schemaSpec, seedSchemaSpec });
     const {
         seedContext, isContextRow, recountSeed, shapeData, primaryRows, reportedRows,
-        rowIndexOf, reportedIndexOf, isLockedIn, checkRows, auditRows,
+        rowIndexOf, reportedIndexOf, isLockedIn, checkRows, checkCommit, auditRows,
     } = accessors;
 
     // Context rows (spec.context) are decided once, over the seed.
     seedContext();
     // Seed row counts for `lock: 'seed'`.
     recountSeed();
-    // Check the seed rows against the schema once. An edit cannot add an
-    // undeclared column, so the seed is the only source of a mismatch.
+    // Check the seed rows against the schema once. Seed rows are accepted as given;
+    // violations warn once and new writes reject further violations.
     validateTables(schemaSpec, state.tables);
-    // A hierarchy must be a tree and sets must be acyclic: drop flagged rows.
-    enforceTree(schemaSpec, state.tables);
-    enforceSets(schemaSpec, state.tables);
     // Name the seed rows a constraint already rejects (kept as they are).
     auditRows();
 
@@ -401,13 +397,8 @@ export function createDataset(spec: DatasetSpec, makeChart: (dataset: any, spec:
         state.tables = next;
         // A reseed is new seed data, so it gets the same contract check as spec.data.
         // Check against the declared domain (seedSchemaSpec) so a zoomed view never warns.
+        // Seed rows are kept as given; violations warn once.
         validateTables(schemaSpec, state.tables, 'setData()', seedSchemaSpec);
-        // A hierarchy or sets table gets the same ref and structure repairs a commit gets.
-        if (nestingOf(schemaSpec) || membershipOf(schemaSpec)) {
-            enforceRefs(schemaSpec, state.tables);
-            enforceTree(schemaSpec, state.tables);
-            enforceSets(schemaSpec, state.tables);
-        }
         auditRows();
         recountSeed();
         layout.pending = true;
@@ -581,16 +572,23 @@ export function createDataset(spec: DatasetSpec, makeChart: (dataset: any, spec:
         const proposed = rows.map((d, j) => (j === i ? { ...d, [field]: stored } : d));
         const checked = checkRows(table, proposed, { activeIndex: i, field, actor });
         if (!checked) return false;
+        const keyRenames = t.key === field && rows[i][field] != null && stored != null && rows[i][field] !== stored
+            ? [{ table, from: rows[i][field], to: stored }]
+            : undefined;
+        const committed = checkCommit({ [table]: checked }, { actor, warnOnReject: true, keyRenames });
+        if (!committed) return false;
         // A repair may rebuild rows with the values they already had: nothing to commit.
-        const same = (a: any, b: any) => a === b || (!!a && !!b
+        const same = (a: Datum, b: Datum) => a === b || (!!a && !!b
             && Object.keys(a).length === Object.keys(b).length
             && Object.keys(a).every((k) => sameCell(a[k], b[k])));
-        if (checked.length === rows.length && checked.every((d, j) => same(d, rows[j]))) return false;
+        const anyTableChanged = Object.entries(committed).some(([name, nextRows]) => {
+            const prevRows = state.tables[name] || [];
+            return nextRows.length !== prevRows.length || nextRows.some((d, j) => !same(d, prevRows[j]));
+        });
+        if (!anyTableChanged) return false;
         history.endTxn();
         history.recordHistory(undefined, actor);
-        state.tables[table] = checked;
-        // Drop rows whose `ref` no longer resolves, as a commit does.
-        enforceRefs(schemaSpec, state.tables);
+        for (const [name, nextRows] of Object.entries(committed)) state.tables[name] = nextRows;
         history.endTxn();
         // Data from outside: every chart redraws; the first to render settles a hierarchy.
         layout.pending = true;
@@ -600,147 +598,172 @@ export function createDataset(spec: DatasetSpec, makeChart: (dataset: any, spec:
         return true;
     };
 
-    // Apply row-level authoring ops (`add`, `set`, `remove`) as one undoable step,
-    // running schema coercion, constraints, actor-aware locks and ref/tree/sets checks.
+    // Apply row-level authoring ops (`add`, `set`, `remove`) as one atomic undoable step,
+    // running schema coercion, constraints, actor-aware locks and ref/key/link invariants
+    // across the combined batch draft.
     const apply = (input: RowOp | RowOp[], options: ApplyOptions = {}): boolean => {
         const ops = Array.isArray(input) ? input : [input];
         if (!ops.length) return false;
         const actor = (options && options.actor) || history.activeActor() || 'person';
-        let anyChanged = false;
+        const draft: Record<string, Datum[]> = { ...state.tables };
+        const touchedTables: Set<string> = new Set();
+        const opMeta: Map<string, { activeIndex: number | null; field?: string; fields?: string[] }> = new Map();
+        const keyRenames: Array<{ table: string; from: unknown; to: unknown }> = [];
         const committedOps: RowOp[] = [];
 
-        const close = history.holding() ? null : history.transaction(actor);
-        try {
-            for (const op of ops) {
-                if (!op || typeof op !== 'object') continue;
-                const table = op.table != null ? op.table : schemaSpec.primary;
-                const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
-                if (!t) {
-                    warn('unknown-table', `apply:table:${table}`, `apply(): unknown table "${table}".`);
-                    continue;
+        for (const op of ops) {
+            if (!op || typeof op !== 'object') continue;
+            const table = op.table != null ? op.table : schemaSpec.primary;
+            const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
+            if (!t) {
+                warn('unknown-table', `apply:table:${table}`, `apply(): unknown table "${table}".`);
+                continue;
+            }
+            const rows = draft[table] || [];
+            const keyField = keyFieldOf(table);
+            const seedTable = seedSchemaSpec.tables[table];
+
+            const resolveRowIndex = () => {
+                if (op.key !== undefined && keyField) {
+                    const found = rows.findIndex((r) => !isContextRow(table, r) && r && sameCell(r[keyField], op.key));
+                    if (found >= 0) return found;
+                    return rows.findIndex((r) => !isContextRow(table, r) && r && String(r[keyField]) === String(op.key));
                 }
-                const rows = state.tables[table] || [];
-                const keyField = keyFieldOf(table);
-                const seedTable = seedSchemaSpec.tables[table];
+                if (Number.isInteger(op.index) && (op.index as number) >= 0) {
+                    const targetIdx = op.index as number;
+                    if (!state.contextRows[table]) return targetIdx < rows.length ? targetIdx : -1;
+                    let reported = 0;
+                    for (let j = 0; j < rows.length; j++) {
+                        if (isContextRow(table, rows[j])) continue;
+                        if (reported === targetIdx) return j;
+                        reported++;
+                    }
+                }
+                return -1;
+            };
 
-                const resolveRowIndex = () => {
-                    if (op.key !== undefined && keyField) {
-                        const found = rows.findIndex((r) => !isContextRow(table, r) && r && sameCell(r[keyField], op.key));
-                        if (found >= 0) return found;
-                        return rows.findIndex((r) => !isContextRow(table, r) && r && String(r[keyField]) === String(op.key));
+            if (op.op === 'add') {
+                const base = schemaDefaults(t.fields);
+                const rawRow = op.row && typeof op.row === 'object' ? { ...base, ...structuredClone(op.row) } : base;
+                let ok = true;
+                for (const [k, v] of Object.entries(rawRow)) {
+                    if (!Object.hasOwn(t.fields, k)) continue;
+                    const coerced = coerceToType(v, t.fields[k]);
+                    if (coerced === undefined && v !== undefined && v !== null) {
+                        warn('type-mismatch', `apply:add:${table}.${k}`, `apply(add): "${k}" cannot hold ${JSON.stringify(v)}.`);
+                        ok = false; break;
                     }
-                    if (Number.isInteger(op.index) && (op.index as number) >= 0) {
-                        return rowIndexOf(table, op.index as number);
-                    }
-                    return -1;
-                };
-
-                let proposed: Datum[] | null = null;
-                let activeIndex: number | null = null;
-                let field: string | undefined;
-                let fields: string[] | undefined;
-
-                if (op.op === 'add') {
-                    const base = schemaDefaults(t.fields);
-                    const rawRow = op.row && typeof op.row === 'object' ? { ...base, ...structuredClone(op.row) } : base;
-                    let ok = true;
-                    for (const [k, v] of Object.entries(rawRow)) {
-                        if (!Object.hasOwn(t.fields, k)) continue;
-                        const coerced = coerceToType(v, t.fields[k]);
-                        if (coerced === undefined && v !== undefined && v !== null) {
-                            warn('type-mismatch', `apply:add:${table}.${k}`, `apply(add): "${k}" cannot hold ${JSON.stringify(v)}.`);
-                            ok = false; break;
-                        }
-                        if (coerced !== undefined) {
-                            const limited = valueField(t.fields[k], seedTable && seedTable.fields[k]);
-                            const fit = fitToDomain(coerced, limited);
-                            if (!fit.ok) {
-                                warn('out-of-domain', `apply:add:domain:${table}.${k}`, `apply(add): "${k}" value ${JSON.stringify(v)} is outside its domain.`);
-                                ok = false; break;
-                            }
-                            rawRow[k] = fit.value;
-                        }
-                    }
-                    if (!ok) continue;
-                    proposed = [...rows, rawRow];
-                    activeIndex = proposed.length - 1;
-                } else if (op.op === 'set') {
-                    const i = resolveRowIndex();
-                    if (i < 0 || i >= rows.length) {
-                        warn('bad-call', `apply:set:target:${table}`, `apply(set): no matching row in "${table}".`);
-                        continue;
-                    }
-                    const locked = isLockedIn(table, actor);
-                    if (locked && locked(rows[i], i)) {
-                        warn('write-refused', `apply:set:locked:${table}:${i}`, `apply(set): row is locked for "${actor}".`);
-                        continue;
-                    }
-                    const patch = op.values && typeof op.values === 'object'
-                        ? op.values
-                        : (typeof op.field === 'string' ? { [op.field]: op.value } : null);
-                    if (!patch || !Object.keys(patch).length) continue;
-                    const nextRow = { ...rows[i] };
-                    let ok = true;
-                    const written: string[] = [];
-                    for (const [k, v] of Object.entries(patch)) {
-                        if (!Object.hasOwn(t.fields, k)) {
-                            warn('unknown-column', `apply:set:field:${table}.${k}`, `apply(set): table "${table}" declares no field "${k}".`);
-                            ok = false; break;
-                        }
-                        const coerced = coerceToType(v, t.fields[k]);
-                        if (coerced === undefined) {
-                            warn('type-mismatch', `apply:set:value:${table}.${k}`, `apply(set): "${k}" cannot hold ${JSON.stringify(v)}.`);
-                            ok = false; break;
-                        }
+                    if (coerced !== undefined) {
                         const limited = valueField(t.fields[k], seedTable && seedTable.fields[k]);
                         const fit = fitToDomain(coerced, limited);
                         if (!fit.ok) {
-                            warn('out-of-domain', `apply:set:domain:${table}.${k}`, `apply(set): "${k}" value ${JSON.stringify(v)} is outside its domain.`);
+                            warn('out-of-domain', `apply:add:domain:${table}.${k}`, `apply(add): "${k}" value ${JSON.stringify(v)} is outside its domain.`);
                             ok = false; break;
                         }
-                        nextRow[k] = fit.value;
-                        written.push(k);
+                        rawRow[k] = fit.value;
                     }
-                    if (!ok || !written.length) continue;
-                    proposed = rows.map((d, j) => (j === i ? nextRow : d));
-                    activeIndex = i;
-                    field = written[0];
-                    fields = written;
-                } else if (op.op === 'remove') {
-                    const i = resolveRowIndex();
-                    if (i < 0 || i >= rows.length) {
-                        warn('bad-call', `apply:remove:target:${table}`, `apply(remove): no matching row in "${table}".`);
-                        continue;
-                    }
-                    const locked = isLockedIn(table, actor);
-                    if (locked && locked(rows[i], i)) {
-                        warn('write-refused', `apply:remove:locked:${table}:${i}`, `apply(remove): row is locked for "${actor}".`);
-                        continue;
-                    }
-                    proposed = rows.filter((_, j) => j !== i);
-                    activeIndex = null;
-                } else {
-                    warn('bad-call', `apply:op:${String(op.op)}`, `apply(): unknown op "${String(op.op)}"; use "add", "set", or "remove".`);
+                }
+                if (!ok) continue;
+                draft[table] = [...rows, rawRow];
+                touchedTables.add(table);
+                opMeta.set(table, { activeIndex: draft[table].length - 1 });
+                committedOps.push(op);
+            } else if (op.op === 'set') {
+                const i = resolveRowIndex();
+                if (i < 0 || i >= rows.length) {
+                    warn('bad-call', `apply:set:target:${table}`, `apply(set): no matching row in "${table}".`);
                     continue;
                 }
-
-                const checked = checkRows(table, proposed, { activeIndex, field, fields, actor });
-                if (!checked) continue;
-                const sameRow = (a: any, b: any) => a === b || (!!a && !!b
-                    && Object.keys(a).length === Object.keys(b).length
-                    && Object.keys(a).every((k) => sameCell(a[k], b[k])));
-                if (checked.length === rows.length && checked.every((d, j) => sameRow(d, rows[j]))) continue;
-
-                history.recordHistory(undefined, actor);
-                state.tables[table] = checked;
-                enforceRefs(schemaSpec, state.tables);
-                anyChanged = true;
+                const locked = isLockedIn(table, actor);
+                if (locked && locked(rows[i], i)) {
+                    warn('write-refused', `apply:set:locked:${table}:${i}`, `apply(set): row is locked for "${actor}".`);
+                    continue;
+                }
+                const patch = op.values && typeof op.values === 'object'
+                    ? op.values
+                    : (typeof op.field === 'string' ? { [op.field]: op.value } : null);
+                if (!patch || !Object.keys(patch).length) continue;
+                const nextRow = { ...rows[i] };
+                let ok = true;
+                const written: string[] = [];
+                for (const [k, v] of Object.entries(patch)) {
+                    if (!Object.hasOwn(t.fields, k)) {
+                        warn('unknown-column', `apply:set:field:${table}.${k}`, `apply(set): table "${table}" declares no field "${k}".`);
+                        ok = false; break;
+                    }
+                    const coerced = coerceToType(v, t.fields[k]);
+                    if (coerced === undefined) {
+                        warn('type-mismatch', `apply:set:value:${table}.${k}`, `apply(set): "${k}" cannot hold ${JSON.stringify(v)}.`);
+                        ok = false; break;
+                    }
+                    const limited = valueField(t.fields[k], seedTable && seedTable.fields[k]);
+                    const fit = fitToDomain(coerced, limited);
+                    if (!fit.ok) {
+                        warn('out-of-domain', `apply:set:domain:${table}.${k}`, `apply(set): "${k}" value ${JSON.stringify(v)} is outside its domain.`);
+                        ok = false; break;
+                    }
+                    nextRow[k] = fit.value;
+                    written.push(k);
+                }
+                if (!ok || !written.length) continue;
+                if (keyField && written.includes(keyField) && rows[i][keyField] != null && nextRow[keyField] != null && rows[i][keyField] !== nextRow[keyField]) {
+                    keyRenames.push({ table, from: rows[i][keyField], to: nextRow[keyField] });
+                }
+                draft[table] = rows.map((d, j) => (j === i ? nextRow : d));
+                touchedTables.add(table);
+                opMeta.set(table, { activeIndex: i, field: written[0], fields: written });
                 committedOps.push(op);
+            } else if (op.op === 'remove') {
+                const i = resolveRowIndex();
+                if (i < 0 || i >= rows.length) {
+                    warn('bad-call', `apply:remove:target:${table}`, `apply(remove): no matching row in "${table}".`);
+                    continue;
+                }
+                const locked = isLockedIn(table, actor);
+                if (locked && locked(rows[i], i)) {
+                    warn('write-refused', `apply:remove:locked:${table}:${i}`, `apply(remove): row is locked for "${actor}".`);
+                    continue;
+                }
+                draft[table] = rows.filter((_, j) => j !== i);
+                touchedTables.add(table);
+                opMeta.set(table, { activeIndex: null });
+                committedOps.push(op);
+            } else {
+                warn('bad-call', `apply:op:${String(op.op)}`, `apply(): unknown op "${String(op.op)}"; use "add", "set", or "remove".`);
             }
+        }
+
+        if (!touchedTables.size) return false;
+
+        // Run each touched table's constraints/locks/link-facts against the combined batch draft.
+        const proposed: Record<string, Datum[]> = {};
+        for (const table of touchedTables) {
+            const meta = opMeta.get(table) || { activeIndex: null };
+            const checked = checkRows(table, draft[table], { ...meta, tables: draft, actor });
+            if (!checked) return false;
+            draft[table] = checked;
+            proposed[table] = checked;
+        }
+
+        const committed = checkCommit(proposed, { actor, warnOnReject: true, keyRenames });
+        if (!committed) return false;
+
+        const sameRow = (a: Datum, b: Datum) => a === b || (!!a && !!b
+            && Object.keys(a).length === Object.keys(b).length
+            && Object.keys(a).every((k) => sameCell(a[k], b[k])));
+        const anyChanged = Object.entries(committed).some(([name, nextRows]) => {
+            const prevRows = state.tables[name] || [];
+            return nextRows.length !== prevRows.length || nextRows.some((d, j) => !sameRow(d, prevRows[j]));
+        });
+        if (!anyChanged) return false;
+
+        const close = history.holding() ? null : history.transaction(actor);
+        try {
+            history.recordHistory(undefined, actor);
+            for (const [name, nextRows] of Object.entries(committed)) state.tables[name] = nextRows;
         } finally {
             if (close) close();
         }
-        if (!anyChanged) return false;
         layout.pending = true;
         clearHover();
         refreshOthers(null, 'reseed');
@@ -805,6 +828,8 @@ export function createDataset(spec: DatasetSpec, makeChart: (dataset: any, spec:
         getData: () => structuredClone(shapeData()),
         // A deep copy of the live schema, in the spelling the author gave.
         getSchema: () => structuredClone(denormalizeSchema(schemaSpec)),
+        // Canonical resolved table, key, ref and link metadata.
+        getStructure: () => structureOf(schemaSpec),
         getTouched,
         setData,
         setDomain,

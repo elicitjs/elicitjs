@@ -31,15 +31,18 @@ const chart = Elicit({
         },
       },
       links: {
-        source: { type: "source" },
-        target: { type: "target" },
-        sourceSide: {
-          type: "categorical",
-          domain: ["left", "right"],
-        },
-        targetSide: {
-          type: "categorical",
-          domain: ["left", "right"],
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          sourceSide: {
+            type: "categorical",
+            domain: ["left", "right"],
+          },
+          targetSide: {
+            type: "categorical",
+            domain: ["left", "right"],
+          },
         },
       },
     },
@@ -69,6 +72,7 @@ const chart = Elicit({
     link({
       motion: true,
       curve: "bezier",
+      arrow: "none",
       stroke: "#94A5B3",
       strokeWidth: 1.5,
       channels: {

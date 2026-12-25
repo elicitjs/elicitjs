@@ -188,9 +188,9 @@ export function applyWhere(features: any[]) {
  * (plot/port.ts), spliced in place after the host's glyph so it paints on top.
  * Being a separate feature keeps a port drag off the host's own edits.
  *
- * @param nodesTableName the table filling the `nodes` role
+ * @param nodeTables tables filling the `nodes` role or referenced by any links table
  */
-export function desugarPorts(features: any[], nodesTableName: string | null) {
+export function desugarPorts(features: any[], nodeTables: Set<string>) {
     for (let i = 0; i < features.length; i++) {
         const host = features[i];
         // A port feature reads its own `ports` channel; it is not a host.
@@ -206,13 +206,13 @@ export function desugarPorts(features: any[], nodesTableName: string | null) {
             );
             continue;
         }
-        if (!nodesTableName || host.table !== nodesTableName) {
+        if (!nodeTables.size || !nodeTables.has(host.table)) {
             warn(
                 'structure-mismatch', `${markLabel(host)}:ports:table`,
                 `mark ${markLabel(host)} has a \`ports\` channel, but it draws table ` +
-                `"${host.table}", which is not a network's nodes table. Ports are where links ` +
-                'meet NODES: declare schema: { structure: "network", … } and put `ports` on the ' +
-                'mark drawing the nodes.', { path: joinPath(host.specPath, 'channels.ports') }
+                `"${host.table}", which no links table connects to. Ports are where links ` +
+                'meet nodes: declare schema: { structure: "network", … } and put `ports` on a ' +
+                'mark drawing a linked node table.', { path: joinPath(host.specPath, 'channels.ports') }
             );
             continue;
         }

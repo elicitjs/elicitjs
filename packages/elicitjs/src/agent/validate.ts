@@ -17,7 +17,10 @@ import {
     baseMark, baseElement,
 } from '../vocabulary.ts';
 import { DATASET_KEYS, CHART_KEYS } from '../core/guards.ts';
-import { normalizeSchema } from '../core/schema.ts';
+import { normalizeSchema, normalizeData, isRefType, refTargetOf, linksIn } from '../core/schema.ts';
+import { keyProblems, refProblems, linkProblems, referencedNodeTables } from '../core/relations.ts';
+import { treeProblems } from '../core/hierarchy.ts';
+import { setsProblems } from '../core/sets.ts';
 import { optionTypes, takesValue, typesInWords, shownValue } from '../core/optionValues.ts';
 import { NAMESPACES } from '../json/index.ts';
 import { keywordTables } from '../json/keywords.ts';
@@ -516,6 +519,7 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
     }
 
     // 1. Walk top-level keys.
+    let parsedSchema: ReturnType<typeof normalizeSchema> | null = null;
     const topKnown = [...TOP_KEYS].sort();
     const chartKnown = [...CHART_KEY_SET].sort();
     for (const [key, value] of Object.entries(json)) {
@@ -590,7 +594,7 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
         if (key === 'schema') {
             if (value != null) {
                 try {
-                    normalizeSchema(value);
+                    parsedSchema = normalizeSchema(value);
                 } catch (err) {
                     push(errors, 'invalid-schema', 'schema', err instanceof Error ? err.message : String(err));
                 }
@@ -609,6 +613,101 @@ export function validateSpec(json: any, options: ValidateOptions = {}): Validati
         const hasRows = Array.isArray(json.data) ? json.data.length > 0 : isPlain(json.data) && Object.values(json.data).some((v) => Array.isArray(v) && v.length > 0);
         if (hasRows) {
             push(warnings, 'no-schema', 'schema', 'Spec has `data` with no `schema`. Declare each field type and domain in `schema`.');
+        }
+    }
+
+    // 2b. Static relational & network checks over the normalized schema and seed data.
+    if (parsedSchema) {
+        const refTables = referencedNodeTables(parsedSchema);
+        for (const [tName, tSchema] of Object.entries(parsedSchema.tables)) {
+            for (const [fName, fSpec] of Object.entries(tSchema.fields)) {
+                if (!fSpec || !isRefType(fSpec.type)) continue;
+                if (!refTargetOf(parsedSchema, fSpec)) {
+                    push(warnings, 'schema-incomplete', `schema.tables.${tName}.${fName}`,
+                        `schema.${tName}.${fName} is a \`${fSpec.type}\` column, but its target table has no \`key: true\` column.`);
+                }
+            }
+        }
+        // Check mark/layout table bindings against the schema.
+        const checkChartTables = (chartObj: Record<string, any>, prefix: string) => {
+            const marksList = Array.isArray(chartObj.marks) ? chartObj.marks : [];
+            marksList.forEach((m: any, i: number) => {
+                if (!isPlain(m)) return;
+                const mp = `${prefix}marks[${i}]`;
+                if (typeof m.table === 'string' && !Object.hasOwn(parsedSchema!.tables, m.table)) {
+                    push(warnings, 'unknown-table', `${mp}.table`,
+                        `Mark references unknown table "${m.table}". Declared tables: ${Object.keys(parsedSchema!.tables).join(', ')}.`);
+                } else if (m.type === 'link' && typeof m.table === 'string' && !linksIn(parsedSchema!, m.table)) {
+                    push(warnings, 'structure-mismatch', `${mp}.table`,
+                        `plot.link({ table: "${m.table}" }): "${m.table}" is not a links table.`);
+                }
+                if (isPlain(m.channels) && m.channels.ports !== undefined) {
+                    const markTable = typeof m.table === 'string' ? m.table : parsedSchema!.primary;
+                    if (Object.hasOwn(parsedSchema!.tables, markTable) && !refTables.has(markTable)) {
+                        push(warnings, 'structure-mismatch', `${mp}.channels.ports`,
+                            `channels.ports sits on table "${markTable}", which no links table references.`);
+                    }
+                }
+            });
+            const layoutsList = Array.isArray(chartObj.layout) ? chartObj.layout : [];
+            layoutsList.forEach((l: any, i: number) => {
+                if (!isPlain(l) || typeof l.table !== 'string') return;
+                const lp = `${prefix}layout[${i}]`;
+                const t = String(l.type || '');
+                if (t.startsWith('network.') || t.startsWith('hierarchy.') || t.startsWith('sets.')) {
+                    if (!linksIn(parsedSchema!, l.table)) {
+                        push(warnings, 'unknown-table', `${lp}.table`,
+                            `layout.${t}({ table: "${l.table}" }): "${l.table}" is not a links table.`);
+                    }
+                } else if (!Object.hasOwn(parsedSchema!.tables, l.table) && !parsedSchema!.byRole[l.table]) {
+                    push(warnings, 'unknown-table', `${lp}.table`,
+                        `layout.${t}({ table: "${l.table}" }): unknown table or role "${l.table}".`);
+                }
+            });
+        };
+        if (Array.isArray(json.charts)) {
+            json.charts.forEach((c: any, i: number) => { if (isPlain(c)) checkChartTables(c, `charts[${i}].`); });
+        } else {
+            checkChartTables(json, '');
+        }
+        // Check seeded rows for duplicate/null keys, dangling refs, and explicit link-fact violations.
+        if (json.data != null) {
+            try {
+                const seedTables = normalizeData(json.data, parsedSchema);
+                for (const tName of Object.keys(parsedSchema.tables)) {
+                    const kp = keyProblems(parsedSchema, seedTables, tName)[0];
+                    if (kp) {
+                        push(warnings, 'seed-rows', `data.${tName}`,
+                            kp.kind === 'null'
+                                ? `data.${tName}[${kp.row}] has a null key value.`
+                                : `data.${tName}[${kp.row}] duplicates key value ${JSON.stringify(kp.value)}.`);
+                    }
+                    const rp = refProblems(parsedSchema, seedTables, tName)[0];
+                    if (rp) {
+                        push(warnings, 'seed-rows', `data.${tName}`,
+                            `data.${tName}[${rp.row}].${rp.field} = ${JSON.stringify(rp.value)} matches no row in "${rp.target.table}".`);
+                    }
+                    const links = linksIn(parsedSchema, tName);
+                    if (links && links.tree) {
+                        const tp = treeProblems(parsedSchema, seedTables, tName)[0];
+                        if (tp) push(warnings, 'seed-rows', `data.${tName}`, `data.${tName}[${tp.row}] violates tree constraint (${tp.kind}).`);
+                    } else if (links && links.sets) {
+                        const sp = setsProblems(parsedSchema, seedTables, tName)[0];
+                        if (sp) push(warnings, 'seed-rows', `data.${tName}`, `data.${tName}[${sp.row}] violates sets constraint (${sp.kind}).`);
+                    } else if (links) {
+                        const tEntry = parsedSchema.tables[tName];
+                        if (tEntry.multi === false || tEntry.selfLoops === false || links.acyclic) {
+                            const lp = linkProblems(parsedSchema, seedTables, tName).find((p) =>
+                                (p.kind === 'self-loop' && tEntry.selfLoops === false)
+                                || (p.kind === 'duplicate' && tEntry.multi === false)
+                                || (p.kind === 'cycle' && links.acyclic));
+                            if (lp) push(warnings, 'seed-rows', `data.${tName}`, `data.${tName}[${lp.row}] violates links table rule (${lp.kind}).`);
+                        }
+                    }
+                }
+            } catch {
+                // Invalid data shape is reported elsewhere.
+            }
         }
     }
 

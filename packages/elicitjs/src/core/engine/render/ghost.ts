@@ -22,7 +22,7 @@ function applyGhostStyle(node: FeatureNode, ghost: any) {
  * change.
  */
 export function ghostPass(ctx: PassContext) {
-    const { chart, scene, ui, features, tableOf, schemaSpec, nodeBoxRule, nodePortsRule, mayHold, theme } = ctx;
+    const { chart, scene, ui, features, tableOf, schemaSpec, nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, mayHold, theme } = ctx;
     // Build each feature from the proposed rows and add only nodes for changed rows
     // (by identity) plus series chrome (index == null). Ghosts are inert and never
     // written to featureNodes, so picking and guides see committed geometry only.
@@ -58,7 +58,9 @@ export function ghostPass(ctx: PassContext) {
                 // A ghost build may draw a FREE end at the pointer.
                 ghost: { pointer: proposal.pointer },
                 nodeBox: nodeBoxRule(),
+                nodeBoxFor,
                 nodePorts: nodePortsRule,
+                nodePortsFor,
                 contains: mayHold,
             });
             const hiddenRows = chart.folding ? chart.folding.hidden[feature.table] : null;

@@ -22,13 +22,13 @@ const schemaOf = (facts) => normalizeSchema({
 describe('link facts on the schema', () => {
     it('keeps multi and selfLoops, and hands them back out', () => {
         const spec = schemaOf({ directed: true, multi: true, selfLoops: true });
-        expect(linkRulesOf(spec)).toEqual({ multi: true, selfLoops: true });
+        expect(linkRulesOf(spec)).toEqual({ multi: true, selfLoops: true, acyclic: false });
         const out = denormalizeSchema(spec);
         expect(out.tables.links).toMatchObject({ directed: true, multi: true, selfLoops: true });
     });
 
     it('allows neither when unstated', () => {
-        expect(linkRulesOf(schemaOf({}))).toEqual({ multi: false, selfLoops: false });
+        expect(linkRulesOf(schemaOf({}))).toEqual({ multi: false, selfLoops: false, acyclic: false });
     });
 
     describe('seed checks', () => {

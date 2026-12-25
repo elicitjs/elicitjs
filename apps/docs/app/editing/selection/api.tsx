@@ -92,7 +92,7 @@ export const api: ApiEntry[] = [
     signatures: [
       "chart.getSelection() → row | null         ·   chart.getSelectionAll() → row[]",
       "chart.select(row | row[] | null) → boolean      // row: index | { table, index }",
-      "chart.toggleSelection(row) → boolean      ·   chart.selectAll() → boolean",
+      "chart.toggleSelection(row) → boolean      ·   chart.selectAll(options?) → boolean",
       "chart.selectWhere(field, value, options?) → boolean",
       "chart.selectWhere(predicate, options?) → boolean",
       "chart.clearSelection() → boolean          ·   chart.on('select', (first, all) => …)",
@@ -112,15 +112,15 @@ export const api: ApiEntry[] = [
       },
       {
         name: "toggleSelection / selectAll",
-        type: "(row) / ()",
+        type: "(row) / (options?)",
         default: "—",
-        desc: "toggleSelection adds or removes one row and leaves the other rows selected, as a Shift+click does. selectAll selects every reported row of the primary table.",
+        desc: "toggleSelection adds or removes one row and leaves the other rows selected, as a Shift+click does. selectAll selects every reported row of the primary table, or of options.table when given.",
       },
       {
         name: "selectWhere",
         type: "(field, value, options?) or (predicate, options?)",
         default: "all: false",
-        desc: "Searches the primary table. The predicate receives a copy of each row and the row's reported index. { all: true } selects every match, and the default selects the first match. No match clears the selection.",
+        desc: "Searches the primary table, or options.table when given. The predicate receives a copy of each row and the row's reported index. { all: true } selects every match, and the default selects the first match. No match clears the selection.",
       },
       {
         name: "clearSelection",

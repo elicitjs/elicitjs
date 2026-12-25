@@ -98,21 +98,38 @@ const LABEL_OPACITY = 0.9;
 
 /**
  * Resolve the join from the schema: the links table this mark draws, its two
- * ends and the nodes they name. Per build, since only the engine knows it.
+ * ends and the node table(s) they name (homogeneous or bipartite). Per build.
  * @param table this mark's table name
  */
-function resolveJoin(context: MarkBuildContext | undefined, table: string): any | null {
+function resolveJoin(context: MarkBuildContext | undefined, table: string): {
+    sourceTable: string;
+    targetTable: string;
+    sourceRows: Datum[];
+    targetRows: Datum[];
+    sourceField: string;
+    targetField: string;
+    sourceKey: string | null;
+    targetKey: string | null;
+    sameTable: boolean;
+} | null {
     if (!context || !context.schema) return null;
     const spec = context.schema;
     const links = linksIn(spec, table);
-    if (!links || !spec.tables[links.nodes]) return null;
+    if (!links || !links.source || !links.target) return null;
+    const sourceTable = links.sourceEnd.table;
+    const targetTable = links.targetEnd.table;
+    if (!spec.tables[sourceTable] || !spec.tables[targetTable]) return null;
+    const sameTable = sourceTable === targetTable && links.sourceEnd.key === links.targetEnd.key;
     return {
-        rows: (context.tables && context.tables[links.nodes]) || [],
-        nodesName: links.nodes,
+        sourceTable,
+        targetTable,
+        sourceRows: (context.tables && context.tables[sourceTable]) || [],
+        targetRows: (context.tables && context.tables[targetTable]) || [],
         sourceField: links.source,
         targetField: links.target,
-        // The node table's `key: true` field.
-        keyField: links.key,
+        sourceKey: links.sourceEnd.key,
+        targetKey: links.targetEnd.key,
+        sameTable,
     };
 }
 
@@ -445,7 +462,7 @@ export function link(options: any = {}): Mark {
                 );
                 return [];
             }
-            if (!join.keyField) {
+            if (!join.sourceKey || !join.targetKey) {
                 warn(
                     'schema-incomplete', 'link:key',
                     'link() cannot find the column that identifies a node. Mark one in the node ' +
@@ -455,27 +472,34 @@ export function link(options: any = {}): Mark {
                 return [];
             }
 
-            const spec = (context as any).schema;
-            const nodesTable = spec.tables[join.nodesName];
-            const nodeChannels = nodeChannelsOf(channels, nodesTable);
+            const spec = (context as MarkBuildContext).schema;
+            const sourceTableSchema = spec.tables[join.sourceTable];
+            const targetTableSchema = spec.tables[join.targetTable];
+            const sourceNodeChannels = nodeChannelsOf(channels, sourceTableSchema);
+            const targetNodeChannels = join.sameTable ? sourceNodeChannels : nodeChannelsOf(channels, targetTableSchema);
             const theme = themeOf(scales);
             const defaults = markDefaults(scales, 'link', { stroke: theme.ink, fill: 'none' });
             const handle = resolveHandles(scales, opts);
             const startInset = sourceInset != null ? sourceInset : inset;
             const endInset = targetInset != null ? targetInset : inset;
-            // The node mark's `nodeBox` rule, handed over by the engine.
-            const rule = (context && context.nodeBox) || null;
-            // The node mark's `ports` rule: an end on a node with ports meets it at one.
-            const portsRule = (context && context.nodePorts) || null;
+            // Per-table box and ports rules (falls back to single nodeBox/nodePorts for tests).
+            const sourceRule = (context && context.nodeBoxFor ? context.nodeBoxFor(join.sourceTable) : (context && context.nodeBox)) || null;
+            const targetRule = join.sameTable
+                ? sourceRule
+                : ((context && context.nodeBoxFor ? context.nodeBoxFor(join.targetTable) : (context && context.nodeBox)) || null);
+            const sourcePortsRule = (context && context.nodePortsFor ? context.nodePortsFor(join.sourceTable) : (context && context.nodePorts)) || null;
+            const targetPortsRule = join.sameTable
+                ? sourcePortsRule
+                : ((context && context.nodePortsFor ? context.nodePortsFor(join.targetTable) : (context && context.nodePorts)) || null);
             // Fallback box size with no rule; `inset` doubles as the half-extent.
             const extent = (inset || DEFAULT_EXTENT) * 2;
 
-            const directed = isDirected(spec, (context as any).table);
+            const directed = isDirected(spec, (context as MarkBuildContext).table);
             // `curvature: 'auto'` bows per row; a number applies to every link.
             const autoBows = curvature === 'auto'
                 ? separationBows(currentData, join.sourceField, join.targetField, directed, spread)
                 : null;
-            const loopRank = loopRanks(currentData, join.sourceField, join.targetField);
+            const loopRank = join.sameTable ? loopRanks(currentData, join.sourceField, join.targetField) : currentData.map(() => -1);
 
             // The label's channels: the stroke family describes the connector and is
             // dropped, so the label isn't outlined. `fill` colours the label.
@@ -488,54 +512,69 @@ export function link(options: any = {}): Mark {
                 ? (labelBackground === true ? backdropOf(theme) : String(labelBackground))
                 : null;
 
-            // Identity -> node row, once per build rather than once per link.
-            const byKey: Map<any, { row: Datum, index: number }> = new Map();
-            join.rows.forEach((row: Datum, i: number) => {
-                const k = row ? row[join.keyField] : undefined;
-                if (k !== undefined && k !== null && !byKey.has(k)) byKey.set(k, { row, index: i });
-            });
-
-            // Every node's box, built lazily once per build. `declared[i]`: the node
-            // mark drew row i (the others get a guessed box about their position).
-            let boxes: (LinkBox | null)[] | null = null;
-            const declared: boolean[] = [];
-            const recording = rule
-                ? (row: Datum, i: number, rows: Datum[]) => {
-                    const box = rule(row, i, rows);
-                    declared[i] = !!box && [box.cx, box.cy, box.hw, box.hh].every(Number.isFinite);
-                    return box;
-                }
-                : null;
-            const nodeBoxes = () => {
-                if (!boxes) {
-                    boxes = nodeBoxesOf(scales, channels, nodesTable, join.rows, recording, extent, extent, width, height);
-                }
-                return boxes;
+            // Identity -> node row per endpoint table, once per build.
+            const indexTable = (rows: Datum[], keyCol: string) => {
+                const map: Map<unknown, { row: Datum; index: number }> = new Map();
+                rows.forEach((row: Datum, i: number) => {
+                    const k = row ? row[keyCol] : undefined;
+                    if (k !== undefined && k !== null && !map.has(k)) map.set(k, { row, index: i });
+                });
+                return map;
             };
-            // Only a declared box makes a chord end or a loop dock at the box. A row
-            // no node mark takes (`where`) has a guessed box, as with no node mark.
-            const sized = (i: number) => !!rule && (nodeBoxes(), declared[i]);
+            const sourceByKey = indexTable(join.sourceRows, join.sourceKey);
+            const targetByKey = join.sameTable ? sourceByKey : indexTable(join.targetRows, join.targetKey);
+
+            // Lazy box caches per endpoint table.
+            const makeBoxCache = (
+                rows: Datum[],
+                tableSchema: typeof sourceTableSchema,
+                rule: typeof sourceRule,
+            ) => {
+                let boxes: (LinkBox | null)[] | null = null;
+                const declared: boolean[] = [];
+                const recording = rule
+                    ? (row: Datum, i: number, rs: Datum[]) => {
+                        const box = rule(row, i, rs);
+                        declared[i] = !!box && [box.cx, box.cy, box.hw, box.hh].every(Number.isFinite);
+                        return box;
+                    }
+                    : null;
+                const get = () => {
+                    if (!boxes) {
+                        boxes = nodeBoxesOf(scales, channels, tableSchema, rows, recording, extent, extent, width, height);
+                    }
+                    return boxes;
+                };
+                const isSized = (i: number) => !!rule && (get(), declared[i]);
+                const spaceAt = (i: number, id: number): RouteBox | null => {
+                    const box = get()[i];
+                    if (!box || (rule && !declared[i])) return null;
+                    const u = boxBounds(box);
+                    return { id, cx: u.cx, cy: u.cy, hw: u.hw, hh: u.hh };
+                };
+                return { get, isSized, spaceAt };
+            };
+            const sourceBoxes = makeBoxCache(join.sourceRows, sourceTableSchema, sourceRule);
+            const targetBoxes = join.sameTable ? sourceBoxes : makeBoxCache(join.targetRows, targetTableSchema, targetRule);
+            const targetIdxOffset = join.sameTable ? 0 : join.sourceRows.length;
 
             // No node mark and no position for any node: every end would fall at the
             // plot's middle. Say what is missing instead of drawing on one point.
-            const unplaced = !rule && join.rows.length > 0 && !join.rows.some((row: Datum, i: number) => row && (
-                Number.isFinite(encodeChannel(scales, nodeChannels, 'x', row, NaN, i, join.rows))
-                || Number.isFinite(encodeChannel(scales, nodeChannels, 'y', row, NaN, i, join.rows))));
+            const hasPlacedRow = (rows: Datum[], chs: Record<string, any>) => rows.some((row: Datum, i: number) => row && (
+                Number.isFinite(encodeChannel(scales, chs, 'x', row, NaN, i, rows))
+                || Number.isFinite(encodeChannel(scales, chs, 'y', row, NaN, i, rows))));
+            const unplaced = (!sourceRule && join.sourceRows.length > 0 && !hasPlacedRow(join.sourceRows, sourceNodeChannels))
+                || (!join.sameTable && !targetRule && join.targetRows.length > 0 && !hasPlacedRow(join.targetRows, targetNodeChannels));
             if (unplaced) {
+                const missingTable = !sourceRule && join.sourceRows.length > 0 && !hasPlacedRow(join.sourceRows, sourceNodeChannels)
+                    ? join.sourceTable : join.targetTable;
                 warn(
                     'missing-option', nodesKey,
-                    `link() joins its links to the "${join.nodesName}" table, but no mark draws that table, ` +
+                    `link() joins its links to the "${missingTable}" table, but no mark draws that table, ` +
                     'so no node has a place and every link falls on one point.',
-                    { hint: `Add a mark that draws the "${join.nodesName}" table, such as plot.point() with x and y channels.` }
+                    { hint: `Add a mark that draws the "${missingTable}" table, such as plot.point() with x and y channels.` }
                 );
             }
-            // A node's box as routes and labels see it: upright, the space it takes.
-            const spaceOf = (i: number): RouteBox | null => {
-                const box = nodeBoxes()[i];
-                if (!box || (rule && !declared[i])) return null;
-                const u = boxBounds(box);
-                return { id: i, cx: u.cx, cy: u.cy, hw: u.hw, hh: u.hh };
-            };
 
             // The free end of a link being drawn or rewired, in a ghost build.
             const pointer = context && context.ghost && context.ghost.pointer
@@ -544,7 +583,9 @@ export function link(options: any = {}): Mark {
 
             // The sides an end may use on a node with ports (port.ts decides), or null.
             const portSides = (node: { row: Datum, index: number } | undefined, end: 'source' | 'target') => {
-                const sides = portsRule && node ? portSidesFor(portsRule(node.row, node.index, join.rows), end) : null;
+                const pr = end === 'source' ? sourcePortsRule : targetPortsRule;
+                const rs = end === 'source' ? join.sourceRows : join.targetRows;
+                const sides = pr && node ? portSidesFor(pr(node.row, node.index, rs), end) : null;
                 return sides && sides.length ? sides : null;
             };
 
@@ -558,13 +599,11 @@ export function link(options: any = {}): Mark {
                 });
 
             /**
-             * Route every routed row of the table in one pass. The boxes are the top-level
-             * nodes plus the contents of each container a link enters, so a link may cross
-             * only its own nodes' containers, and a container nobody enters costs one box.
+             * Route every routed row of the table in one pass.
              */
             const routeTable = (reads: any[], ends: (LinkEnds | null)[]): ([number, number][] | null)[] => {
                 const routes: ([number, number][] | null)[] = reads.map(() => null);
-                const tree = treeOf(spec, (context as any).tables);
+                const tree = join.sameTable ? treeOf(spec, (context as MarkBuildContext).tables) : null;
                 const rows: number[] = [];
                 const requests: RouteRequest[] = [];
                 let reach = 0;
@@ -574,10 +613,13 @@ export function link(options: any = {}): Mark {
                     // Concentric boxes have no side facing anything.
                     if (r.from && r.to && r.sourceBox.cx === r.targetBox.cx && r.sourceBox.cy === r.targetBox.cy) return;
                     const through: number[] = [];
-                    for (const node of [r.from, r.to]) {
-                        if (!node) continue;
-                        through.push(node.index);
-                        for (const up of tree.ancestorsOf(node.index)) through.push(up);
+                    if (r.from) {
+                        through.push(r.from.index);
+                        if (tree) for (const up of tree.ancestorsOf(r.from.index)) through.push(up);
+                    }
+                    if (r.to) {
+                        through.push(targetIdxOffset + r.to.index);
+                        if (tree) for (const up of tree.ancestorsOf(r.to.index)) through.push(up);
                     }
                     // A marker the line runs under (a crow's foot) needs a first leg as long as it.
                     for (const m of [r.sourceMarker, r.targetMarker]) if (m) reach = Math.max(reach, m.reach - m.inset);
@@ -588,25 +630,33 @@ export function link(options: any = {}): Mark {
                     });
                 });
                 if (!requests.length) return routes;
-                // A container: a row that holds others, or an empty one that may.
-                const mayHold = (context && (context as any).contains) || null;
-                const isContainer = (i: number) => tree.hasChildren(i)
-                    || !!(mayHold && mayHold(join.rows[i], i, join.rows));
+                const mayHold = (context && context.contains) || null;
                 const obstacles: RouteBox[] = [];
-                const seen: Set<number> = new Set();
-                const add = (i: number) => {
-                    if (seen.has(i)) return;
-                    seen.add(i);
-                    const box = spaceOf(i);
-                    if (box) obstacles.push(isContainer(i) ? { ...box, holds: true } : box);
-                };
-                // Every row: a link may cross a container that holds neither of its ends
-                // where no way round costs less, and still keeps off what it holds.
-                const addTree = (i: number) => {
-                    add(i);
-                    for (const k of tree.childrenOf(i)) addTree(k);
-                };
-                join.rows.forEach((_: any, i: number) => { if (tree.parentOf(i) == null) addTree(i); });
+                if (join.sameTable && tree) {
+                    const isContainer = (i: number) => tree.hasChildren(i)
+                        || !!(mayHold && mayHold(join.sourceRows[i], i, join.sourceRows));
+                    const seen: Set<number> = new Set();
+                    const add = (i: number) => {
+                        if (seen.has(i)) return;
+                        seen.add(i);
+                        const box = sourceBoxes.spaceAt(i, i);
+                        if (box) obstacles.push(isContainer(i) ? { ...box, holds: true } : box);
+                    };
+                    const addTree = (i: number) => {
+                        add(i);
+                        for (const k of tree.childrenOf(i)) addTree(k);
+                    };
+                    join.sourceRows.forEach((_: Datum, i: number) => { if (tree.parentOf(i) == null) addTree(i); });
+                } else {
+                    join.sourceRows.forEach((_: Datum, i: number) => {
+                        const box = sourceBoxes.spaceAt(i, i);
+                        if (box) obstacles.push(box);
+                    });
+                    join.targetRows.forEach((_: Datum, j: number) => {
+                        const box = targetBoxes.spaceAt(j, targetIdxOffset + j);
+                        if (box) obstacles.push(box);
+                    });
+                }
                 const found = routeLinks(requests, obstacles, {
                     gap: spacing, stub: Math.max(STUB, Math.ceil(reach) + STUB_CLEAR),
                     bounds: width > 0 && height > 0 ? { x0: 0, y0: 0, x1: width, y1: height } : null,
@@ -656,10 +706,16 @@ export function link(options: any = {}): Mark {
                 });
                 if (!pending.length) return labels;
                 const avoid: RouteBox[] = [...markers];
-                join.rows.forEach((_: any, i: number) => {
-                    const box = spaceOf(i);
+                join.sourceRows.forEach((_: Datum, i: number) => {
+                    const box = sourceBoxes.spaceAt(i, i);
                     if (box) avoid.push(box);
                 });
+                if (!join.sameTable) {
+                    join.targetRows.forEach((_: Datum, j: number) => {
+                        const box = targetBoxes.spaceAt(j, targetIdxOffset + j);
+                        if (box) avoid.push(box);
+                    });
+                }
                 const placed = placeLabels(paths, sizes, avoid, {}, memo.labels);
                 pending.forEach(({ index, node, cx, cy, ox, oy }, k) => {
                     const at = placed[k] || (shapes[index] as any).shape.mid;
@@ -692,8 +748,8 @@ export function link(options: any = {}): Mark {
 
             // ── (a) Read each row: its nodes, boxes, curve, markers and how each end meets its node.
             const reads = currentData.map((d, index) => {
-                const from = byKey.get(d ? d[join.sourceField] : undefined);
-                const to = byKey.get(d ? d[join.targetField] : undefined);
+                const from = sourceByKey.get(d ? d[join.sourceField] : undefined);
+                const to = targetByKey.get(d ? d[join.targetField] : undefined);
                 // A reference naming no node draws nothing, except in a ghost build,
                 // where one unresolved end is the pointer (a link being drawn or rewired).
                 const freeFrom = !from && to && pointer ? pointer : null;
@@ -702,22 +758,22 @@ export function link(options: any = {}): Mark {
                 if ((!from && !freeFrom) || (!to && !freeTo)) return null;
 
                 // Endpoints: the node's box centre, else encodeChannel on the node row.
-                const fromBox = rule && from ? nodeBoxes()[from.index] : null;
-                const toBox = rule && to ? nodeBoxes()[to.index] : null;
+                const fromBox = sourceRule && from ? sourceBoxes.get()[from.index] : null;
+                const toBox = targetRule && to ? targetBoxes.get()[to.index] : null;
                 const x1 = fromBox ? fromBox.cx
-                    : from ? encodeChannel(scales, nodeChannels, 'x', from.row, width / 2, from.index, join.rows)
+                    : from ? encodeChannel(scales, sourceNodeChannels, 'x', from.row, width / 2, from.index, join.sourceRows)
                         : (freeFrom as {x:number,y:number}).x;
                 const y1 = fromBox ? fromBox.cy
-                    : from ? encodeChannel(scales, nodeChannels, 'y', from.row, height / 2, from.index, join.rows)
+                    : from ? encodeChannel(scales, sourceNodeChannels, 'y', from.row, height / 2, from.index, join.sourceRows)
                         : (freeFrom as {x:number,y:number}).y;
                 const x2 = toBox ? toBox.cx
-                    : to ? encodeChannel(scales, nodeChannels, 'x', to.row, width / 2, to.index, join.rows)
+                    : to ? encodeChannel(scales, targetNodeChannels, 'x', to.row, width / 2, to.index, join.targetRows)
                         : (freeTo as {x:number,y:number}).x;
                 const y2 = toBox ? toBox.cy
-                    : to ? encodeChannel(scales, nodeChannels, 'y', to.row, height / 2, to.index, join.rows)
+                    : to ? encodeChannel(scales, targetNodeChannels, 'y', to.row, height / 2, to.index, join.targetRows)
                         : (freeTo as {x:number,y:number}).y;
 
-                const selfLoop = !!to && !!from && from.index === to.index;
+                const selfLoop = join.sameTable && !!to && !!from && from.index === to.index;
                 const arrows = resolveArrow(
                     rawChannel(channels, 'arrow', d, arrow, index, currentData), directed
                 );
@@ -776,18 +832,24 @@ export function link(options: any = {}): Mark {
 
                 // A node's box, or a fallback box about its endpoint. Without a declared
                 // box a chord end meets the node's centre, unless a side is named.
-                const boxOf = (node: any, cx: number, cy: number, placed: boolean) => {
+                const boxOf = (
+                    cache: typeof sourceBoxes,
+                    node: { row: Datum; index: number } | undefined,
+                    cx: number,
+                    cy: number,
+                    placed: boolean,
+                ) => {
                     if (!node) return { cx, cy, hw: 0, hh: 0 };
-                    const box = nodeBoxes()[node.index] || { cx, cy, hw: extent / 2, hh: extent / 2 };
-                    if (!sized(node.index) && !boxKind && !placed) return { cx, cy, hw: 0, hh: 0 };
+                    const box = cache.get()[node.index] || { cx, cy, hw: extent / 2, hh: extent / 2 };
+                    if (!cache.isSized(node.index) && !boxKind && !placed) return { cx, cy, hw: 0, hh: 0 };
                     return boxKind ? screenBox(box) : box;
                 };
-                const sourceBox = boxOf(from, x1, y1, !!(sourceSideOf || sourcePorts));
-                const targetBox = boxOf(to, x2, y2, !!(targetSideOf || targetPorts));
+                const sourceBox = boxOf(sourceBoxes, from, x1, y1, !!(sourceSideOf || sourcePorts));
+                const targetBox = boxOf(targetBoxes, to, x2, y2, !!(targetSideOf || targetPorts));
                 if (boxKind && !selfLoop) {
-                    const turned = (node: any, side: any, ports: any) =>
-                        node && (side || ports) && nodeBoxes()[node.index] && (nodeBoxes()[node.index] as any).angle;
-                    if (turned(from, sourceSideOf, sourcePorts) || turned(to, targetSideOf, targetPorts)) {
+                    const turned = (cache: typeof sourceBoxes, node: { index: number } | undefined, side: string | null, ports: string[] | null) =>
+                        node && (side || ports) && cache.get()[node.index] && (cache.get()[node.index] as LinkBox).angle;
+                    if (turned(sourceBoxes, from, sourceSideOf, sourcePorts) || turned(targetBoxes, to, targetSideOf, targetPorts)) {
                         warn('degraded-drawing', `link:${kind}:angle`, `link() with curve: "${kind}" routes on the screen's axes, so a side or port on a turned node is taken as the side of the space it takes on screen, not the node's own edge. Use a chord curve ("line", "bezier", …) to leave by the turned sides.`);
                     }
                 }
@@ -808,7 +870,7 @@ export function link(options: any = {}): Mark {
                             offset: sourceOffsetOf, ports: sourcePorts, dock: from ? docking : 'slide', nudge,
                         },
                         target: {
-                            box: targetBox, node: to ? to.index : null, side: targetSideOf,
+                            box: targetBox, node: to ? targetIdxOffset + to.index : null, side: targetSideOf,
                             offset: targetOffsetOf, ports: targetPorts, dock: to ? docking : 'slide', nudge: -nudge,
                         },
                         align: boxKind,
@@ -870,13 +932,13 @@ export function link(options: any = {}): Mark {
                 if (selfLoop) {
                     seg = { x1, y1, x2: x1, y2: y1 };
                     // Docked on the node when its box is declared.
-                    if (r.from && sized(r.from.index)) {
+                    if (r.from && sourceBoxes.isSized(r.from.index)) {
                         // `loopSides` picks a loop's edges from the ports and its rank.
                         const sides = loopSides(
                             r.sourcePorts, r.targetPorts, r.sourceSide, r.targetSide, Math.max(0, loopRank[index]),
                             r.from ? sidesUsed.get(r.from.index) : undefined
                         );
-                        const box = (nodeBoxes()[(r.from as any).index] as any) || sourceBox;
+                        const box = sourceBoxes.get()[r.from.index] || sourceBox;
                         shapeOpts.loopOut = sides.out;
                         shapeOpts.loopIn = sides.in;
                         form = [String(sides.out), 'loop', String(sides.in)];
@@ -1015,12 +1077,12 @@ export function link(options: any = {}): Mark {
                 };
 
                 // An end at a port names it (`onPort`): while the port shows, its dot takes the press.
-                const endsHere = !r.selfLoop ? (ends[index] as any) : null;
-                const portOf = (node: any, ports: any, end: any) =>
-                    (node && ports && end && end.side ? { table: join.nodesName, index: node.index, side: end.side } : null);
+                const endsHere = !r.selfLoop ? (ends[index] as LinkEnds | null) : null;
+                const portOf = (tableName: string, node: { index: number } | undefined, ports: string[] | null, end: EndAnchor | undefined) =>
+                    (node && ports && end && end.side ? { table: tableName, index: node.index, side: end.side } : null);
                 const onPort = {
-                    source: portOf(r.from, r.sourcePorts, endsHere && endsHere.a),
-                    target: portOf(r.to, r.targetPorts, endsHere && endsHere.b),
+                    source: portOf(join.sourceTable, r.from, r.sourcePorts, endsHere ? endsHere.a : undefined),
+                    target: portOf(join.targetTable, r.to, r.targetPorts, endsHere ? endsHere.b : undefined),
                 };
                 // At a port the hit path's round cap stops at the outline, so it never reaches
                 // over the node: from the node, the pointer comes to the port's dot.

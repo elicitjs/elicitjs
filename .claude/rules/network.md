@@ -37,8 +37,9 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 
 ## Node boxes
 
-- The node mark declares `Mark.nodeBox(row, …)` — a pure function of the row. The engine hands that rule to `link` (`context.nodeBox`), ports, and network edits (`ctx.nodeBox`). Boxes come from `plot/nodeBox.ts` only.
+- The node mark declares `Mark.nodeBox(row, …)` — a pure function of the row. The engine builds per-table registries and hands them to `link`, ports, and network edits (`context.nodeBoxFor(table)` / `context.nodePortsFor(table)`, with `context.nodeBox` / `context.nodePorts` forwarding to the primary `nodes` table). Boxes come from `plot/nodeBox.ts` only.
 - A link never reads another feature's built nodes (a frame behind, absent in a ghost build) and never restates the box (no `nodeWidth`/`nodeHeight`).
+- For bipartite links (`sourceEnd.table !== targetEnd.table`), `link.build`, `edit.network.connect` and `edit.network.rewire` resolve boxes, ports and candidate rows per end via `sourceEnd.table` and `targetEnd.table`. `edit.network.reverse` warns and refuses on bipartite links. `layout.network.*` settles both tables together (`settleBipartite` in `engine/nodes.ts`).
 - Where a box is chosen, a mark without `labelBox` wins over `text`, so links meet a node's dot, not its name.
 - A row whose box no mark declares (every node mark's `where` leaves it out) gets a guessed box, as with no rule: a chord end meets its centre and a loop draws free. Only a pinned side or a `box`-anchored shape docks on the guess (`sized` in `link.ts`, `declared` in `edit/network.ts`).
 - A box carries the outline it draws, and every end lands on it. Precedence: `outline` (a polygon of offsets from the centre, upright frame), then `round` (ellipse), then `cornerRadius`, then the box. `shape` hands over its shape (`unitOutline`), `rect`/`sticker` their corners, a composite the part drawing its body (`localNodeBox`). A custom mark may give its own `outline`.

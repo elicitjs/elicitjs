@@ -1,0 +1,90 @@
+const chart = Elicit({
+  width: 460,
+  height: 240,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+      },
+      // `onDelete: "restrict"` refuses to delete a node
+      // while any link still points to that node.
+      links: {
+        directed: true,
+        fields: {
+          from: {
+            type: "source",
+            onDelete: "restrict",
+          },
+          to: {
+            type: "target",
+            onDelete: "restrict",
+          },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "a", label: "Research", x: 18, y: 65 },
+      { id: "b", label: "Draft", x: 50, y: 65 },
+      { id: "c", label: "Review", x: 82, y: 65 },
+      { id: "d", label: "Archive", x: 50, y: 20 },
+    ],
+    links: [
+      { from: "a", to: "b" },
+      { from: "b", to: "c" },
+    ],
+  },
+  marks: [
+    link({
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      edits: [remove({ when: when.alt })],
+    }),
+    node({
+      size: 10,
+      fill: "#50AEB7",
+      edits: [
+        edit.network.connect({ when: when.shift }),
+        remove({ when: when.alt }),
+      ],
+      channels: {
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
+        y: { field: "y" },
+        text: { field: "label" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

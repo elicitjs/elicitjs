@@ -98,7 +98,24 @@ export function scale(options: { field?: string, mode?: 'rescale' | 'grow', pick
             // A reversed axis (declared high to low) stays reversed.
             const domain = orientedDomain(loNum, hiNum, (ch.scale as any).domain(), temporal);
 
-            const result: DomainEditResult = { domains: domainsFor(fields, domain) };
+            const refs = !field && Array.isArray((ch.scale as any).fieldRefs) && (ch.scale as any).fieldRefs.length
+                ? (ch.scale as any).fieldRefs as Array<{ table: string; field: string }>
+                : null;
+            const primaryTable = (ctx as any).table || (ctx.schemaSpec && ctx.schemaSpec.primary) || 'data';
+            const result: DomainEditResult = { domains: {} };
+            if (refs) {
+                const others: Record<string, { domains: Record<string, any[]> }> = {};
+                for (const r of refs) {
+                    if (r.table === primaryTable) result.domains[r.field] = domain;
+                    else {
+                        if (!others[r.table]) others[r.table] = { domains: {} };
+                        others[r.table].domains[r.field] = domain;
+                    }
+                }
+                if (Object.keys(others).length) result.tables = others;
+            } else {
+                result.domains = domainsFor(fields, domain);
+            }
 
             if (mode === 'grow') {
                 // Outer chart size that fits the new domain at the locked slope.

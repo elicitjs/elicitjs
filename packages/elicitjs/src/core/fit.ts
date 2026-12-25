@@ -471,12 +471,12 @@ const LAYOUT_CHANNELS = [...POSITION_CHANNELS.x, ...POSITION_CHANNELS.y, ...Obje
 export function layoutIO(
     scales: ScaleMap,
     hosts: any[],
-): { field: string, encode: (v: any) => number, invert: (px: number) => any, extent: boolean }[] {
+): { channel: string, field: string, encode: (v: any) => number, invert: (px: number) => any, extent: boolean }[] {
     const out: Map<string, any> = new Map();
     for (const host of hosts) {
         for (const name of LAYOUT_CHANNELS) {
             const io = channelIO(scales, host.channels, name);
-            if (io && !out.has(io.field)) out.set(io.field, { ...io, extent: name in EXTENT_AXIS });
+            if (io && !out.has(io.field)) out.set(io.field, { ...io, channel: name, extent: name in EXTENT_AXIS });
         }
     }
     return [...out.values()];

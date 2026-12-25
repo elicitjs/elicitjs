@@ -255,10 +255,17 @@ export function magnifyFeature(
             const m = state.magnify;
             if (!m || scales !== state.scales) return build(rows, scales, w, h, ctx);
             const viewBox = ctx && ctx.nodeBox;
+            const viewBoxFor = ctx && ctx.nodeBoxFor;
             const baseCtx = ctx && {
                 ...ctx,
                 // The other marks' boxes, as the base build sees them.
                 nodeBox: viewBox ? (row: Datum, i: number, all: any[]) => baseBox(viewBox(row, i, all), m) : viewBox,
+                nodeBoxFor: viewBoxFor
+                    ? (table: string) => {
+                        const rule = viewBoxFor(table);
+                        return rule ? (row: Datum, i: number, all: any[]) => baseBox(rule(row, i, all), m) : null;
+                    }
+                    : viewBoxFor,
                 ghost: ctx.ghost && ctx.ghost.pointer ? { ...ctx.ghost, pointer: toBase(ctx.ghost.pointer, m) } : ctx.ghost,
             };
             const nodes = build(rows, state.baseScales, w, h, baseCtx);

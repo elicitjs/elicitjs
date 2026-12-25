@@ -59,7 +59,9 @@ export type RenderDeps = {
     isLockedIn: (name: string) => ((d: Datum, i: number) => boolean) | null;
     constraintsIn: (table: string) => Constraint[];
     nodeBoxRule: () => NodeBoxRule | null;
+    nodeBoxFor: (table: string) => NodeBoxRule | null;
     nodePortsRule: ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null;
+    nodePortsFor: (table: string) => ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null;
     /** which rows may hold others, in a chart that draws containers */
     mayHold: ((row: Datum, i: number, rows: Datum[]) => boolean) | null;
     /** settle at render time when this chart may (engine/nodes.ts) */

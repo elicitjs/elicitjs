@@ -10,6 +10,7 @@ import { hasNeighbours } from './neighbours.ts';
 import { resolveTheme } from './theme.ts';
 import { nestingOf } from './hierarchy.ts';
 import { membershipOf } from './sets.ts';
+import { referencedNodeTables } from './relations.ts';
 import { warn } from './dev.ts';
 import { fieldsOf } from './schema.ts';
 import { createDataset } from './dataset.ts';
@@ -244,7 +245,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
     // Dataset accessors (engine/tables.ts).
     const {
         tableOf, targetTableOf, primaryRows,
-        rowIndexOf, reportedIndexOf, isLockedIn, constraintsIn, checkRows,
+        rowIndexOf, reportedIndexOf, isLockedIn, constraintsIn, checkRows, checkCommit,
     } = dataset;
 
     // Which table each feature is a view over, by name or by role (engine/features.ts).
@@ -254,7 +255,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
 
     // `ports` on a node mark desugars into a sibling port feature (engine/features.ts).
     const nodesTableName = schemaSpec.byRole.nodes || null;
-    desugarPorts(features, nodesTableName);
+    desugarPorts(features, referencedNodeTables(schemaSpec));
 
     // The node table the dataset's tree or sets table joins, or null. Whether this
     // chart draws them as containers is the chart's to say (engine/nodes.ts).
@@ -282,7 +283,7 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
     // (`spec.layout` + `mark.contains`), read once at chart assembly (engine/nodes.ts).
     const {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
-        nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
+        nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, containsRule, markContainsGate, contained,
         setsContainsRule, setsContained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     } = createNodes(chart, {
@@ -376,8 +377,8 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes, layoutTables, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained, setsContained,
-        tableOf, targetTableOf, isLockedIn, checkRows, activeActor: dataset.activeActor,
-        nodeBoxRule, nodePortsRule, containsRule, setsContainsRule, channelsDrawing,
+        tableOf, targetTableOf, isLockedIn, checkRows, checkCommit, activeActor: dataset.activeActor,
+        nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, containsRule, setsContainsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
         applyResize: (size) => applyResize(size),
@@ -393,10 +394,13 @@ function createChart(dataset: import('./dataset.ts').Dataset, spec: ChartSpec): 
         chart.magnify = view.magnify;
     }
 
+    const mayHold = contained && setsContained && containsRule && setsContainsRule
+        ? (row: any, i: number, rows: any[]) => containsRule(row, i, rows) || setsContainsRule(row, i, rows)
+        : (contained ? containsRule : (setsContained ? setsContainsRule : null));
     // Rendering (engine/render.ts): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, setsNodes, setsContained, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, rowIndexOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, mayHold: contained ? containsRule : (setsContained ? setsContainsRule : null), settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, setsNodes, setsContained, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, rowIndexOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, mayHold, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),

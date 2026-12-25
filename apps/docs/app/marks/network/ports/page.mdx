@@ -158,7 +158,7 @@ The channel's value sets which sides a link may use. Use `fn` or `field` in plac
   </table>
 </div>
 
-On a links table declared `directed: false`, Elicit.js uses every side in `out` and `in` for links in either direction, and logs a warning.
+On an undirected links table (the default, `directed: false`), Elicit.js uses every side in `out` and `in` for links in either direction, and logs a warning.
 
 Hover a node to show the ports that a link can leave by. During a drag, only the ports that accept the link show. Both sets follow the `out` and `in` sides and the dataset's constraints.
 

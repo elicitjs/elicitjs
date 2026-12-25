@@ -10,8 +10,8 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       'schema: { party: "categorical", share: [0, 100], group: ["A", "B"] }',
-      "schema: { [field]: { type, domain?, default?, open?, key? } }",
-      "schema: { structure, tables: { [name]: { role?, directed?, multi?, selfLoops?, nesting?, fields } } }",
+      "schema: { [field]: { type, domain?, default?, open?, key?, to?, onDelete? } }",
+      "schema: { structure, tables: { [name]: { role?, directed?, multi?, selfLoops?, acyclic?, nesting?, sets?, fields } } }",
     ],
     options: [
       {
@@ -60,7 +60,17 @@ export const api: ApiEntry[] = [
         default: "the nodes table’s key",
         desc: (
           <>
-            On a <code className="inline">ref</code> field or a link end, names the column the reference reads: <code className="inline">"id"</code> for a column of the nodes table, <code className="inline">"links.id"</code> for a column of another table. Without <code className="inline">to</code>, a reference reads the nodes table&rsquo;s key.
+            On a <code className="inline">ref</code> field or a link end, names the target table or column: <code className="inline">"claims"</code> targets the <code className="inline">claims</code> table&rsquo;s key column, <code className="inline">"claims.id"</code> names an explicit column, and <code className="inline">"id"</code> names a column of the nodes table. Without <code className="inline">to</code>, a reference targets the nodes table&rsquo;s key.
+          </>
+        ),
+      },
+      {
+        name: "onDelete",
+        type: "'cascade' | 'restrict' | 'setNull'",
+        default: "'cascade'",
+        desc: (
+          <>
+            On a <code className="inline">ref</code> field or a link end, sets what happens when a referenced row is deleted. <code className="inline">"cascade"</code> deletes referencing rows in the same commit. <code className="inline">"restrict"</code> refuses deletion while any row still points to the deleted row. <code className="inline">"setNull"</code> clears the referencing column to <code className="inline">null</code> and keeps the referencing row.
           </>
         ),
       },
@@ -95,12 +105,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "directed, multi, selfLoops",
+        name: "directed, multi, selfLoops, acyclic",
         type: "boolean",
-        default: "—",
+        default: "false",
         desc: (
           <>
-            Facts about a links table, declared beside its <code className="inline">fields</code>. <code className="inline">directed</code> sets whether a link runs from source to target. <code className="inline">multi</code> lets a gesture join two nodes with a second link. <code className="inline">selfLoops</code> lets a gesture join a node to itself. When <code className="inline">multi</code> or <code className="inline">selfLoops</code> is unset, a gesture refuses that link. See <a href="/marks/network/types#kinds">Kinds of network</a>.
+            Facts about a links table, declared beside its <code className="inline">fields</code>. <code className="inline">directed</code> defaults to <code className="inline">false</code> (undirected) and sets whether a link runs from source to target. <code className="inline">multi</code> lets a gesture join two nodes with a second link. <code className="inline">selfLoops</code> lets a gesture join a node to itself. <code className="inline">acyclic</code> declares a directed acyclic graph (implies <code className="inline">directed: true</code> and <code className="inline">selfLoops: false</code>). See <a href="/marks/network/types#kinds">Kinds of network</a>.
           </>
         ),
       },

@@ -124,9 +124,13 @@ For a network, `getData()` and `onChange` report one array of rows per table, ke
 
 <Section id="ref" title="Keys and references">
 
-Two field options join one table to another. `key: true` marks the column whose value identifies each row. `type: "ref"` marks a column whose value names a row of another table by that key. The types `source`, `target`, `parent` and `child` declare a reference that is also one end of a link.
+Two field options join one table to another. `key: true` marks the column whose value identifies each row. `type: "ref"` marks a column whose value names a row of another table by that key. The types `source`, `target`, `parent`, `child`, `set` and `member` declare a reference that is also one end of a link.
 
-A reference takes its `domain` from the key column, so the identities are listed once. A reference reads the nodes table's key column, or the column that `to: "table.column"` names. Elicit.js warns about a seeded value that names no row. After each edit, Elicit.js drops every row whose reference names a row that no longer exists: deleting a node deletes its links.
+Key values must stay unique and non-null on every write. Renaming a row&rsquo;s key cascades the new value to every referencing column in the same commit.
+
+A reference takes its `domain` from the target key column, so the identities are listed once. Without `to`, a reference targets the nodes table&rsquo;s key column. Set `to: "table"` to target another table&rsquo;s key column, or `to: "table.column"` to name a column explicitly.
+
+Elicit.js keeps seeded rows as given and warns once about any duplicate key, null key or dangling reference. On later edits, `ds.set()` and `ds.apply()`, Elicit.js refuses writes that introduce a missing reference. `onDelete` on a reference sets what happens when a referenced row is deleted: `"cascade"` (the default) deletes referencing rows, `"restrict"` refuses the deletion while references remain, and `"setNull"` clears the referencing column to `null`.
 
 `create` writes a new identity into the key of each row it mints: the first unused value of the key's `domain`, then a placeholder such as `Item 3`. Pair `key` with `open: true` so the key's scale and the seed check accept identities beyond the declared `domain`. To write a name in place, put `editText()` on a `text` mark.
 

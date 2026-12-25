@@ -1,0 +1,143 @@
+const chart = Elicit({
+  width: 500,
+  height: 260,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      evidence: {
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+      },
+      claims: {
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+      },
+      // Each end names the entity table it joins with
+      // `to`, so neither table needs `role: "nodes"`.
+      supports: {
+        directed: true,
+        fields: {
+          source: {
+            type: "source",
+            to: "evidence",
+          },
+          target: {
+            type: "target",
+            to: "claims",
+          },
+        },
+      },
+    },
+  },
+  data: {
+    evidence: [
+      {
+        id: "e1",
+        label: "Transit survey",
+        x: 20,
+        y: 80,
+      },
+      { id: "e2", label: "Fare log", x: 20, y: 50 },
+      { id: "e3", label: "Bike counts", x: 20, y: 20 },
+    ],
+    claims: [
+      {
+        id: "c1",
+        label: "Ridership rose",
+        x: 80,
+        y: 70,
+      },
+      { id: "c2", label: "Peak shifted", x: 80, y: 30 },
+    ],
+    supports: [
+      { source: "e1", target: "c1" },
+      { source: "e2", target: "c2" },
+    ],
+  },
+  marks: [
+    link({
+      table: "supports",
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      edits: [remove({ when: when.alt })],
+    }),
+    // `ports` on `evidence` starts links in `supports`
+    // that can land only on `claims`.
+    sticker({
+      table: "evidence",
+      minWidth: 124,
+      minHeight: 34,
+      fill: "#EBF4F6",
+      stroke: "#20555A",
+      channels: {
+        x: {
+          field: "x",
+          edit: move({ channels: ["x", "y"] }),
+        },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: {
+          value: { out: ["right"] },
+          edit: edit.network.connect({
+            table: "supports",
+          }),
+        },
+      },
+    }),
+    sticker({
+      table: "claims",
+      minWidth: 124,
+      minHeight: 34,
+      fill: "#FDF2E9",
+      stroke: "#B45309",
+      channels: {
+        x: {
+          field: "x",
+          edit: move({ channels: ["x", "y"] }),
+        },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: { value: { in: ["left"] } },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

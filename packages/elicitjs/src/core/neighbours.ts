@@ -1,5 +1,6 @@
 import { refTargetOf, isRefType } from './schema.ts';
 import { nestingOf, treeOf } from './hierarchy.ts';
+import { membershipOf, setsOf } from './sets.ts';
 import type { Datum, SchemaSpec } from '../types.ts';
 
 /** Does this schema link rows to one another (a `ref` column, or nesting)? */
@@ -66,6 +67,7 @@ export function neighboursOf(
     if (!row) return [];
     const out: { table: string, index: number }[] = [];
     const nesting = nestingOf(spec);
+    const setsSpec = membershipOf(spec);
     const refs = refsOf(spec);
     for (const ref of refs) {
         // This row names another: add the row it names.
@@ -78,22 +80,31 @@ export function neighboursOf(
         // Other rows name this one: add them.
         if (ref.target.table === table && row[ref.target.field] != null) {
             const srcRows = tables[ref.table] || [];
-            const expand = ref.table !== table && !(nesting && nesting.table === ref.table);
+            const isContainment = (nesting && nesting.table === ref.table) || (setsSpec && setsSpec.table === ref.table);
+            const expand = ref.table !== table && !isContainment;
             for (const i of matchingIndices(srcRows, ref.field, row[ref.target.field])) {
                 out.push({ table: ref.table, index: i });
-                // A link: the rows at its other ends. Nesting has its own rule below.
+                // A link: the rows at its other ends. Nesting and sets have their own rules below.
                 if (expand) namedBy(refs, tables, ref.table, srcRows[i], out);
             }
         }
     }
-    // In a hierarchy, every node lit here brings what is nested inside it: the
-    // row's own contents and a linked container's.
+    // In a hierarchy, every node lit here brings what is nested inside it.
     if (nesting) {
         const tree = treeOf(spec, tables);
         const lit = out.filter((n) => n.table === nesting.nodes).map((n) => n.index);
         if (table === nesting.nodes) lit.push(index);
         for (const i of lit) {
             for (const d of tree.descendantsOf(i)) out.push({ table: nesting.nodes, index: d });
+        }
+    }
+    // In a sets graph, a lit set brings its members (and transitively nested sets).
+    if (setsSpec) {
+        const sg = setsOf(spec, tables);
+        const lit = out.filter((n) => n.table === setsSpec.nodes).map((n) => n.index);
+        if (table === setsSpec.nodes) lit.push(index);
+        for (const i of lit) {
+            for (const d of sg.descendantsOf(i)) out.push({ table: setsSpec.nodes, index: d });
         }
     }
     // Each row once, and not the row itself.

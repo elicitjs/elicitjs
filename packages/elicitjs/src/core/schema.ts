@@ -16,6 +16,7 @@ import { warn } from './dev.ts';
 import { inferMeasureType, inferDomainFromValues, isDiscreteMeasure, domainDirection } from './encoding.ts';
 import { nestingOf, treeProblems } from './hierarchy.ts';
 import { membershipOf, setsProblems } from './sets.ts';
+import { keyIndexOf, keyProblems, linkProblems } from './relations.ts';
 import type { Datum, FieldSchema, LinksSpec, MeasureType, SchemaSpec, TableSchema } from '../types.ts';
 
 // Rows scanned when validating. A violation is a property of the dataset, so a
@@ -92,27 +93,35 @@ function looksLikeFieldSchema(v: any): boolean {
 /**
  * What a links table says about its pairs:
  *
- *   directed   source→target is a direction (tri-state; see normalizeTable)
- *   multi      one pair may be joined by more than one link
- *   selfLoops  a link may join a node to itself
+ *   directed   source→target is a direction (defaults to false)
+ *   multi      one pair may be joined by more than one link (defaults to false)
+ *   selfLoops  a link may join a node to itself (defaults to false)
+ *   acyclic    directed acyclic graph (no cycles; implies directed: true, selfLoops: false)
  *   tree       one parent per child and no cycles; `nesting` is its second spelling
+ *   sets       overlapping set memberships (acyclic DAG, many sets per member)
  *
- * Facts about the data, read here so the network edits cannot disagree.
+ * Facts about the data, read here so the network edits and dataset invariants cannot disagree.
  */
-const LINK_FACTS = ['directed', 'multi', 'selfLoops', 'tree', 'nesting', 'sets'];
+const LINK_FACTS = ['directed', 'multi', 'selfLoops', 'acyclic', 'tree', 'nesting', 'sets'];
 
 /**
  * What a fact brings with it, and why. Stating the opposite of an implied fact
  * throws; a new fact that implies others is a row here.
  */
 const FACT_IMPLIES: Record<string, { fact: string, value: boolean, why: string }[]> = {
+    acyclic: [
+        { fact: 'directed', value: true, why: 'cycles follow directed edges' },
+        { fact: 'selfLoops', value: false, why: 'a self-loop is a cycle of length 1' },
+    ],
     tree: [
         { fact: 'directed', value: true, why: 'it runs from each parent to its child' },
+        { fact: 'acyclic', value: true, why: 'a tree has no cycles' },
         { fact: 'multi', value: false, why: 'a child has one parent' },
         { fact: 'selfLoops', value: false, why: 'nothing is its own parent' },
     ],
     sets: [
         { fact: 'directed', value: true, why: 'it runs from each set to its member' },
+        { fact: 'acyclic', value: true, why: 'a set cannot contain one of its own containing sets' },
         { fact: 'multi', value: false, why: 'a member belongs to a set at most once' },
         { fact: 'selfLoops', value: false, why: 'a set cannot contain itself' },
     ],
@@ -126,7 +135,7 @@ const FACT_IMPLIES: Record<string, { fact: string, value: boolean, why: string }
 function resolveFacts(
     name: string,
     stated: Record<string, boolean>,
-): { directed?: boolean, multi?: boolean, selfLoops?: boolean, tree?: boolean, sets?: boolean } {
+): { directed?: boolean, multi?: boolean, selfLoops?: boolean, acyclic?: boolean, tree?: boolean, sets?: boolean } {
     if (typeof stated.tree === 'boolean' && typeof stated.nesting === 'boolean' && stated.tree !== stated.nesting) {
         throw new Error(
             `[elicit] table "${name}" declares tree: ${stated.tree} and nesting: ${stated.nesting}. ` +
@@ -135,21 +144,23 @@ function resolveFacts(
     }
     const isTree = !!(stated.tree || stated.nesting);
     const isSets = !!stated.sets;
+    const isAcyclic = !!stated.acyclic;
     if (isTree && isSets) {
         throw new Error(
             `[elicit] table "${name}" declares both a tree and \`sets: true\`. ` +
             `Pick one: a tree allows one parent per child; sets allow many.`
         );
     }
-    const word = stated.nesting ? 'nesting' : (isSets ? 'sets' : 'tree');
+    const word = stated.nesting ? 'nesting' : (isSets ? 'sets' : (isTree ? 'tree' : 'acyclic'));
     const out: Record<string, boolean> = {};
-    for (const fact of ['directed', 'multi', 'selfLoops']) {
+    for (const fact of ['directed', 'multi', 'selfLoops', 'acyclic']) {
         if (typeof stated[fact] === 'boolean') out[fact] = stated[fact];
     }
-    const rules = isTree ? FACT_IMPLIES.tree : (isSets ? FACT_IMPLIES.sets : null);
+    const rules = isTree ? FACT_IMPLIES.tree : (isSets ? FACT_IMPLIES.sets : (isAcyclic ? FACT_IMPLIES.acyclic : null));
     if (rules) {
         if (isTree) out.tree = true;
         if (isSets) out.sets = true;
+        if (isAcyclic) out.acyclic = true;
         for (const rule of rules) {
             if (out[rule.fact] !== undefined && out[rule.fact] !== rule.value) {
                 throw new Error(
@@ -431,7 +442,16 @@ export function normalizeSchema(schema: any): SchemaSpec {
         tables[name] = table;
     }
 
-    const missing = def.roles.filter((r) => !filled.has(r));
+    const nonLinkTables = Object.keys(tables).filter((n) => tables[n].role !== 'links');
+    // Under `structure: 'network'`, explicit entity tables (e.g. bipartite `evidence` + `claims`)
+    // may omit `role: 'nodes'` as long as there is at least one non-links table and every link
+    // end declares an explicit `to`.
+    const explicitBipartite = structure === 'network' && !filled.has('nodes') && nonLinkTables.length > 0
+        && Object.values(tables).filter((t) => t.role === 'links').every((t) => {
+            const endFields = Object.values(t.fields).filter((f) => f && END_TYPES.includes(f.type));
+            return endFields.length >= 2 && endFields.every((f) => typeof f.to === 'string' && f.to.length > 0);
+        });
+    const missing = def.roles.filter((r) => !filled.has(r) && !(r === 'nodes' && explicitBipartite));
     if (missing.length) {
         throw new Error(
             `[elicit] structure "${structure}" needs a table for ` +
@@ -441,16 +461,91 @@ export function normalizeSchema(schema: any): SchemaSpec {
         );
     }
 
-    const spec: SchemaSpec = { structure, tables, byRole, primary: byRole[def.primary], links: [] };
+    const primary = byRole[def.primary] || nonLinkTables[0];
+    const spec: SchemaSpec = { structure, tables, byRole, primary, links: [] };
+    validateRefDeclarations(spec);
     spec.links = resolveLinks(spec);
     return spec;
 }
 
+const VALID_ON_DELETE = ['cascade', 'restrict', 'setNull'];
+
 /**
- * Every links table, resolved once: its two ends, the table and key they name,
- * and its facts. The ends are the columns typed `source` and `target`, or, in a
- * tree, `parent` and `child` (the parent is the source). Column order and column
- * names mean nothing. Throws when a links table does not name both ends.
+ * Validate explicit `to`, `onDelete`, and stray `domain` on ref/end fields once
+ * every table is normalized. Throws on an explicit `to` that names a missing table,
+ * a missing column, or a table without a `key: true` column.
+ */
+function validateRefDeclarations(spec: SchemaSpec): void {
+    for (const [name, table] of Object.entries(spec.tables)) {
+        for (const [field, fs] of Object.entries(table.fields)) {
+            if (!fs || typeof fs !== 'object') continue;
+            const ref = isRefType(fs.type);
+            if (!ref) {
+                if (fs.onDelete !== undefined) {
+                    warn(
+                        'ignored-option', `schema:${name}:${field}:onDelete:nonref`,
+                        `schema.${name}.${field} declares \`onDelete\`, which only applies to \`ref\` or link end columns. Ignoring it.`
+                    );
+                }
+                continue;
+            }
+            if (fs.domain !== undefined) {
+                warn(
+                    'ignored-option', `schema:${name}:${field}:ref-domain`,
+                    `schema.${name}.${field} is a \`${fs.type}\` column, so its domain is derived from the column it references; declared \`domain\` is ignored.`
+                );
+            }
+            if (fs.onDelete !== undefined && !VALID_ON_DELETE.includes(fs.onDelete)) {
+                warn(
+                    'invalid-value', `schema:${name}:${field}:onDelete`,
+                    `schema.${name}.${field} declares onDelete: ${JSON.stringify(fs.onDelete)}. Use "cascade", "restrict" or "setNull". Using "cascade".`
+                );
+            }
+            if (fs.to !== undefined) {
+                if (typeof fs.to !== 'string' || !fs.to.trim()) {
+                    throw new Error(
+                        `[elicit] schema.${name}.${field} declares \`to: ${JSON.stringify(fs.to)}\`, which must be a table name, column name, or "table.column".`
+                    );
+                }
+                const target = refTargetOf(spec, fs);
+                if (!target) {
+                    const to = fs.to;
+                    if (to.includes('.')) {
+                        const dot = to.indexOf('.');
+                        const tName = to.slice(0, dot);
+                        const cName = to.slice(dot + 1);
+                        if (!Object.hasOwn(spec.tables, tName)) {
+                            throw new Error(
+                                `[elicit] schema.${name}.${field} references table "${tName}" (to: "${to}"), which the schema does not declare. ` +
+                                `Declared tables: ${Object.keys(spec.tables).map((n) => `"${n}"`).join(', ')}.`
+                            );
+                        }
+                        throw new Error(
+                            `[elicit] schema.${name}.${field} references "${to}", but table "${tName}" declares no column "${cName}". ` +
+                            `Declared columns: ${Object.keys(spec.tables[tName].fields).map((c) => `"${c}"`).join(', ')}.`
+                        );
+                    }
+                    if (Object.hasOwn(spec.tables, to)) {
+                        throw new Error(
+                            `[elicit] schema.${name}.${field} references table "${to}" (to: "${to}"), but table "${to}" has no \`key: true\` column. ` +
+                            `Mark a column with \`key: true\`, or name a column explicitly with \`to: "${to}.<column>"\`.`
+                        );
+                    }
+                    throw new Error(
+                        `[elicit] schema.${name}.${field} declares \`to: "${to}"\`, which matches no declared table or column. ` +
+                        `Declared tables: ${Object.keys(spec.tables).map((n) => `"${n}"`).join(', ')}.`
+                    );
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Every links table, resolved once: its two ends, the table(s) and key(s) they
+ * name, and its facts. The ends are the columns typed `source` and `target`, or,
+ * in a tree, `parent` and `child` (the parent is the source), or in sets,
+ * `set` and `member`. Column order and column names mean nothing.
  */
 function resolveLinks(spec: SchemaSpec): LinksSpec[] {
     const out: LinksSpec[] = [];
@@ -500,18 +595,38 @@ function resolveLinks(spec: SchemaSpec): LinksSpec[] {
         }
         const a = refTargetOf(spec, fields[sources[0]]);
         const b = refTargetOf(spec, fields[targets[0]]);
-        if (a && b && (a.table !== b.table || a.field !== b.field)) {
+        const defaultNodes = spec.byRole.nodes || spec.primary;
+        const sourceEnd = {
+            field: sources[0],
+            table: a ? a.table : defaultNodes,
+            key: a ? a.field : (spec.tables[defaultNodes]?.key ?? null),
+        };
+        const targetEnd = {
+            field: targets[0],
+            table: b ? b.table : defaultNodes,
+            key: b ? b.field : (spec.tables[defaultNodes]?.key ?? null),
+        };
+        const sameTarget = sourceEnd.table === targetEnd.table && sourceEnd.key === targetEnd.key;
+        if ((tree || sets) && !sameTarget) {
             throw new Error(
-                `[elicit] table "${name}" joins "${a.table}.${a.field}" to "${b.table}.${b.field}". ` +
-                `Both ends of a link name rows of one table by one key.`
+                `[elicit] table "${name}" is a ${tree ? 'tree' : 'sets'} table joining "${sourceEnd.table}.${sourceEnd.key}" to "${targetEnd.table}.${targetEnd.key}". ` +
+                `Both ends of a ${tree ? 'tree' : 'sets'} table must reference rows of one table by one key.`
             );
         }
-        const at = a || b;
         out.push({
-            table: name, source: sources[0], target: targets[0],
-            nodes: at ? at.table : (spec.byRole.nodes || spec.primary),
-            key: at ? at.field : null,
-            tree, sets, directed: table.directed, multi: !!table.multi, selfLoops: !!table.selfLoops,
+            table: name,
+            source: sources[0],
+            target: targets[0],
+            sourceEnd,
+            targetEnd,
+            nodes: sameTarget ? sourceEnd.table : null,
+            key: sameTarget ? sourceEnd.key : null,
+            tree,
+            sets,
+            acyclic: !!table.acyclic,
+            directed: !!table.directed,
+            multi: !!table.multi,
+            selfLoops: !!table.selfLoops,
         });
     }
     // One tree for now: containment, fold and nest all read "the tree".
@@ -605,8 +720,9 @@ function linksNamed(spec: SchemaSpec, table?: string | null): LinksSpec | null {
 }
 
 /**
- * Is this links table directed? The one reader of the flag. `undefined` (no
- * opinion) must stay distinct from `false` (unordered pairs).
+ * Is this links table directed? Defaults to `false` on any links table that does
+ * not declare `directed: true` (or a fact that implies it). Returns `undefined`
+ * only when no links table matches.
  * @param table a links table's name; the only links table when omitted
  */
 export function isDirected(spec: SchemaSpec, table?: string | null): boolean | undefined {
@@ -615,14 +731,18 @@ export function isDirected(spec: SchemaSpec, table?: string | null): boolean | u
 }
 
 /**
- * What a links table allows a gesture to make: a second link between one pair
- * (`multi`) and a link from a node to itself (`selfLoops`). Read here, once, so
- * `connect` and `rewire` cannot disagree. Unstated means no.
+ * What a links table allows: parallel links (`multi`), self-loops (`selfLoops`),
+ * and whether cycles are forbidden (`acyclic`). Read here, once, so edits and
+ * dataset invariants cannot disagree.
  * @param table a links table's name; the only links table when omitted
  */
-export function linkRulesOf(spec: SchemaSpec, table?: string | null): { multi: boolean, selfLoops: boolean } {
+export function linkRulesOf(spec: SchemaSpec, table?: string | null): { multi: boolean, selfLoops: boolean, acyclic: boolean } {
     const links = linksNamed(spec, table);
-    return { multi: !!(links && links.multi), selfLoops: !!(links && links.selfLoops) };
+    return {
+        multi: !!(links && links.multi),
+        selfLoops: !!(links && links.selfLoops),
+        acyclic: !!(links && links.acyclic),
+    };
 }
 
 /** A table's field map; an unknown or missing name reads the primary table. */
@@ -664,8 +784,9 @@ export function denormalizeSchema(spec: SchemaSpec): any {
  * Where a `ref` field points: the table and column holding the identities it names.
  *
  *   omitted      -> the nodes-role table (or the primary), at its `key: true` field
- *   'id'         -> that same table, at the named column
- *   'links.id'   -> another table, at the named column
+ *   'claims'     -> that table, at its `key: true` field
+ *   'id'         -> the nodes-role/primary table, at the named column
+ *   'links.id'   -> another table, at the named column (verified to exist)
  *
  * @param field the `ref` field's schema
  * @returns null when it cannot be resolved
@@ -678,12 +799,23 @@ export function refTargetOf(spec: SchemaSpec, field: FieldSchema): { table: stri
         const dot = to.indexOf('.');
         const table = to.slice(0, dot);
         const column = to.slice(dot + 1);
-        return spec.tables[table] ? { table, field: column } : null;
+        const t = Object.hasOwn(spec.tables, table) ? spec.tables[table] : null;
+        return t && Object.hasOwn(t.fields, column) ? { table, field: column } : null;
+    }
+    if (to) {
+        if (Object.hasOwn(spec.tables, to)) {
+            const target = spec.tables[to];
+            if (target.key) return { table: to, field: target.key };
+            const def = spec.tables[defaultTable];
+            if (def && Object.hasOwn(def.fields, to)) return { table: defaultTable, field: to };
+            return null;
+        }
+        const def = spec.tables[defaultTable];
+        return def && Object.hasOwn(def.fields, to) ? { table: defaultTable, field: to } : null;
     }
     const table = spec.tables[defaultTable];
     if (!table) return null;
-    const column = to || table.key;
-    return column ? { table: defaultTable, field: column } : null;
+    return table.key ? { table: defaultTable, field: table.key } : null;
 }
 
 /**
@@ -1248,6 +1380,7 @@ export function validateTables(
         const scoped = names.length > 1 ? `${label}.${name}` : label;
         const seedFields = seedSpec && seedSpec.tables[name] ? seedSpec.tables[name].fields : undefined;
         validateDataset(spec.tables[name].fields, tables[name] || [], scoped, seedFields);
+        validateKeys(spec, tables, name, scoped);
         validateRefs(spec, tables, name, scoped);
         const links = linksIn(spec, name);
         // Tree and sets tables have their own checks covering loops, duplicates and cycles.
@@ -1258,8 +1391,30 @@ export function validateTables(
 }
 
 /**
+ * Warn on duplicate or null values in a table's `key: true` column.
+ */
+function validateKeys(spec: SchemaSpec, tables: Record<string, Datum[]>, name: string, label: string): void {
+    const keyCol = spec.tables[name] && spec.tables[name].key;
+    if (!keyCol) return;
+    for (const p of keyProblems(spec, tables, name)) {
+        if (p.kind === 'null') {
+            warn(
+                'seed-rows', `schema:key:null:${name}`,
+                `${label} has a row with no value in key column "${keyCol}". Every row needs a non-null key.`
+            );
+        } else {
+            warn(
+                'seed-rows', `schema:key:dup:${name}:${String(p.value)}`,
+                `${label} has more than one row with ${keyCol} = ${JSON.stringify(p.value)}. ` +
+                `Key values must be unique so references resolve unambiguously.`
+            );
+        }
+    }
+}
+
+/**
  * What a sets table's rows must be: no self-containment, no duplicate membership,
- * and no cycles. The engine drops offending rows (`enforceSets`); this warns.
+ * and no cycles. Seed rows are kept as given; this warns once and writes reject new violations.
  * @param name the sets table
  */
 function validateSets(spec: SchemaSpec, tables: Record<string, Datum[]>, name: string, label: string): void {
@@ -1287,8 +1442,7 @@ function validateSets(spec: SchemaSpec, tables: Record<string, Datum[]>, name: s
 
 /**
  * What a tree table's rows must be: one parent per child, nothing inside itself.
- * The engine drops the offending rows (`enforceTree`); this is what tells the
- * author it did.
+ * Seed rows are kept as given; this warns once and writes reject new violations.
  * @param name the tree table
  */
 function validateTree(spec: SchemaSpec, tables: Record<string, Datum[]>, name: string, label: string): void {
@@ -1315,53 +1469,49 @@ function validateTree(spec: SchemaSpec, tables: Record<string, Datum[]>, name: s
 }
 
 /**
- * A links table that declares `multi: false` or `selfLoops: false` and seeds a
- * parallel pair or a loop contradicts itself. Only an explicit `false` is checked.
+ * A links table that declares `multi: false`, `selfLoops: false`, or `acyclic: true`
+ * and seeds a violating row contradicts itself. Only explicit `false` on `multi` /
+ * `selfLoops`, and `acyclic: true`, are reported on seed rows.
  */
 function validatePairs(spec: SchemaSpec, tables: Record<string, Datum[]>, name: string, label: string): void {
-    const table = spec.tables[name] as any;
-    if (table.multi !== false && table.selfLoops !== false) return;
+    const table = spec.tables[name] as TableSchema;
     const links = linksIn(spec, name);
     if (!links || !links.source || !links.target) return;
-    const { source, target } = links;
-    const seen = new Set();
-    for (const row of tables[name] || []) {
-        if (!row) continue;
-        const a = row[source];
-        const b = row[target];
-        if (table.selfLoops === false && a != null && a === b) {
+    if (table.multi !== false && table.selfLoops !== false && !links.acyclic) return;
+    for (const p of linkProblems(spec, tables, name)) {
+        if (p.kind === 'self-loop' && table.selfLoops === false) {
             warn(
                 'seed-rows', `schema:selfLoops:${name}`,
-                `${label} has a link from ${JSON.stringify(a)} to itself, but the "${name}" table ` +
+                `${label} has a link from ${JSON.stringify(p.source)} to itself, but the "${name}" table ` +
                 `declares selfLoops: false. Remove the row, or declare selfLoops: true.`
             );
-        }
-        if (table.multi === false) {
-            const ordered = table.directed === false && String(b) < String(a) ? [b, a] : [a, b];
-            const key = JSON.stringify(ordered);
-            if (seen.has(key)) {
-                warn(
-                    'seed-rows', `schema:multi:${name}`,
-                    `${label} links ${JSON.stringify(a)} and ${JSON.stringify(b)} more than once, ` +
-                    `but the "${name}" table declares multi: false. Remove the duplicate, or ` +
-                    `declare multi: true.`
-                );
-            }
-            seen.add(key);
+        } else if (p.kind === 'duplicate' && table.multi === false) {
+            warn(
+                'seed-rows', `schema:multi:${name}`,
+                `${label} links ${JSON.stringify(p.source)} and ${JSON.stringify(p.target)} more than once, ` +
+                `but the "${name}" table declares multi: false. Remove the duplicate, or ` +
+                `declare multi: true.`
+            );
+        } else if (p.kind === 'cycle' && links.acyclic) {
+            warn(
+                'seed-rows', `schema:acyclic:${name}`,
+                `${label} links ${JSON.stringify(p.source)} to ${JSON.stringify(p.target)}, which closes a cycle, ` +
+                `but the "${name}" table declares acyclic: true. Remove the row, or drop acyclic: true.`
+            );
         }
     }
 }
 
 /**
- * A `ref` naming an identity that does not exist. Cross-table, so it lives here
- * rather than in validateDataset.
+ * A `ref` naming an identity that does not exist, or whose target cannot be resolved.
+ * Checks target resolution even on empty tables; checks live rows (not `refDomain`)
+ * so unseeded domain categories are not mistaken for existing rows.
  * @param name the table being checked
  * @param label how it is named in a message
  */
 function validateRefs(spec: SchemaSpec, tables: Record<string, Datum[]>, name: string, label: string): void {
     const fields = spec.tables[name].fields;
     const rows = tables[name] || [];
-    if (!rows.length) return;
 
     for (const [field, fieldSpec] of Object.entries(fields)) {
         if (!fieldSpec || !isRefType(fieldSpec.type)) continue;
@@ -1376,8 +1526,9 @@ function validateRefs(spec: SchemaSpec, tables: Record<string, Datum[]>, name: s
             );
             continue;
         }
-        const known = new Set(refDomain(spec, fieldSpec, tables));
-        const bad = valuesOf(rows, field).find((v) => !known.has(v));
+        if (!rows.length) continue;
+        const liveKeys = keyIndexOf(tables[target.table], target.field);
+        const bad = valuesOf(rows, field).find((v) => !liveKeys.has(v));
         if (bad !== undefined) {
             warn(
                 'seed-rows', `schema:dangling:${name}:${field}`,

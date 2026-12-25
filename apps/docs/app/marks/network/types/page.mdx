@@ -7,6 +7,7 @@ import directed from './_examples/directed.example.txt';
 import stateMachine from './_examples/state-machine.example.txt';
 import graph from './_examples/graph.example.txt';
 import multigraph from './_examples/multigraph.example.txt';
+import dag from './_examples/dag.example.txt';
 import tree from './_examples/tree.example.txt';
 
 export default function Layout({ children }) {
@@ -15,11 +16,11 @@ export default function Layout({ children }) {
 
 # Network types
 
-<Lead>A links table states four facts about its links: `directed`, `multi`, `selfLoops` and `tree`. The four facts combine into the usual kinds of network, from a graph to a multidigraph to a tree. `edit.network.connect` and `rewire` add only the links that the facts allow.</Lead>
+<Lead>A links table states five facts about its links: `directed`, `multi`, `selfLoops`, `acyclic` and `tree`. The facts combine into the usual kinds of network, from an undirected graph to a multidigraph, a DAG or a tree. `edit.network.connect` and `rewire` add only the links that the facts allow.</Lead>
 
 <Section id="kinds" title="Kinds of network">
 
-A links table states each fact as a key beside `fields`. `directed`, `multi` and `selfLoops` set which links one pair of nodes may hold. `tree` sets the shape that all the links form together:
+A links table states each fact as a key beside `fields`. `directed`, `multi` and `selfLoops` set which links one pair of nodes may hold. `acyclic` and `tree` set the shape that all the links form together:
 
 ```js
 tables: {
@@ -49,15 +50,15 @@ tables: {
   </table>
 </div>
 
-`selfLoops: true` allows a link from a node to itself in any of the four kinds, as [Parallel links and loops](#multi) shows. `tree: true` makes the links a tree, as [A tree](#tree) shows.
+`selfLoops: true` allows a link from a node to itself in any of the four kinds, as [Parallel links and loops](#multi) shows. `acyclic: true` makes the links a directed acyclic graph, as [A directed acyclic graph](#dag) shows. `tree: true` makes the links a tree, as [A tree](#tree) shows.
 
-Every edit keeps to the facts. `connect` and `rewire` add only the links that the table&rsquo;s facts allow. A row in `data` or `setData` that breaks a fact the table states logs a warning.
+Every edit keeps to the facts. `connect` and `rewire` add only the links that the table&rsquo;s facts allow. A row in `data` or `setData` that breaks a fact keeps its row and logs a warning.
 
 </Section>
 
 <Section id="graph" title="A graph">
 
-`directed: false` treats a pair as unordered: `b → a` names the same link as `a → b`, so `connect` refuses `b → a` once `a → b` exists. The links draw without arrowheads. On a table declared `directed: false`, `edit.network.reverse` leaves the row unchanged and logs a warning.
+`directed` defaults to `false`. An undirected links table treats a pair as unordered: `b → a` names the same link as `a → b`, so `connect` refuses `b → a` once `a → b` exists. The links draw without arrowheads. On an undirected table, `edit.network.reverse` leaves the row unchanged and logs a warning.
 
 <Example
   code={graph}
@@ -75,9 +76,7 @@ Every edit keeps to the facts. `connect` and `rewire` add only the links that th
 
 <Section id="directed" title="A digraph">
 
-`directed: true` draws an arrowhead at the target of each link and bows reciprocal links apart, so `a → b` and `b → a` stay readable. `edit.network.reverse` swaps the two ends of a link on any table not declared `directed: false`.
-
-With `directed` left out, links draw without arrowheads, and `a → b` and `b → a` count as two different links, drawn side by side.
+`directed: true` draws an arrowhead at the target of each link and bows reciprocal links apart, so `a → b` and `b → a` stay readable. `edit.network.reverse` swaps the two ends of a link on any table declared `directed: true`.
 
 <Example
   code={directed}
@@ -131,6 +130,25 @@ Rows that hold a parallel pair or a loop always draw. With `multi: false` or `se
       even where a transition already runs. Drag to another port of the same state to add a loop.{" "}
       <b>Double-click</b> a label to rename the event. <b>Hover</b> a transition and drag
       an end to another state to move the end, or into empty space to delete the transition.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="dag" title="A directed acyclic graph">
+
+`acyclic: true` declares a directed acyclic graph (DAG): links have direction, a node cannot link to itself, and no path returns to its starting node. `acyclic: true` implies `directed: true` and `selfLoops: false`, so declaring `directed: false` or `selfLoops: true` beside `acyclic: true` throws an error. Unlike `tree: true`, a node in a DAG can have several incoming links.
+
+`connect`, `rewire`, `ds.set` and `ds.apply` refuse any write that closes a cycle. Seeded cycles keep their rows and log a warning.
+
+<Example
+  code={dag}
+  title="Task dependencies in a directed acyclic graph"
+  blurb="The deps table declares acyclic: true, so links draw arrowheads and any link that would close a cycle is refused."
+  try={(
+    <>
+      <b>Shift-drag</b> from API to UI to add a valid dependency. <b>Shift-drag</b> from Ship back to Spec: the link would close a cycle, so Elicit.js refuses the link. <b>Alt-click</b> a link to remove the link.
     </>
   )}
 />

@@ -161,6 +161,14 @@ export type AnswerTextOptions = {
  */
 export function answerText({ now, keys = {}, fields = [], title, chartId = null }: AnswerTextOptions): string {
     const on = `${title ? ` to "${title}"` : ' on the chart'}${chartId ? ` (chart ${chartId})` : ''}`;
+    if (!Array.isArray(now) && now && typeof now === 'object') {
+        const arrays = Object.entries(now as Record<string, unknown>)
+            .filter(([, v]) => Array.isArray(v)) as Array<[string, unknown[]]>;
+        const total = arrays.reduce((sum, [, v]) => sum + v.length, 0);
+        return total
+            ? `My answer${on}: ${arrays.map(([name, v]) => `${v.length} ${name}`).join(', ')}.`
+            : `I've submitted my answer${on}.`;
+    }
     const rows = Array.isArray(now) ? now : null;
     const known = fields.length
         ? fields

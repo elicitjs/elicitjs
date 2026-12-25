@@ -53,15 +53,17 @@ const SNAPS = [0, -0.25, 0.25];
 /** A rewire released this near its press re-places nothing: a press is not a placement. */
 const PRESS_SLOP = 3;
 
-/** The table the written links join: its name, schema, rows and key column. */
-function nodesOf(ctx: EditContext): { name: string, table: any, rows: Datum[], key: string } | null {
+/** The table one end of the written links joins: its name, schema, rows and key column. */
+function nodesOf(ctx: EditContext, end: 'source' | 'target' = 'target'): { name: string, table: any, rows: Datum[], key: string } | null {
     const spec = (ctx as any).schemaSpec;
     if (!spec) return null;
     const links = linksIn(spec, (ctx as any).table);
-    const name = links ? links.nodes : (spec.byRole.nodes || spec.primary);
+    const endSpec = links ? (end === 'source' ? links.sourceEnd : links.targetEnd) : null;
+    const name = endSpec ? endSpec.table : (spec.byRole.nodes || spec.primary);
     const table = spec.tables[name];
-    if (!table || !table.key) return null;
-    return { name, table, rows: ((ctx as any).tables || {})[name] || [], key: table.key };
+    const key = (endSpec && endSpec.key) || (table && table.key) || null;
+    if (!table || !key) return null;
+    return { name, table, rows: ((ctx as any).tables || {})[name] || [], key };
 }
 
 /**
@@ -129,15 +131,17 @@ function warnRefs(edit: string) {
  */
 function nodeGeometry(
     ctx: EditContext,
-    nodes: { table: any, rows: Datum[] },
+    nodes: { name: string, table: any, rows: Datum[] },
 ): { boxed: boolean, ported: boolean, boxes: (NodeBox | null)[], declared: boolean[], roles: (Record<string, string> | null)[] } {
     const cache = (ctx as any)._nodeGeo;
+    const cacheKey = nodes.name;
     if (cache) {
-        const hit = cache.get(nodes.rows);
-        if (hit) return hit;
+        const hit = cache.get(cacheKey);
+        if (hit && hit.rows === nodes.rows) return hit.geo;
     }
-    const rule = (ctx as any).nodeBox || null;
-    const portsRule = (ctx as any).nodePorts || null;
+    const c = ctx as any;
+    const rule = (typeof c.nodeBoxFor === 'function' ? c.nodeBoxFor(nodes.name) : c.nodeBox) || null;
+    const portsRule = (typeof c.nodePortsFor === 'function' ? c.nodePortsFor(nodes.name) : c.nodePorts) || null;
     // Which rows a mark gives a box; the others get a stand-in about their position.
     const declared: boolean[] = [];
     const noted = rule
@@ -156,7 +160,7 @@ function nodeGeometry(
         return portsRule(row, i, nodes.rows) || {};
     });
     const geo = { boxed: !!rule, ported: !!portsRule, boxes, declared, roles };
-    if (cache) cache.set(nodes.rows, geo);
+    if (cache) cache.set(cacheKey, { rows: nodes.rows, geo });
     return geo;
 }
 
@@ -237,7 +241,7 @@ function landingOf(
  * to probe (`Edit.targets`). Null when the chart has no ports.
  */
 function portTargets(ctx: EditContext, end: 'source' | 'target'): { x: number, y: number, key: string }[] | null {
-    const nodes = nodesOf(ctx);
+    const nodes = nodesOf(ctx, end);
     if (!nodes) return null;
     const geo = nodeGeometry(ctx, nodes);
     if (!geo.ported) return null;
@@ -299,20 +303,22 @@ export function connect(options: any = {}): Edit {
         cardinality: 'append',
         targets: (ctx: EditContext) => portTargets(ctx, 'target'),
         apply: (ctx: EditContext) => {
-            const nodes = nodesOf(ctx);
+            const sourceNodes = nodesOf(ctx, 'source');
+            const targetNodes = nodesOf(ctx, 'target');
             const session = (ctx as any).session;
-            if (!nodes || !session || session.fromIndex == null) return undefined;
+            if (!sourceNodes || !targetNodes || !session || session.fromIndex == null) return undefined;
             const fields = linkFieldsOf(ctx, (ctx as any).targetChannels || {});
             if (!fields) { warnRefs('connect'); return undefined; }
 
-            const from = nodes.rows[session.fromIndex];
+            const from = sourceNodes.rows[session.fromIndex];
             if (!from) return undefined;
-            const fromId = from[nodes.key];
+            const fromId = from[sourceNodes.key];
             if (fromId == null) return undefined;
             // Nothing from a port a link may not leave by.
-            const portsRule = (ctx as any).nodePorts;
-            if (portsRule) {
-                const roles = portsRule(from, session.fromIndex, nodes.rows) || {};
+            const c = ctx as any;
+            const sourcePortsRule = typeof c.nodePortsFor === 'function' ? c.nodePortsFor(sourceNodes.name) : c.nodePorts;
+            if (sourcePortsRule) {
+                const roles = sourcePortsRule(from, session.fromIndex, sourceNodes.rows) || {};
                 const sides = allowedSides(roles, 'source') || [];
                 if (session.fromSide != null ? !sides.includes(session.fromSide) : !sides.length) return undefined;
             }
@@ -333,14 +339,17 @@ export function connect(options: any = {}): Edit {
                 return datum ? [...ctx.data, datum] : undefined;
             };
 
-            const loops = linkRulesOf((ctx as any).schemaSpec, (ctx as any).table).selfLoops;
+            const sameTable = sourceNodes.name === targetNodes.name;
+            const loops = sameTable && linkRulesOf((ctx as any).schemaSpec, (ctx as any).table).selfLoops;
             const start = session.fromPoint;
             const travelled = !start || Math.hypot(ctx.pointer.x - start.x, ctx.pointer.y - start.y) >= LOOP_TRAVEL;
-            const to = loops
-                ? landingOf(ctx, nodes, 'target', null, { index: session.fromIndex, side: session.fromSide, body: travelled }, targetCols.edges)
-                : landingOf(ctx, nodes, 'target', session.fromIndex, null, targetCols.edges);
+            const to = !sameTable
+                ? landingOf(ctx, targetNodes, 'target', null, null, targetCols.edges)
+                : loops
+                    ? landingOf(ctx, targetNodes, 'target', null, { index: session.fromIndex, side: session.fromSide, body: travelled }, targetCols.edges)
+                    : landingOf(ctx, targetNodes, 'target', session.fromIndex, null, targetCols.edges);
             if (!to) return dangling();
-            const toId = to.row[nodes.key];
+            const toId = to.row[targetNodes.key];
             if (toId == null) return dangling();
             if (linked(ctx, fields, fromId, toId, null)) return dangling();
 
@@ -386,9 +395,11 @@ export function rewire(options: any = {}): Edit {
         // (a drop there removes the link).
         targets: (ctx: EditContext) => {
             const end = endOf(ctx);
-            const nodes = nodesOf(ctx);
+            const nodes = end ? nodesOf(ctx, end) : null;
+            const otherNodes = end ? nodesOf(ctx, end === 'source' ? 'target' : 'source') : null;
             const places = end ? portTargets(ctx, end) : null;
-            if (!places || !nodes || !ctx.datum) return places;
+            if (!places || !nodes || !otherNodes || !ctx.datum) return places;
+            if (nodes.name !== otherNodes.name) return places;
             // With loops allowed, the other end's node IS a place to land: a loop.
             if (linkRulesOf((ctx as any).schemaSpec, (ctx as any).table).selfLoops) return places;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
@@ -397,20 +408,23 @@ export function rewire(options: any = {}): Edit {
             return places.filter((t) => !t.key.startsWith(portKey(nodes.name, other, '')));
         },
         apply: (ctx: EditContext) => {
-            const nodes = nodesOf(ctx);
             const end = endOf(ctx);
-            if (!nodes || !end || !endsAllowed.includes(end) || ctx.index == null || !ctx.datum) return undefined;
+            if (!end || !endsAllowed.includes(end) || ctx.index == null || !ctx.datum) return undefined;
+            const nodes = nodesOf(ctx, end);
+            const otherNodes = nodesOf(ctx, end === 'source' ? 'target' : 'source');
+            if (!nodes || !otherNodes) return undefined;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
             if (!fields) { warnRefs('rewire'); return undefined; }
             const field = end === 'source' ? fields.source : fields.target;
             const cols = endFieldsOf(fields, end);
             const otherId = ctx.datum[end === 'source' ? fields.target : fields.source];
-            const otherIndex = nodes.rows.findIndex((r) => r && r[nodes.key] === otherId);
+            const sameTable = nodes.name === otherNodes.name;
+            const otherIndex = sameTable ? nodes.rows.findIndex((r) => r && r[nodes.key] === otherId) : -1;
             // A press with no travel is not a placement.
             const start = (ctx as any).session && (ctx as any).session.fromPoint;
             if (start && Math.hypot(ctx.pointer.x - start.x, ctx.pointer.y - start.y) < PRESS_SLOP) return undefined;
 
-            const loops = linkRulesOf((ctx as any).schemaSpec, (ctx as any).table).selfLoops;
+            const loops = sameTable && linkRulesOf((ctx as any).schemaSpec, (ctx as any).table).selfLoops;
             const to = landingOf(ctx, nodes, end, !loops && otherIndex >= 0 ? otherIndex : null, null, cols.edges);
             if (!to || to.row[nodes.key] == null) {
                 // Off every node: preview follows the pointer; commit removes the link.
@@ -448,6 +462,15 @@ export function reverse(options: any = {}): Edit {
             if (!ctx.datum) return undefined;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
             if (!fields) { warnRefs('reverse'); return undefined; }
+            const links = linksIn((ctx as any).schemaSpec, (ctx as any).table);
+            if (links && !links.nodes) {
+                warn(
+                    'edit-never-fires', 'reverse:bipartite',
+                    `edit.network.reverse() cannot swap ends of "${links.table}": its source references ` +
+                    `"${links.sourceEnd.table}" and its target references "${links.targetEnd.table}".`
+                );
+                return undefined;
+            }
             // Undirected: swapping has no visible effect, so warn instead.
             if (isDirected((ctx as any).schemaSpec, (ctx as any).table) === false) {
                 warn(

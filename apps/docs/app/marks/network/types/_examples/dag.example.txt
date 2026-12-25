@@ -1,0 +1,86 @@
+const chart = Elicit({
+  width: 460,
+  height: 260,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        name: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+      },
+      // `acyclic: true` implies `directed: true` and
+      // `selfLoops: false`, and refuses any link that
+      // closes a cycle.
+      deps: {
+        acyclic: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "spec", name: "Spec", x: 16, y: 50 },
+      { id: "api", name: "API", x: 48, y: 78 },
+      { id: "ui", name: "UI", x: 48, y: 22 },
+      { id: "ship", name: "Ship", x: 84, y: 50 },
+    ],
+    deps: [
+      { source: "spec", target: "api" },
+      { source: "spec", target: "ui" },
+      { source: "api", target: "ship" },
+      { source: "ui", target: "ship" },
+    ],
+  },
+  marks: [
+    link({
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      edits: [remove({ when: when.alt })],
+    }),
+    node({
+      size: 10,
+      fill: "#50AEB7",
+      edits: [
+        edit.network.connect({ when: when.shift }),
+      ],
+      channels: {
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
+        y: { field: "y" },
+        text: { field: "name" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

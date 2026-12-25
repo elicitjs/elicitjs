@@ -109,7 +109,7 @@ const staticGuarded: WeakMap<object, number> = new WeakMap();
  * add them to the scene in paint order with the panel and titles.
  */
 export function buildPass(ctx: PassContext) {
-    const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodePortsRule, mayHold, inFlight, hoverWide, ui, handleKey } = ctx;
+    const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, mayHold, inFlight, hoverWide, ui, handleKey } = ctx;
     const warnOn = warningsEnabled();
     const warnGen = warnOn ? warningsEpoch() : -1;
     if (warnOn) {
@@ -144,7 +144,7 @@ export function buildPass(ctx: PassContext) {
         const hasLiveEdit = liveEdits.length > 0;
         const nodes = warnScope(feature.specPath, () => feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
             tables: drawn, schema: schemaSpec, table: feature.table,
-            nodeBox: nodeBoxRule(), nodePorts: nodePortsRule, contains: mayHold,
+            nodeBox: nodeBoxRule(), nodeBoxFor, nodePorts: nodePortsRule, nodePortsFor, contains: mayHold,
             fold: folding ? folding.state : null,
         })).filter((node: FeatureNode) => !(node && node.rowHandle && (!hasLiveEdit
             || (isLocked && isNodeLocked(node, feature, currentData, isLocked))))

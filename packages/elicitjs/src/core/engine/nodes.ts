@@ -2,9 +2,11 @@ import { rawChannel } from '../../plot/mark.ts';
 import { portRule } from '../../plot/port.ts';
 import { boxBounds } from '../../plot/linkRouter.ts';
 import { linksIn, soleLinks, linksProblem } from '../schema.ts';
+import { keyIndexOf } from '../relations.ts';
 import { treeOf, nestingOf } from '../hierarchy.ts';
 import { setsOf, membershipOf } from '../sets.ts';
-import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.ts';
+import { settleLayout, layoutIO, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.ts';
+import { placeNetwork } from '../graph/index.ts';
 import { warn } from '../dev.ts';
 import { measureBlock } from '../measure.ts';
 import { markLabel } from '../guards.ts';
@@ -49,81 +51,101 @@ export function createNodes(
 
     const finiteBox = (b: any) => !!b && [b.cx, b.cy, b.hw, b.hh].every(Number.isFinite);
 
-    // The mark hosting the ports also decides the box, since the ports sit on it.
-    // With `where`, several marks may host ports over different rows: each row
-    // takes the first host that draws it.
-    const portFeatures = features.filter((f) => f && f.portHost && f.table === nodesTableName);
-    /** Does feature `f` draw row `i`? A mark with no `where` draws every row. */
+    // Per-table port features: the mark hosting ports on a table also decides its
+    // node box, since ports sit on it. Works for homogeneous and bipartite networks.
     const takes = (f: Feature, row: Datum, i: number, rows: Datum[]) =>
         !f.takesRow || f.takesRow(row, i, rows);
-    const warnPortHosts = (hosts: any[]) => warn(
-        'edit-conflict', 'ports:hosts',
-        `${hosts.length} marks draw ports over the same rows of the "${nodesTableName}" table; only the ` +
+    const portFeaturesByTable: Map<string, Feature[]> = new Map();
+    for (const f of features) {
+        if (!f || !f.portHost || !f.table) continue;
+        const list = portFeaturesByTable.get(f.table) || [];
+        list.push(f);
+        portFeaturesByTable.set(f.table, list);
+    }
+    const warnPortHosts = (tableName: string, hosts: Feature[]) => warn(
+        'edit-conflict', `ports:hosts:${tableName}`,
+        `${hosts.length} marks draw ports over the same rows of the "${tableName}" table; only the ` +
         `first (${markLabel(hosts[0])}) decides where links may meet a node. ` +
         'Put `ports` on one mark, or give each its own rows with `where`.'
     );
-    // Two hosts with no `where` overlap on every row; any other overlap is found per row.
-    if (portFeatures.filter((p) => !p.portHost.takesRow).length > 1) warnPortHosts(portFeatures.map((p) => p.portHost));
-    const portHosts = portFeatures.map((p) => p.portHost);
+    for (const [tName, pfs] of portFeaturesByTable) {
+        if (pfs.filter((p) => !p.portHost.takesRow).length > 1) {
+            warnPortHosts(tName, pfs.map((p) => p.portHost));
+        }
+    }
 
     /**
      * Every shape mark over `table` declaring `nodeBox`, ports hosts first. A
      * label's box (`labelBox`) is used only when no shape takes the row; it is in
      * the list only when a shape there has `where`.
      */
-    const hostsFor = (table: string | null): any[] => {
+    const hostsFor = (table: string | null): Feature[] => {
         if (!table) return [];
         const boxed = features.filter((f) => f && f.views !== 'scale' && !f.portHost
             && f.table === table && typeof f.nodeBox === 'function');
         if (!boxed.length) return [];
-        const ported = table === nodesTableName ? portHosts.filter((f) => boxed.includes(f)) : [];
+        const pHosts = (portFeaturesByTable.get(table) || []).map((p) => p.portHost);
+        const ported = pHosts.filter((f) => boxed.includes(f));
         const first = ported.length ? ported : [boxed.find((f) => !f.labelBox) || boxed[0]];
         const shapes = [...first, ...boxed.filter((f) => !first.includes(f) && !f.labelBox)];
         const perRow = shapes.some((f) => f.takesRow);
         return perRow ? [...shapes, ...boxed.filter((f) => !shapes.includes(f))] : shapes;
     };
 
-    const boxHosts = hostsFor(nodesTableName);
-    const boxHost = boxHosts[0] || null;
-
-    let boxRuleMemo: NodeBoxRule | null = null;
-    let boxRuleKey: any[] = [];
-    /**
-     * The box rule for the current scales and plot size, memoized so readers can
-     * cache by its identity. A row's box is the first finite one; a row no host
-     * draws a finite box for keeps the first box a host that takes it gave.
-     */
-    const nodeBoxRule = (): NodeBoxRule | null => {
-        if (!boxHost) return null;
-        const key = [chart.scales, chart.innerWidth, chart.innerHeight];
-        if (!boxRuleMemo || key.some((k, i) => k !== boxRuleKey[i])) {
-            const s = chart.scales;
-            const w = chart.innerWidth;
-            const h = chart.innerHeight;
-            boxRuleMemo = (row, i, rows) => {
-                let first = null;
-                for (let k = 0; k < boxHosts.length; k++) {
-                    const box = boxHosts[k].nodeBox(row, i, rows, s, w, h);
-                    if (finiteBox(box)) return box;
-                    if (first == null && box) first = box;
-                }
-                return first;
-            };
-            boxRuleKey = key;
-        }
-        return boxRuleMemo;
+    const defaultNodesTable = nodesTableName || schemaSpec.primary;
+    const hostsByTable: Map<string, Feature[]> = new Map();
+    const cachedHostsFor = (table: string | null): Feature[] => {
+        if (!table) return [];
+        let h = hostsByTable.get(table);
+        if (!h) { h = hostsFor(table); hostsByTable.set(table, h); }
+        return h;
     };
+    const boxHosts = cachedHostsFor(defaultNodesTable);
 
-    // port.ts reads the `ports` channel; the engine only picks the host of a row.
-    const portRules = new Map(portFeatures.map((p) => [p, portRule(p, schemaSpec)]));
-    const nodePortsRule: ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null = portFeatures.length
-        ? (row, i, rows) => {
-            const hosting = portFeatures.filter((p) => takes(p.portHost, row, i, rows));
+    const boxRuleMemos: Map<string, { key: unknown[]; rule: NodeBoxRule }> = new Map();
+    /**
+     * Per-table box rule for the current scales and plot size, memoized so readers
+     * can cache by identity. A row's box is the first finite one from marks drawing `table`.
+     */
+    const nodeBoxFor = (table: string | null): NodeBoxRule | null => {
+        if (!table) return null;
+        const hosts = cachedHostsFor(table);
+        if (!hosts.length) return null;
+        const key: unknown[] = [chart.scales, chart.innerWidth, chart.innerHeight];
+        const hit = boxRuleMemos.get(table);
+        if (hit && !key.some((k, i) => k !== hit.key[i])) return hit.rule;
+        const s = chart.scales;
+        const w = chart.innerWidth;
+        const h = chart.innerHeight;
+        const rule: NodeBoxRule = (row, i, rows) => {
+            let first = null;
+            for (let k = 0; k < hosts.length; k++) {
+                const box = hosts[k].nodeBox(row, i, rows, s, w, h);
+                if (finiteBox(box)) return box;
+                if (first == null && box) first = box;
+            }
+            return first;
+        };
+        boxRuleMemos.set(table, { key, rule });
+        return rule;
+    };
+    const nodeBoxRule = (): NodeBoxRule | null => nodeBoxFor(defaultNodesTable);
+
+    // Per-table port rules; port.ts reads the `ports` channel.
+    type PortsRuleFn = (row: Datum, i: number, rows: Datum[]) => Record<string, string> | null;
+    const portsRuleByTable: Map<string, PortsRuleFn> = new Map();
+    for (const [tName, pfs] of portFeaturesByTable) {
+        const rules = new Map(pfs.map((p) => [p, portRule(p, schemaSpec)]));
+        portsRuleByTable.set(tName, (row, i, rows) => {
+            const hosting = pfs.filter((p) => takes(p.portHost, row, i, rows));
             if (!hosting.length) return null;
-            if (hosting.length > 1) warnPortHosts(hosting.map((p) => p.portHost));
-            return (portRules.get(hosting[0]) as any)(row, i, rows);
-        }
-        : null;
+            if (hosting.length > 1) warnPortHosts(tName, hosting.map((p) => p.portHost));
+            const fn = rules.get(hosting[0]);
+            return fn ? fn(row, i, rows) : null;
+        });
+    }
+    const nodePortsFor = (table: string | null): PortsRuleFn | null => (table ? portsRuleByTable.get(table) || null : null);
+    const nodePortsRule: PortsRuleFn | null = nodePortsFor(defaultNodesTable);
 
     // ── Bucket `spec.layout` descriptors by target table ────────────────────
     const defaultLayoutTable = hierarchyNodes || schemaSpec.primary;
@@ -161,6 +183,7 @@ export function createNodes(
         return null;
     };
     const layoutsByTable: Map<string, LayoutSpec[]> = new Map();
+    const bipartiteLayouts: Array<{ layout: LayoutSpec; links: LinksSpec }> = [];
     const addLayout = (t: string, l: LayoutSpec) => {
         const list = layoutsByTable.get(t) || [];
         list.push(l);
@@ -169,10 +192,13 @@ export function createNodes(
     for (const l of specLayout || []) {
         if (!l || typeof l !== 'object' || typeof l.type !== 'string') continue;
         // A scoped layout (`layout.network.*`, `layout.hierarchy.*`) places the
-        // nodes its links table joins.
+        // nodes its links table joins (homogeneous or bipartite).
         if (l.needs) {
             const links = linksFor(l);
-            if (links) addLayout(links.nodes, { ...l, links: links.table });
+            if (links) {
+                if (links.nodes) addLayout(links.nodes, { ...l, links: links.table });
+                else if (l.pass === 'network') bipartiteLayouts.push({ layout: { ...l, links: links.table }, links });
+            }
             continue;
         }
         let target = defaultLayoutTable;
@@ -501,7 +527,7 @@ export function createNodes(
     }
 
     const layoutTables = [...tableConfigs.keys()];
-    const hasLayout = layoutTables.length > 0;
+    const hasLayout = layoutTables.length > 0 || bipartiteLayouts.length > 0;
 
     // A `fold` channel on the hierarchy's node mark (engine/fold.ts).
     const hierarchyConfig = hierarchyNodes ? tableConfigs.get(hierarchyNodes) : null;
@@ -524,13 +550,18 @@ export function createNodes(
     let holders: Set<any> = holdersOf(chart.tables);
     const emptiedIn = (tables: Record<string, any[]>, forTable?: string): Set<number> | null => {
         if (!holders.size) return null;
-        const specX = forTable && setsSpec && setsSpec.nodes === forTable ? setsSpec : nesting;
-        if (!specX) return null;
+        const specs = [
+            nesting && (!forTable || nesting.nodes === forTable) ? nesting : null,
+            setsSpec && (!forTable || setsSpec.nodes === forTable) ? setsSpec : null,
+        ].filter((s): s is NonNullable<typeof s> => s !== null);
+        if (!specs.length) return null;
         const now = holdersOf(tables);
         const out: Set<number> = new Set();
-        (tables[specX.nodes] || []).forEach((row, i) => {
-            if (row && holders.has(row[specX.key]) && !now.has(row[specX.key])) out.add(i);
-        });
+        for (const specX of specs) {
+            (tables[specX.nodes] || []).forEach((row, i) => {
+                if (row && holders.has(row[specX.key]) && !now.has(row[specX.key])) out.add(i);
+            });
+        }
         return out.size ? out : null;
     };
 
@@ -629,7 +660,9 @@ export function createNodes(
             yields,
             // A preview is drawn mid-drag: the row in flight passes over containers.
             passing: !!(dodge && dodge.preview),
-            holds: cfg.isHierarchy ? containsRule : (cfg.isSets ? setsContainsRule : null),
+            holds: cfg.isHierarchy && cfg.isSets && containsRule && setsContainsRule
+                ? (row, i, rows) => containsRule(row, i, rows) || setsContainsRule(row, i, rows)
+                : (cfg.isHierarchy ? containsRule : (cfg.isSets ? setsContainsRule : null)),
             extents: cfg.extentRule,
             graph: dodge && dodge.draft ? null : cfg.graph,
             spaceBox: folds ? fold.spaceBox(ownBox, opened) : null,
@@ -638,6 +671,134 @@ export function createNodes(
             setsArrange: cfg.setsArrangeLayouts && cfg.setsArrangeLayouts.length ? cfg.setsArrangeLayouts : null,
             setsTable: setsSpec ? setsSpec.table : null,
         }));
+    };
+
+    /**
+     * Settle a bipartite network layout (`source.table !== target.table`): combine
+     * both node tables' boxes into one shared pixel pass, run `placeNetwork`, and
+     * write each side back through its own table's `x`/`y` channels.
+     */
+    const settleBipartite = (onlyTable: string | null = null): boolean => {
+        if (!bipartiteLayouts.length || chart.stroking) return false;
+        let moved = false;
+        const s0 = chart.baseScales || chart.scales;
+        const missingVal = (v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isNaN(v));
+        for (const { layout: l, links } of bipartiteLayouts) {
+            const sTable = links.sourceEnd.table;
+            const tTable = links.targetEnd.table;
+            if (onlyTable && onlyTable !== sTable && onlyTable !== tTable && onlyTable !== links.table) continue;
+            if (!links.sourceEnd.key || !links.targetEnd.key || !links.source || !links.target) continue;
+            const sRows = chart.tables[sTable] || [];
+            const tRows = chart.tables[tTable] || [];
+            const sHosts = cachedHostsFor(sTable);
+            const tHosts = cachedHostsFor(tTable);
+            if (!sHosts.length && !tHosts.length) continue;
+
+            const sIo = layoutIO(s0, sHosts);
+            const tIo = layoutIO(s0, tHosts);
+            const posCols = (io: ReturnType<typeof layoutIO>) => ({
+                x: io.find((c) => !c.extent && c.channel === 'x') || null,
+                y: io.find((c) => !c.extent && c.channel === 'y') || null,
+            });
+            const sPos = posCols(sIo);
+            const tPos = posCols(tIo);
+
+            const boxOf = (hosts: Feature[], row: Datum, i: number, rows: Datum[]) => {
+                for (const h of hosts) {
+                    const b = boxBounds(h.nodeBox(row, i, rows, s0, chart.innerWidth, chart.innerHeight));
+                    if (finiteBox(b)) return { cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh };
+                }
+                return null;
+            };
+
+            const sLen = sRows.length;
+            const combinedBoxes: Array<{ cx: number; cy: number; hw: number; hh: number } | null> = [];
+            const unplacedSet: Set<number> = new Set();
+            const lockedSet: Set<number> = new Set();
+            const heldSet: Set<number> = new Set();
+            const sLocked = isLockedIn(sTable);
+            const tLocked = isLockedIn(tTable);
+            const hasPos = (row: Datum, pos: { x: { field: string } | null; y: { field: string } | null }) =>
+                (!pos.x || !missingVal(row[pos.x.field])) && (!pos.y || !missingVal(row[pos.y.field]));
+
+            for (let i = 0; i < sLen; i++) {
+                const row = sRows[i];
+                const b = row ? boxOf(sHosts, row, i, sRows) : null;
+                combinedBoxes.push(b);
+                if (!row || !b) continue;
+                const unplaced = !hasPos(row, sPos);
+                if (unplaced) unplacedSet.add(i);
+                if ((!unplaced && sLocked && sLocked(row, i)) || (!sPos.x && !sPos.y)) lockedSet.add(i);
+            }
+            for (let j = 0; j < tRows.length; j++) {
+                const row = tRows[j];
+                const b = row ? boxOf(tHosts, row, j, tRows) : null;
+                combinedBoxes.push(b);
+                if (!row || !b) continue;
+                const unplaced = !hasPos(row, tPos);
+                if (unplaced) unplacedSet.add(sLen + j);
+                if ((!unplaced && tLocked && tLocked(row, j)) || (!tPos.x && !tPos.y)) lockedSet.add(sLen + j);
+            }
+
+            const sIdx = keyIndexOf(sRows, links.sourceEnd.key);
+            const tIdx = keyIndexOf(tRows, links.targetEnd.key);
+            const edges: [number, number][] = [];
+            const labels: Array<{ w: number; h: number } | null> = [];
+            (chart.tables[links.table] || []).forEach((row, li) => {
+                if (!row) return;
+                const a = sIdx.get(row[links.source as string]);
+                const b = tIdx.get(row[links.target as string]);
+                if (a === undefined || b === undefined) return;
+                edges.push([a, sLen + b]);
+                labels.push(linkLabel(l, li, chart.tables));
+            });
+
+            const placed = placeNetwork(l, {
+                boxes: combinedBoxes,
+                edges,
+                labels,
+                unplaced: unplacedSet,
+                locked: lockedSet,
+                held: heldSet,
+                width: chart.innerWidth,
+                height: chart.innerHeight,
+            });
+            if (!placed || !placed.size) continue;
+
+            const writeSide = (
+                tableName: string,
+                rows: Datum[],
+                offset: number,
+                pos: ReturnType<typeof posCols>,
+            ) => {
+                if (!pos.x && !pos.y) return;
+                let changed = false;
+                const next = rows.map((row, i) => {
+                    const p = placed.get(offset + i);
+                    if (!p || !row) return row;
+                    const patch: Record<string, unknown> = {};
+                    if (pos.x) {
+                        const vx = pos.x.invert(p.x);
+                        if (vx !== undefined && vx !== row[pos.x.field]) patch[pos.x.field] = vx;
+                    }
+                    if (pos.y) {
+                        const vy = pos.y.invert(p.y);
+                        if (vy !== undefined && vy !== row[pos.y.field]) patch[pos.y.field] = vy;
+                    }
+                    if (!Object.keys(patch).length) return row;
+                    changed = true;
+                    return { ...row, ...patch };
+                });
+                if (changed) {
+                    chart.tables[tableName] = keepConstraints(tableName, rows, next);
+                    moved = true;
+                }
+            };
+
+            writeSide(sTable, sRows, 0, sPos);
+            writeSide(tTable, tRows, sLen, tPos);
+        }
+        return moved;
     };
 
     /**
@@ -651,6 +812,7 @@ export function createNodes(
         table: string | null = null,
     ): void => {
         if (!hasLayout) return;
+        settleBipartite(table);
         const targets = table ? (tableConfigs.has(table) ? [table] : []) : layoutTables;
         for (const t of targets) {
             chart.tables[t] = settledNodes(chart.tables, before, frozen, dodge, t);
@@ -667,7 +829,7 @@ export function createNodes(
         if (!hasLayout) return false;
         const turn = deps.settleTurn(chart.stroking);
         if (!turn) { holders = holdersOf(chart.tables); return false; }
-        let moved = false;
+        let moved = settleBipartite(null);
         for (const t of layoutTables) {
             const was = chart.tables[t];
             chart.tables[t] = settledNodes(chart.tables, null, heldStill(), turn.space ? {} : null, t);
@@ -724,20 +886,26 @@ export function createNodes(
     const layoutTableFor = (table: string): string | null => {
         if (tableConfigs.has(table)) return table;
         for (const [t, cfg] of tableConfigs) if (cfg.follows.includes(table)) return t;
+        for (const { links } of bipartiteLayouts) {
+            if (links.table === table || links.sourceEnd.table === table || links.targetEnd.table === table) return table;
+        }
         return null;
     };
 
     /** Which axes are fitted for `row` in `table` (used by compute.ts for the size lock). */
     const fitAxesAt = (table: string, row: Datum, i: number, rows: Datum[]): FitAxes => {
         const cfg = tableConfigs.get(table);
-        const cSpec = cfg && cfg.containOf ? cfg.containOf(row, i, rows)
-            : (cfg && cfg.setsContainOf ? cfg.setsContainOf(row, i, rows) : null);
-        return cSpec ? cSpec.fit : { x: false, y: false };
+        const hSpec = cfg && cfg.containOf ? cfg.containOf(row, i, rows) : null;
+        const sSpec = cfg && cfg.setsContainOf ? cfg.setsContainOf(row, i, rows) : null;
+        return {
+            x: !!(hSpec && hSpec.fit.x) || !!(sSpec && sSpec.fit.x),
+            y: !!(hSpec && hSpec.fit.y) || !!(sSpec && sSpec.fit.y),
+        };
     };
 
     return {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
-        nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
+        nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, containsRule, markContainsGate, contained,
         setsContainsRule, setsContained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     };

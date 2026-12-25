@@ -62,7 +62,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getTouched</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">apply</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
+        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getTouched</code>, <code className="inline">getSchema</code>, <code className="inline">getStructure</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">apply</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
       </>
     ),
   },
@@ -166,7 +166,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Applies one or more row operations (<code className="inline">add</code>, <code className="inline">set</code> or <code className="inline">remove</code>) in a single undoable transaction. Each operation runs schema coercion, domain checks, constraints, reference rules and actor-aware locks.
+        Applies one or more row operations (<code className="inline">add</code>, <code className="inline">set</code> or <code className="inline">remove</code>) in a single atomic, undoable transaction. Key uniqueness, reference targets, <code className="inline">onDelete</code> policies, constraints and actor-aware locks are checked across the finished batch, so adding a link and its target node together succeeds in either order.
       </>
     ),
     signatures: [
@@ -199,6 +199,23 @@ export const api: ApiEntry[] = [
     returns: (
       <>
         <code className="inline">true</code> when the operations commit. <code className="inline">false</code> when a constraint rejects the change, the rows stay unchanged or an operation logs a warning.
+      </>
+    ),
+  },
+  {
+    name: "ds.getStructure()",
+    json: false,
+    summary: (
+      <>
+        Returns a read-only summary of the dataset&rsquo;s tables, key columns, references and links tables. Each chart exposes the same method as <code className="inline">chart.getStructure()</code>.
+      </>
+    ),
+    signatures: [
+      "ds.getStructure() → { structure, primary, nodes, tables, keys, refs, links }",
+    ],
+    returns: (
+      <>
+        A <code className="inline">DatasetStructure</code> object with the table names, each table&rsquo;s key column, every resolved <code className="inline">ref</code> edge (including <code className="inline">onDelete</code>) and every links table&rsquo;s ends and facts (<code className="inline">directed</code>, <code className="inline">multi</code>, <code className="inline">selfLoops</code>, <code className="inline">acyclic</code>, <code className="inline">tree</code>, <code className="inline">sets</code>).
       </>
     ),
   },

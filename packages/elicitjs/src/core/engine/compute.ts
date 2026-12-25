@@ -1,7 +1,7 @@
 import { addressedEdit, resolveChannels } from '../../edit/route.ts';
 import { sameRows, isMultiTableResult } from '../../edit/shared.ts';
 import { editSessionOf } from '../../edit/drivers/index.ts';
-import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.ts';
+import { inferMeasureOfDomain, fieldsOf } from '../schema.ts';
 import { axisOf } from '../encoding.ts';
 import { treeOf, nestingOf, keptChildren } from '../hierarchy.ts';
 import { setsOf, membershipOf } from '../sets.ts';
@@ -42,9 +42,12 @@ export function createCompute(
   targetTableOf: (feature: Feature, edit: Edit) => string,
   isLockedIn: (name: string, actor?: Actor) => ((d: Datum, i: number) => boolean) | null,
   checkRows: (table: string, rows: Datum[], context?: any, extra?: Constraint[]) => any[] | null,
+  checkCommit?: (proposedTables: Record<string, Datum[]>, options?: { actor?: Actor; preview?: boolean; warnOnReject?: boolean; keyRenames?: Array<{ table: string; from: unknown; to: unknown }>; afterCascade?: (table: string, rows: Datum[], draft: Record<string, Datum[]>) => boolean }) => Record<string, Datum[]> | null,
   activeActor?: () => Actor | undefined,
   nodeBoxRule: () => NodeBoxRule | null,
+  nodeBoxFor?: (table: string) => NodeBoxRule | null,
   nodePortsRule: ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null,
+  nodePortsFor?: (table: string) => ((row: Datum, i: number, rows: Datum[]) => Record<string, string> | null) | null,
   containsRule: ((row: Datum, i: number, rows: Datum[]) => boolean) | null,
   setsContainsRule?: ((row: Datum, i: number, rows: Datum[]) => boolean) | null,
   channelsDrawing: (name: string) => Record<string, any> | null,
@@ -64,8 +67,8 @@ export function createCompute(
     const {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes = null, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained, setsContained = false,
-        tableOf, targetTableOf, isLockedIn, checkRows, activeActor = () => undefined,
-        nodeBoxRule, nodePortsRule, containsRule, setsContainsRule = null, channelsDrawing,
+        tableOf, targetTableOf, isLockedIn, checkRows, checkCommit = (t) => t, activeActor = () => undefined,
+        nodeBoxRule, nodeBoxFor, nodePortsRule, nodePortsFor, containsRule, setsContainsRule = null, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
     } = deps;
@@ -193,7 +196,12 @@ export function createCompute(
                 : editSessionOf(ui, feature.id, edit),
             // A folded node is aimed at by its folded box; a row inside one has none.
             nodeBox: foldedBoxes(nodeBoxRule()),
+            nodeBoxFor: (t: string) => {
+                const rule = nodeBoxFor ? nodeBoxFor(t) : nodeBoxRule();
+                return t === hierarchyNodes ? foldedBoxes(rule) : rule;
+            },
             nodePorts: nodePortsRule,
+            nodePortsFor: (t: string) => (nodePortsFor ? nodePortsFor(t) : nodePortsRule),
             // Which node rows may hold others (hierarchy and sets).
             contains: containsRule,
             setsContains: setsContainsRule,
@@ -289,15 +297,28 @@ export function createCompute(
             return checked;
         };
 
+        const afterCascade = markContainsGate
+            ? (t: string, rows: Datum[], draft: Record<string, Datum[]>) =>
+                t !== nestingTable || markContainsGate(rows, draft[hierarchyNodes as string] || [])
+            : undefined;
+        const commitOptions = {
+            actor: activeActor() || 'person',
+            preview: ctx.preview,
+            warnOnReject: !ctx.preview,
+            afterCascade,
+        };
+
         // A domain edit returns { domains, data?, tables?, resize? }. The domains
-        // skip the invariants; any coupled row data still runs them.
+        // skip the invariants; any coupled row data still runs them and cascades refs.
         if (edit.target === 'domain') {
             if (!(result && typeof result === 'object' && result.domains)) return null;
             const out: any = { ...result };
+            const proposedTables: Record<string, Datum[]> = {};
             if (Array.isArray(result.data)) {
                 const checked = runInvariants(result.data);
                 if (!checked) return null;
                 out.data = checked;
+                proposedTables[targetTable] = checked;
             }
             // Rows in other tables run their own table's invariants. One rejection
             // rejects the whole edit, so a rename never half-applies.
@@ -309,8 +330,20 @@ export function createCompute(
                     const checked = runInvariants(t.data, name);
                     if (!checked) return null;
                     others[name] = { ...t, data: checked };
+                    proposedTables[name] = checked;
                 }
                 out.tables = others;
+            }
+            if (Object.keys(proposedTables).length) {
+                const committed = checkCommit(proposedTables, commitOptions);
+                if (!committed) return null;
+                for (const [name, cRows] of Object.entries(committed)) {
+                    if (name === targetTable) out.data = cRows;
+                    else {
+                        out.tables = out.tables || {};
+                        out.tables[name] = { ...(out.tables[name] || {}), data: cRows };
+                    }
+                }
             }
             return { kind: 'domain', result: out };
         }
@@ -328,16 +361,19 @@ export function createCompute(
         if (isMultiTableResult(result)) {
             const rows = runInvariants(result.rows);
             if (!rows) return null;
-            const checkedTables: Record<string, any[]> = {};
+            const proposedTables: Record<string, Datum[]> = { [targetTable]: rows };
             const overlay = { ...chart.tables, [targetTable]: rows };
             for (const [name, otherRows] of Object.entries(result.tables)) {
                 if (!Array.isArray(otherRows)) continue;
                 const checked = runInvariants(otherRows, name, overlay);
                 if (!checked) return null;
-                checkedTables[name] = checked;
+                proposedTables[name] = checked;
                 overlay[name] = checked;
             }
-            return { kind: 'rows', rows, tables: checkedTables };
+            const committed = checkCommit(proposedTables, commitOptions);
+            if (!committed) return null;
+            const { [targetTable]: finalRows, ...otherTables } = committed;
+            return { kind: 'rows', rows: finalRows, ...(Object.keys(otherTables).length ? { tables: otherTables } : {}) };
         }
 
         // A whole-dataset edit (create appends, remove filters) returns an array; a
@@ -350,15 +386,21 @@ export function createCompute(
 
         const rows = runInvariants(newData);
         if (!rows) return null;
+        const proposedTables: Record<string, Datum[]> = { [targetTable]: rows };
         // A removal that keeps the nodes inside moves them up in the tree table, in
         // this step and under that table's rules: if they refuse, nothing is removed.
         const lifted = edit.children === 'keep' ? keptChildren(schemaSpec, chart.tables, targetTable, rows) : null;
         if (lifted) {
             const tree = runInvariants(lifted.rows, lifted.table);
             if (!tree) return null;
-            return { kind: 'rows', rows, tables: { [lifted.table]: tree } };
+            proposedTables[lifted.table] = tree;
         }
-        return { kind: 'rows', rows };
+        const committed = checkCommit(proposedTables, commitOptions);
+        if (!committed) return null;
+        const { [targetTable]: finalRows, ...otherTables } = committed;
+        return Object.keys(otherTables).length
+            ? { kind: 'rows', rows: finalRows, tables: otherTables }
+            : { kind: 'rows', rows: finalRows };
     };
 
     /**
@@ -485,8 +527,6 @@ export function createCompute(
             ? joinedSets(edit, event, targetTable, proposed.rows)
             : null;
         if (joinedS && setsTable) chart.tables[setsTable] = joinedS;
-        // Drop rows whose `ref` no longer resolves.
-        enforceRefs(schemaSpec, chart.tables);
         // A folded node that took a new child opens (`fold: { drop: 'open' }`).
         if (fold && (targetTable === nestingTable || joined)) fold.openOnDrop(tablesBefore);
         // Settle layout geometry (carry, arrange, dodge, fit, custom).
@@ -542,8 +582,6 @@ export function createCompute(
             }
             if (Array.isArray(w.data)) { chart.tables[name] = w.data; touchedRows = true; }
         }
-        // A category removal deletes rows, which can strand references to them.
-        if (touchedRows) enforceRefs(schemaSpec, chart.tables);
         if (result.resize) applyResize(result.resize);
         ui.preview = null;
         // A category removal deletes rows, which moves the ones after them.
@@ -665,7 +703,14 @@ export function createCompute(
         const geo = geoCache || new Map();
         const probeCtx = {
             scales: chart.scales, schemaSpec, tables: chart.tables, table, data: chart.tables[table] || [],
-            nodeBox: foldedBoxes(nodeBoxRule()), nodePorts: nodePortsRule, contains: containsRule,
+            nodeBox: foldedBoxes(nodeBoxRule()),
+            nodeBoxFor: (t: string) => {
+                const rule = nodeBoxFor ? nodeBoxFor(t) : nodeBoxRule();
+                return t === hierarchyNodes ? foldedBoxes(rule) : rule;
+            },
+            nodePorts: nodePortsRule,
+            nodePortsFor: (t: string) => (nodePortsFor ? nodePortsFor(t) : nodePortsRule),
+            contains: containsRule,
             width: chart.innerWidth, height: chart.innerHeight,
             node: node || null, edit, pointer: { x: 0, y: 0 },
             // The start row and channels, so a rewire knows its other end.

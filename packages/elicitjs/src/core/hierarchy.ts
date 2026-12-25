@@ -28,7 +28,7 @@ const nestings = new WeakMap();
 export function nestingOf(spec: SchemaSpec, table?: string | null): NestingSpec | null {
     const trees = spec && spec.links ? spec.links.filter((l) => l.tree) : [];
     const tree = table != null ? trees.find((l) => l.table === table) : (trees.length === 1 ? trees[0] : null);
-    if (!tree || !tree.source || !tree.target || !tree.key) return null;
+    if (!tree || !tree.source || !tree.target || !tree.nodes || !tree.key) return null;
     let out = nestings.get(tree);
     if (!out) {
         out = { table: tree.table, child: tree.target, parent: tree.source, nodes: tree.nodes, key: tree.key };
@@ -162,12 +162,13 @@ export type TreeProblem = {
     row: number;
     child: any;
     parent: any;
+    key: string;
 };
 
 /**
  * The nesting rows that contradict a tree: a second parent, a node inside itself,
  * or a row that closes a loop. The earlier row stands, matching `treeOf`.
- * Half-built rows and rows naming a missing node (`enforceRefs`'s job) are skipped.
+ * Half-built rows and rows naming a missing node are skipped.
  * @param table the tree table; the only one when omitted
  */
 export function treeProblems(
@@ -179,17 +180,24 @@ export function treeProblems(
     if (!nesting) return [];
     const problems: TreeProblem[] = [];
     const parentOfKey = new Map();
+    const counts: Map<string, number> = new Map();
     const rows = (tables && tables[nesting.table]) || [];
+    const push = (kind: 'second-parent' | 'self' | 'cycle', row: number, child: unknown, parent: unknown) => {
+        const base = `${kind}:${String(child)}>${String(parent)}`;
+        const n = (counts.get(base) || 0) + 1;
+        counts.set(base, n);
+        problems.push({ kind, row, child, parent, key: `${base}:${n}` });
+    };
     rows.forEach((row, i) => {
         if (!row) return;
         const child = row[nesting.child];
         const parent = row[nesting.parent];
         if (child === undefined || child === null || parent === undefined || parent === null) return;
-        if (child === parent) { problems.push({ kind: 'self', row: i, child, parent }); return; }
-        if (parentOfKey.has(child)) { problems.push({ kind: 'second-parent', row: i, child, parent }); return; }
+        if (child === parent) { push('self', i, child, parent); return; }
+        if (parentOfKey.has(child)) { push('second-parent', i, child, parent); return; }
         const seen = new Set([child]);
         for (let up = parent; up !== undefined; up = parentOfKey.get(up)) {
-            if (seen.has(up)) { problems.push({ kind: 'cycle', row: i, child, parent }); return; }
+            if (seen.has(up)) { push('cycle', i, child, parent); return; }
             seen.add(up);
         }
         parentOfKey.set(child, parent);

@@ -7,6 +7,7 @@
 
 import { makeEdit, numOf, acceptPick, acceptGesture, editOptions, DRAG_GESTURES, WHEEL_GESTURES, warnInvalid } from './shared.ts';
 import { targetFields, domainsFor, orientedDomain } from './axis.ts';
+import { unionDomains } from '../core/encoding.ts';
 import { warn } from '../core/dev.ts';
 import type {
     Edit, EditContext, Scale, ScaleMap, SchemaSpec, ViewPanOptions, ViewState, ViewZoomOptions,
@@ -93,20 +94,23 @@ function scaleFieldRefs(scale: Scale, defaultTable: string): { table: string, fi
     return targetFields(scale, undefined).map((field) => ({ table: defaultTable, field }));
 }
 
-/** The domain the first of `refs` was declared with, or null. */
+/** The union of declared domains across all `refs`, or null. */
 function declaredForRefs(
     seedSchemaSpec: SchemaSpec | null | undefined,
     refs: { table: string, field: string }[],
     fallbackSeed?: Record<string, any> | undefined,
 ): any[] | null {
-    const first = refs[0];
-    if (!first) return null;
-    if (seedSchemaSpec && seedSchemaSpec.tables && seedSchemaSpec.tables[first.table]) {
-        const f = seedSchemaSpec.tables[first.table].fields[first.field];
-        return (f && f.domain) || null;
+    if (!refs.length) return null;
+    const domains: any[][] = [];
+    let measure: 'quantitative' | 'temporal' = 'quantitative';
+    for (const r of refs) {
+        const f = seedSchemaSpec && seedSchemaSpec.tables && seedSchemaSpec.tables[r.table]
+            ? seedSchemaSpec.tables[r.table].fields[r.field]
+            : (fallbackSeed && fallbackSeed[r.field]);
+        if (f && f.type === 'temporal') measure = 'temporal';
+        if (f && Array.isArray(f.domain) && f.domain.length >= 2) domains.push(f.domain);
     }
-    const f = fallbackSeed && fallbackSeed[first.field];
-    return (f && f.domain) || null;
+    return domains.length ? (unionDomains(measure, domains) || domains[0]) : null;
 }
 
 /** Current domain of the first of `refs` in `schemaSpec`, or null. */

@@ -4,6 +4,8 @@ import { Example } from '../../components/Example';
 import { Lead } from '../../components/Lead';
 
 import network from './_examples/network.example.txt';
+import bipartite from './_examples/bipartite.example.txt';
+import onDelete from './_examples/on-delete.example.txt';
 import hierarchy from './_examples/hierarchy.example.txt';
 import linked from './_examples/linked.example.txt';
 import foldLinked from './_examples/fold-linked.example.txt';
@@ -52,7 +54,7 @@ The nodes table's `key: true` column identifies each node. A links table holds o
 
 For a network, `getData()` and `onChange` report an object of row arrays keyed by table name. `data` and `setData()` take the same object. A bare array seeds the primary table, the nodes table. A table left out of the object starts empty.
 
-A table named `nodes` or `links` needs no `role`. To give the nodes table another name, set `role: "nodes"`: `claims: { role: "nodes", fields: { … } }`. Elicit.js also reads a table as a links table when the table has an end column or declares a fact.
+A table named `nodes` or `links` needs no `role`. To give the nodes table another name, set `role: "nodes"`: `claims: { role: "nodes", fields: { … } }`. When every links table names its target tables explicitly with `to`, as in a [bipartite network](#bipartite), no table needs `role: "nodes"`. Elicit.js also reads a table as a links table when the table has an end column or declares a fact.
 
 </Section>
 
@@ -64,7 +66,15 @@ A links table names its two ends by column type, so you choose the column names 
 - `parent` and `child` name the ends on a tree table only.
 - `set` and `member` name the ends on a sets table only.
 
-Each end column refers to the nodes table&rsquo;s key column, so an end&rsquo;s values are node identities. Elicit.js warns about a seeded row that names a missing node. Deleting a node deletes every link that names the node.
+Each end column refers to a table&rsquo;s key column, so an end&rsquo;s values are row identities. Without `to`, an end refers to the nodes table&rsquo;s key column. Set `to: "table"` to refer to another table&rsquo;s key column, or `to: "table.column"` to name an explicit column.
+
+Elicit.js keeps seeded rows as given and warns once when a seeded row names a missing target, a duplicate key or a null key. Later edits, `ds.set()` and `ds.apply()` reject any write that breaks a key or reference. Renaming a row&rsquo;s key updates every referencing column in the same commit.
+
+`onDelete` on a `ref` or link end column sets what happens when you delete a referenced row:
+
+- `"cascade"` (the default) deletes every referencing row in the same commit.
+- `"restrict"` refuses the deletion while any referencing row still points to that row.
+- `"setNull"` clears the referencing column to `null` and keeps the referencing row.
 
 </Section>
 
@@ -74,13 +84,14 @@ A links table declares facts about its links as keys beside `fields`:
 
 | Fact | Effect |
 | --- | --- |
-| `directed` | `true` reads each link as running from source to target, and `link()` draws an arrowhead at the target by default. `false` reads a pair as unordered, so `edit.network.connect` refuses B&rarr;A once A&rarr;B exists. Left out, `link()` draws no arrowhead and A&rarr;B and B&rarr;A count as different pairs. |
+| `directed` | `true` reads each link as running from source to target, draws an arrowhead at the target by default and bows reciprocal pairs apart. `false` (the default) reads a pair as unordered, draws no arrowhead and causes `edit.network.connect` to refuse B&rarr;A once A&rarr;B exists. |
 | `multi` | `true` lets `connect` and `rewire` add a second link between two nodes that already share one. Left out, the gestures refuse the second link. Parallel links in the seed always draw, and `multi: false` warns about them. |
 | `selfLoops` | `true` lets `connect` and `rewire` join a node to itself. Left out, the gestures refuse the loop. Loops in the seed always draw, and `selfLoops: false` warns about them. |
-| `tree` | Each node has at most one parent, and no node sits under itself. `nesting` declares the same fact under another name. Elicit.js drops, with a warning, rows in `data` or `setData()` that give a node a second parent or form a cycle. |
-| `sets` | A member can belong to many sets. Elicit.js drops, with a warning, rows in `data` or `setData()` that put a set inside itself, repeat a membership or form a cycle. See [Sets](/marks/sets). |
+| `acyclic` | `true` declares a directed acyclic graph (DAG). `acyclic` implies `directed: true` and `selfLoops: false`. Seeded cycles keep their rows with a warning, and every write refuses a link that closes a cycle. |
+| `tree` | Each node has at most one parent, and no node sits under itself. `nesting` declares the same fact under another name. Seeded violations keep their rows with a warning, and every write refuses a link that gives a node a second parent or closes a cycle. |
+| `sets` | A member can belong to many sets. Seeded violations keep their rows with a warning, and every write refuses a link that puts a set inside itself, repeats a membership or closes a cycle. See [Sets](/marks/sets). |
 
-`tree`, `nesting` and `sets` each bring `directed: true`, `multi: false` and `selfLoops: false`. Declaring the opposite beside one of them (`directed: false`, `multi: true`, `selfLoops: true`) throws an error. Declaring `tree` and `sets` on one table also throws an error.
+`acyclic` implies `directed: true` and `selfLoops: false`. `tree`, `nesting` and `sets` each imply `directed: true`, `multi: false`, `selfLoops: false` and `acyclic: true`. Declaring the opposite beside a fact (`directed: false`, `multi: true`, `selfLoops: true`, `acyclic: false`) throws an error. Declaring `tree` and `sets` on one table also throws an error.
 
 The network and hierarchy edits follow the facts: `edit.network.connect`, `edit.network.rewire` and `edit.hierarchy.nest` add only the links a table&rsquo;s facts allow. [Network types](/marks/network/types) shows an example of each kind of network.
 
@@ -102,6 +113,40 @@ The smallest network declares a nodes table and a links table. `link()` draws on
 />
 
 [Network](/marks/network) covers the network marks, ports, edits and layouts.
+
+</Section>
+
+<Section id="bipartite" title="Bipartite networks">
+
+A bipartite network joins two separate entity tables through a links table whose `source` and `target` columns each declare `to`. Because every link end names its table explicitly, neither entity table needs `role: "nodes"`. `link()`, `ports`, `edit.network.connect()`, `edit.network.rewire()` and `layout.network.*` read each end from its own table.
+
+<Example
+  code={bipartite}
+  title="Evidence cards linked to claim cards"
+  blurb='The supports table links evidence rows to claims rows through source.to: "evidence" and target.to: "claims". Dragging from a right port on an evidence card lands only on a claim card.'
+  try={(
+    <>
+      <b>Hover</b> Bike counts and <b>drag</b> from its right port onto Peak shifted to add a link. <b>Alt-click</b> a link to remove the link.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="integrity" title="Referential integrity and onDelete">
+
+`onDelete` controls what happens when a referenced row is deleted. With `onDelete: "cascade"` (the default), deleting a node also deletes every link pointing to that node. With `onDelete: "restrict"`, Elicit.js refuses to delete a node while any link still points to that node. With `onDelete: "setNull"`, Elicit.js sets the referencing column to `null` and keeps the referencing row.
+
+<Example
+  code={onDelete}
+  title="Nodes protected from deletion while links point to them"
+  blurb='Both ends of links declare onDelete: "restrict". Alt-clicking a linked node leaves the node in place until you remove its links first.'
+  try={(
+    <>
+      <b>Alt-click</b> Archive to delete an unlinked node. <b>Alt-click</b> Draft: the links keep Draft in place. <b>Alt-click</b> both links around Draft, then <b>Alt-click</b> Draft to delete Draft.
+    </>
+  )}
+/>
 
 </Section>
 
