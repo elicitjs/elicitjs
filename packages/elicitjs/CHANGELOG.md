@@ -17,6 +17,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - Hovering an item lights the sets it is in (`effects` over neighbours), as hovering a set lights its members.
 - `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it. Its batch bar shows only while two or more items are selected, and a set under the pointer shows its own buttons without a nearby item's chips.
 - Dissolving a set is refused when it would leave a member below `constraints.sets({ minSets })`.
+- `layout.network.layered` and `layout.network.tree` with `place: 'new'` put each new node at the free place where the links cross least, in line with the nodes already drawn and after what leads to it. A new node used to keep its offset from the nearest placed node, which ran links through each other and, in a crowded drawing, left nodes overlapping. The other nodes stay as they are. `layout.network.force` places new nodes as before.
 
 **Fixed**
 - `constraints.sets()` with `minSets` or `minMembers` above 1 refused every step towards the minimum. `maxDepth`, there and in `constraints.contain()`, refused moving a node that was too deep to a shallower place that was still too deep.

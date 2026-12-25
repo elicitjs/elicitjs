@@ -64,7 +64,7 @@ In a chart that draws containers, a layout places whole containers. A link from 
 
 `place` sets which rows a network layout moves.
 
-- `place: "new"`, the default, positions only rows that have no `x` or `y` value yet: rows in the seed data, rows from a `setData` call, or rows added from outside the chart. Every row that has a position keeps the position, so Elicit.js never redraws a participant&rsquo;s arrangement. In `layered` and `tree`, a new row keeps the offset that the drawing gives it from the placed row nearest to it by links, inside the plot. A group of new rows linked to no placed row goes into free room beside the placed rows.
+- `place: "new"`, the default, positions only rows that have no `x` or `y` value yet: rows in the seed data, rows from a `setData` call, or rows added from outside the chart. Every row that has a position keeps the position, so Elicit.js never redraws a participant&rsquo;s arrangement. In `layered` and `tree`, Elicit.js compares the free spots inside the plot by link crossings first, then by turns and length, and puts each new row in the best spot. A new row stands after the rows that link to it, unless the links would cross more there. A new row with no links goes beside the placed rows. When the plot has no free spot, a new row keeps the offset that a full drawing gives it from the placed row nearest to it by links, and may overlap another row.
 - `place: "all"` redraws every row whenever the nodes or links change. The layout starts from the current drawing, so a dragged node changes the node&rsquo;s rank order, sibling order or starting point instead of springing back.
 
 Locked rows keep their places under both settings.

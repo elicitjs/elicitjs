@@ -22,6 +22,7 @@ import { SLOTTED, slotsOf, nearestSlot, insertSlot, readingOrder } from './arran
 import { warn } from './dev.ts';
 import { clamp } from './util.ts';
 import { boxBounds } from '../plot/linkRouter.ts';
+import { linkSides } from '../plot/linkEnds.ts';
 import { placeNetwork, tidy } from './graph/index.ts';
 import type { ArrangeItem, ArrangeSet } from './setsArrange.ts';
 import type { Datum, FieldSchema, LayoutContext, LayoutSpec, ScaleMap, SchemaSpec } from '../types.ts';
@@ -1222,6 +1223,7 @@ export function settleLayout({
                 held,
                 width,
                 height,
+                sides: linkSides,
             });
             // Outermost first, so a placed row inside another placed row ends where it was put.
             const order = [...places].sort((a, b) => tree.depthOf(a[0]) - tree.depthOf(b[0]));

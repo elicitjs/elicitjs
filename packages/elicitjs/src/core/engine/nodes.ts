@@ -1,6 +1,7 @@
 import { rawChannel } from '../../plot/mark.ts';
 import { portRule } from '../../plot/port.ts';
 import { boxBounds } from '../../plot/linkRouter.ts';
+import { linkSides } from '../../plot/linkEnds.ts';
 import { linksIn, soleLinks, linksProblem } from '../schema.ts';
 import { keyIndexOf } from '../relations.ts';
 import { treeOf, nestingOf } from '../hierarchy.ts';
@@ -798,7 +799,7 @@ export function createNodes(
 
             const placed = placeNetwork(l, {
                 boxes, edges, labels, unplaced: fresh, locked, held: new Set(),
-                width: chart.innerWidth, height: chart.innerHeight,
+                width: chart.innerWidth, height: chart.innerHeight, sides: linkSides,
             });
             if (!placed.size) continue;
 
