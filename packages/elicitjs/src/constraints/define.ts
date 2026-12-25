@@ -181,6 +181,7 @@ export function applyConstraint(
     domains,
     table: context.table,
     tables: context.tables,
+    tablesBefore: context.tablesBefore,
     schema: context.schema,
     schemaSpec: context.schemaSpec,
     locked: context.locked || null,

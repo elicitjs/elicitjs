@@ -226,3 +226,16 @@ export function proposedRows(data: Datum[], oldData: Datum[] | undefined): { i: 
     });
     return out;
 }
+
+/** One way some rows break a rule: which break it is, and by how much (1 when it has no size). */
+export type Break = { row: number, key: string, by?: number };
+
+/**
+ * Do the proposed rows break the rule in a new way, or a known one by more? A
+ * break the edit makes smaller stands, so a rule is reached one step at a time.
+ */
+export function worse(next: Break[], had: Break[]): boolean {
+    const known: Map<string, number> = new Map();
+    for (const p of had) known.set(p.key, Math.max(known.get(p.key) ?? 0, p.by ?? 1));
+    return next.some((p) => (p.by ?? 1) > (known.get(p.key) ?? 0));
+}

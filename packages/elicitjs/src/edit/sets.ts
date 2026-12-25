@@ -5,17 +5,20 @@
 //   toggle     commit/step toggle (or batch add/remove) of one set for member(s)
 //   union      commit merge of two sets: moves members into target set and removes the other
 //   intersect  commit extract of A ∩ B into a newly minted set node + memberships
+//   difference commit extract of A \ B into a newly minted set node + memberships
 
 import { makeEdit, mintDatum, acceptPick, acceptGesture, editOptions, COMMIT_GESTURES, DRAG_GESTURES } from './shared.ts';
 import { membershipOf, setsOf } from '../core/sets.ts';
 import { toBox } from '../plot/linkRouter.ts';
 import { insideOutline } from '../plot/linkDock.ts';
 import { fieldsOf, tableNamed } from '../core/schema.ts';
+import { linkProblems, refEdgesOf } from '../core/relations.ts';
+import { treeProblems } from '../core/hierarchy.ts';
 import { warn } from '../core/dev.ts';
 import type { SetsSpec } from '../core/sets.ts';
 import type {
-    Datum, Edit, EditContext, NodeBoxRule, Schema, SetsDropEditOptions, SetsIntersectEditOptions,
-    SetsLeaveEditOptions, SetsToggleEditOptions, SetsUnionEditOptions,
+    Datum, Edit, EditContext, NodeBoxRule, Schema, SchemaSpec, SetsDifferenceEditOptions, SetsDropEditOptions,
+    SetsIntersectEditOptions, SetsLeaveEditOptions, SetsToggleEditOptions, SetsUnionEditOptions,
 } from '../types.ts';
 
 /**
@@ -301,8 +304,41 @@ function membershipNamed(c: any, type: string, named: any): SetsSpec | null {
 }
 
 /**
+ * Every other table with rows that name node `from`, with those rows naming `to`
+ * in its place. A links table drops a row the change makes a self-loop, a
+ * repeat, a second parent or a cycle, where the table forbids one.
+ * @param nodeRows the node rows after the change
+ */
+function repointed(
+    c: { schemaSpec: SchemaSpec, tables: Record<string, Datum[]> },
+    specM: SetsSpec, nodeRows: Datum[], from: unknown, to: unknown,
+): Record<string, Datum[]> {
+    const out: Record<string, Datum[]> = {};
+    for (const edge of refEdgesOf(c.schemaSpec)) {
+        if (edge.table === specM.table || edge.target.table !== specM.nodes || edge.target.field !== specM.key) continue;
+        const rows = out[edge.table] || (edge.table === specM.nodes ? nodeRows : c.tables[edge.table]) || [];
+        if (rows.some((r: Datum) => r && r[edge.field] === from)) {
+            out[edge.table] = rows.map((r: Datum) => (r && r[edge.field] === from ? { ...r, [edge.field]: to } : r));
+        }
+    }
+    for (const [name, rows] of Object.entries(out)) {
+        if (name === specM.nodes) continue;
+        const kept = new Set(c.tables[name]);
+        // The rows left alone come first, so a clash is named on the changed one.
+        const moved = rows.filter((r) => !kept.has(r));
+        const ordered = [...rows.filter((r) => kept.has(r)), ...moved];
+        const view = { ...c.tables, [specM.nodes]: nodeRows, [name]: ordered };
+        const bad = new Set([...linkProblems(c.schemaSpec, view, name), ...treeProblems(c.schemaSpec, view, name)]
+            .map((p) => ordered[p.row]).filter((r) => !kept.has(r)));
+        if (bad.size) out[name] = rows.filter((r) => !bad.has(r));
+    }
+    return out;
+}
+
+/**
  * union — merge another set into the targeted set: every member of the other set
- * joins this set (deduplicated) and the other set node is removed in one commit.
+ * joins this set (deduplicated), links to the other set move to this one, and the
+ * other set node is removed, in one commit.
  *
  * Event payload: `{ with: otherSetKey | undefined, withIndex?: number }`
  */
@@ -311,7 +347,7 @@ export function union(options: SetsUnionEditOptions = {}): Edit {
         acceptPick(editOptions(options, 'sets.union'), 'sets.union', ['direct'], 'it merges another set into the named set', true),
         'sets.union', COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
     );
-    return makeEdit({
+    const merge = makeEdit({
         ...rest,
         type: 'sets.union',
         gesture: 'commit',
@@ -362,26 +398,31 @@ export function union(options: SetsUnionEditOptions = {}): Edit {
                 nextMem.push(s === r[specM.set] && m === r[specM.member] ? r : { ...r, [specM.set]: s, [specM.member]: m });
             }
             const nextNodes = nodeRows.filter((_: any, i: number) => i !== otherIdx);
-            return { rows: nextNodes, tables: { [specM.table]: nextMem } };
+            const { [specM.nodes]: relinked, ...others } = repointed(c, specM, nextNodes, dropKey, keepKey);
+            return { rows: relinked || nextNodes, tables: { [specM.table]: nextMem, ...others } };
         },
     });
+    // What sat inside the merged set moves to this one, so nothing goes with it.
+    return { ...merge, children: 'keep' };
 }
 
 /**
- * intersect — extract the members shared by this set and another set into a
- * newly minted set node (with memberships) in one commit. Returns no-op if the
- * two sets share no members.
- *
- * Event payload: `{ with: otherSetKey | undefined, withIndex?: number, defaults?: Record<string, any> }`
+ * The factory behind `intersect` and `difference`: mint a set node that holds the
+ * members `take` picks from this set and another one, in one commit. No members, no set.
  */
-export function intersect(options: SetsIntersectEditOptions = {}): Edit {
+function makeSetsExtract(
+    type: 'sets.intersect' | 'sets.difference',
+    why: string,
+    take: (mine: number[], other: Set<number>) => number[],
+    options: SetsIntersectEditOptions,
+): Edit {
     const { defaults = {}, table: setsTable = 'sets', ...rest } = acceptGesture(
-        acceptPick(editOptions(options, 'sets.intersect'), 'sets.intersect', ['direct'], 'it extracts the intersection of two sets', true),
-        'sets.intersect', COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
+        acceptPick(editOptions(options, type), type, ['direct'], why, true),
+        type, COMMIT_GESTURES, 'it expects a commit payload naming { with } (or withIndex)'
     );
     return makeEdit({
         ...rest,
-        type: 'sets.intersect',
+        type,
         gesture: 'commit',
         pick: 'direct',
         describeParameters: (ctx: any) => {
@@ -392,7 +433,7 @@ export function intersect(options: SetsIntersectEditOptions = {}): Edit {
         },
         apply: (ctx: EditContext) => {
             const c = ctx as any;
-            const specM = membershipNamed(c, 'sets.intersect', setsTable);
+            const specM = membershipNamed(c, type, setsTable);
             if (!specM || ctx.index == null) return undefined;
             const nodeRows = (c.tables || {})[specM.nodes] || [];
             if (ctx.index < 0 || ctx.index >= nodeRows.length) return undefined;
@@ -404,8 +445,8 @@ export function intersect(options: SetsIntersectEditOptions = {}): Edit {
             if (otherIdx < 0 || otherIdx === ctx.index) {
                 if (otherIdx < 0 && !ctx.preview) {
                     warn(
-                        'invalid-value', `sets.intersect:with:${String(otherKeyArg ?? payload.withIndex)}`,
-                        'edit.sets.intersect() needs another set via { with } (key) or { withIndex }, ' +
+                        'invalid-value', `${type}:with:${String(otherKeyArg ?? payload.withIndex)}`,
+                        `edit.${type}() needs another set via { with } (key) or { withIndex }, ` +
                         `got ${JSON.stringify(val !== undefined ? val : { with: payload.with, withIndex: payload.withIndex })}. Nothing was extracted.`
                     );
                 }
@@ -413,17 +454,15 @@ export function intersect(options: SetsIntersectEditOptions = {}): Edit {
             }
 
             const graph = setsOf(c.schemaSpec, c.tables, specM.table);
-            const mA = graph.membersOf(ctx.index);
-            const mB = new Set(graph.membersOf(otherIdx));
-            const shared = mA.filter((idx) => mB.has(idx));
-            if (!shared.length) return undefined;
+            const picked = take(graph.membersOf(ctx.index), new Set(graph.membersOf(otherIdx)));
+            if (!picked.length) return undefined;
 
-            // Seed new set node near the centroid of shared members (in data coords if x/y exist).
+            // Seed the new set node near the centroid of its members (in data coords if x/y exist).
             const seed = { ...defaults, ...(payload.defaults || {}) };
             const nodeSchema = fieldsOf(c.schemaSpec, specM.nodes);
             for (const coord of ['x', 'y']) {
                 if (seed[coord] === undefined && nodeSchema[coord] && nodeSchema[coord].type === 'quantitative') {
-                    const vals = shared.map((idx) => nodeRows[idx] && nodeRows[idx][coord]).filter((v) => typeof v === 'number');
+                    const vals = picked.map((idx) => nodeRows[idx] && nodeRows[idx][coord]).filter((v) => typeof v === 'number');
                     if (vals.length) seed[coord] = vals.reduce((a, b) => a + b, 0) / vals.length;
                 }
             }
@@ -436,7 +475,7 @@ export function intersect(options: SetsIntersectEditOptions = {}): Edit {
             const memRows = (c.tables || {})[specM.table] || [];
             const memSchema = fieldsOf(c.schemaSpec, specM.table);
             const addedMem = [];
-            for (const mIdx of shared) {
+            for (const mIdx of picked) {
                 const mKey = nodeRows[mIdx] && nodeRows[mIdx][specM.key];
                 if (mKey == null) continue;
                 const row = mintDatum({
@@ -451,4 +490,29 @@ export function intersect(options: SetsIntersectEditOptions = {}): Edit {
             };
         },
     });
+}
+
+/**
+ * intersect — extract the members shared by this set and another set into a
+ * newly minted set node (with memberships) in one commit. Returns no-op if the
+ * two sets share no members.
+ *
+ * Event payload: `{ with: otherSetKey | undefined, withIndex?: number, defaults?: Record<string, any> }`
+ */
+export function intersect(options: SetsIntersectEditOptions = {}): Edit {
+    return makeSetsExtract('sets.intersect', 'it extracts the intersection of two sets',
+        (mine, other) => mine.filter((i) => other.has(i)), options);
+}
+
+/**
+ * difference — extract the members of this set that are not in another set into
+ * a newly minted set node, in one commit. Both sets stay as they are. Returns
+ * no-op if the two share no members (nothing to leave out) or the other set
+ * holds them all.
+ *
+ * Event payload: as `intersect`.
+ */
+export function difference(options: SetsDifferenceEditOptions = {}): Edit {
+    return makeSetsExtract('sets.difference', 'it extracts what one set holds and another does not',
+        (mine, other) => (mine.some((i) => other.has(i)) ? mine.filter((i) => !other.has(i)) : []), options);
 }

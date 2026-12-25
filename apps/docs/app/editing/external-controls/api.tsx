@@ -110,7 +110,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Returns what the channel&rsquo;s scale accepts: <code className="inline">{'{ field, type, kind, temporal, invertible, domain, values, range }'}</code>. On a discrete channel, <code className="inline">values</code> lists the accepted values. On a continuous channel, <code className="inline">values</code> is <code className="inline">null</code> and <code className="inline">domain</code> holds the accepted range. A picker or a slider reads <code className="inline">accepts()</code> to offer only accepted values.
+            Returns what the channel&rsquo;s scale accepts: <code className="inline">{'{ field, type, kind, temporal, invertible, domain, values, range }'}</code>. On a discrete channel, <code className="inline">values</code> lists the accepted values. On a continuous channel, <code className="inline">values</code> is <code className="inline">null</code> and <code className="inline">domain</code> holds the accepted range. A picker or a slider reads <code className="inline">accepts()</code> to offer only accepted values. For an edit that takes a set, such as <code className="inline">edit.sets.toggle()</code>, <code className="inline">domain</code> lists every set key and <code className="inline">values</code> lists the keys that the constraints accept at the time of the call.
           </>
         ),
       },

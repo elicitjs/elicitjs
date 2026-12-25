@@ -4683,7 +4683,7 @@
             "specId": "s2",
             "file": "priorities"
           },
-          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1352627,\n  \"library\": \"elicitjs 0.8.0-alpha.0, embedded in the page\"\n}"
+          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1361100,\n  \"library\": \"elicitjs 0.8.0-alpha.0, embedded in the page\"\n}"
         },
         {
           "hidden": false,

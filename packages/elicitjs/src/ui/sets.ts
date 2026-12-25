@@ -5,6 +5,9 @@ import { nearestView } from './place.ts';
 import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from './guard.ts';
 import type { Chart, Datum, EditInfo, Point, SceneView, SetsUiOptions, UiPart } from '../types.ts';
 
+/** Why a set is listed but can't be chosen. */
+const REFUSED = 'The rules of this chart refuse this change';
+
 /** Resolve the sets table and its key/end columns from the chart's canonical structure. */
 function setsSchemaOf(
     chart: Chart,
@@ -50,8 +53,9 @@ function editByType(chart: Chart, type: string, override: string | undefined, ta
 /**
  * Sets UI preset: laid over a sets chart via `ui.attach(chart, [ui.sets()])`.
  * - Hovering/selecting an item shows membership toggle chips for every set.
- * - Hovering/selecting a set shows Union, Intersect and Dissolve controls.
+ * - Hovering/selecting a set shows Union, Intersect, Difference and Dissolve controls.
  * - Selecting 2+ items shows a batch Add/Remove set menu bar.
+ * A set a rule would refuse is listed, disabled (`control().accepts()`).
  *
  * Drives only named edits declared on the spec via `chart.control()`.
  */
@@ -78,12 +82,13 @@ export function sets(options: SetsUiOptions = {}): UiPart {
             const toggleEdit = editByType(chart, 'sets.toggle', editNames && editNames.toggle);
             const unionEdit = editByType(chart, 'sets.union', editNames && editNames.union);
             const intersectEdit = editByType(chart, 'sets.intersect', editNames && editNames.intersect);
+            const differenceEdit = editByType(chart, 'sets.difference', editNames && editNames.difference);
             const removeEdit = editByType(chart, 'remove', editNames && editNames.remove, info.nodes);
 
             const allEdits = chart.edits();
             // Which mark(s) represent sets vs items, inferred from the spec's edits.
             const setMarks = new Set(allEdits
-                .filter((e) => e.type === 'sets.union' || e.type === 'sets.intersect')
+                .filter((e) => e.type === 'sets.union' || e.type === 'sets.intersect' || e.type === 'sets.difference')
                 .map((e) => e.mark));
             const itemMarks = new Set(allEdits
                 .filter((e) => e.type === 'sets.assign' || e.type === 'sets.join' || e.type === 'sets.leave' || e.type === 'sets.toggle')
@@ -92,11 +97,24 @@ export function sets(options: SetsUiOptions = {}): UiPart {
             /** All node views over the nodes table (bodies only). */
             const bodyViews = () => chart.scene({ table: info.nodes }).filter((v) => v.index != null && v.center && v.channel == null && v.type !== 'text');
 
+            /**
+             * The keys `constraints.sets({ set })` lets hold members, read off an edit
+             * that takes a set, so an empty set counts. None when every node may.
+             */
+            const ruledSets = (nodeRows: Datum[]): Set<unknown> => {
+                const taker = toggleEdit || unionEdit || intersectEdit || differenceEdit;
+                const now = taker && chart.edits({ mark: taker.mark }).find((e) => e.name === taker.name);
+                const domain = now && now.parameters[0] && now.parameters[0].domain;
+                const keyed = nodeRows.filter((r) => r && r[info.keyCol] != null).length;
+                return new Set(domain && domain.length < keyed ? domain : []);
+            };
+
             /** Set row indices currently present in the chart. */
             const setRowIndices = () => {
                 const memRows = rowsIn(chart, info.sets);
                 const nodeRows = rowsIn(chart, info.nodes);
-                const holders = new Set(memRows.map((r) => r && r[info.setCol]).filter((k) => k != null));
+                const holders = ruledSets(nodeRows);
+                for (const r of memRows) if (r && r[info.setCol] != null) holders.add(r[info.setCol]);
                 const out: Set<number> = new Set();
                 for (const v of bodyViews()) {
                     if (v.index == null) continue;
@@ -135,6 +153,12 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                 return new Set(memRows.filter((r) => r && r[info.setCol] === sKey).map((r) => r[info.memberCol]));
             };
 
+            /** The sets an edit would take on row `i` now: the rest break a rule, or change nothing. */
+            const takenBy = (name: string, i: number): Set<unknown> => {
+                const accepts = chart.control(name, i).accepts();
+                return new Set((accepts && accepts.values) || []);
+            };
+
             const disposers: (() => void)[] = [];
 
             // ── 1. Item hover/select membership chips ────────────────────────
@@ -160,40 +184,56 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                     same: (a, b) => a.index === b.index && a.mark === b.mark,
                     anchor: (v) => bodyViews().find((s) => s.index === v.index && s.mark === v.mark) || null,
                     placement: () => ({ at: 'top', offset: gap + 2 }),
-                    build(view, add) {
+                    build(view, add, onClear) {
                         if (view.index == null) return;
                         const itemIdx = view.index;
-                        const nodeRows = rowsIn(chart, info.nodes);
-                        const setsList = setRowIndices().filter((sIdx) => sIdx !== itemIdx);
-                        if (!setsList.length) return;
-                        const current = membershipsOf(itemIdx);
                         const bar = doc.createElement('div');
                         bar.className = 'elicit-ui-chips';
-                        for (const sIdx of setsList) {
-                            const sRow = nodeRows[sIdx];
-                            if (!sRow) continue;
-                            const sKey = sRow[info.keyCol];
-                            const active = current.has(sKey);
-                            const chip = doc.createElement('button');
-                            chip.type = 'button';
-                            chip.className = 'elicit-ui-chip';
-                            if (active) chip.setAttribute('data-active', '');
-                            chip.setAttribute('aria-pressed', String(active));
-                            chip.textContent = `${active ? '✓ ' : '+ '}${labelOf(chart, sRow, info.keyCol)}`;
-                            chip.addEventListener('click', (e) => {
-                                e.stopPropagation();
-                                chart.control(toggleName, itemIdx).set({ set: sKey });
-                            });
-                            bar.appendChild(chip);
-                        }
+                        // One chip per set, kept across renders so a pressed chip keeps its focus.
+                        const chips: Map<unknown, HTMLButtonElement> = new Map();
+                        const fill = () => {
+                            const nodeRows = rowsIn(chart, info.nodes);
+                            const current = membershipsOf(itemIdx);
+                            const taken = takenBy(toggleName, itemIdx);
+                            const shown: HTMLButtonElement[] = [];
+                            for (const sIdx of setRowIndices()) {
+                                const sRow = nodeRows[sIdx];
+                                if (!sRow || sIdx === itemIdx) continue;
+                                const sKey = sRow[info.keyCol];
+                                let chip = chips.get(sKey);
+                                if (!chip) {
+                                    chip = doc.createElement('button');
+                                    chip.type = 'button';
+                                    chip.className = 'elicit-ui-chip';
+                                    chip.addEventListener('click', (e) => {
+                                        e.stopPropagation();
+                                        if ((e.currentTarget as Element).getAttribute('aria-disabled') === 'true') return;
+                                        chart.control(toggleName, itemIdx).set({ set: sKey });
+                                    });
+                                    chips.set(sKey, chip);
+                                }
+                                const active = current.has(sKey);
+                                const refused = !taken.has(sKey);
+                                chip.toggleAttribute('data-active', active);
+                                chip.setAttribute('aria-pressed', String(active));
+                                chip.setAttribute('aria-disabled', String(refused));
+                                chip.title = refused ? REFUSED : '';
+                                chip.textContent = `${active ? '✓ ' : '+ '}${labelOf(chart, sRow, info.keyCol)}`;
+                                shown.push(chip);
+                            }
+                            if (shown.length !== bar.childElementCount || shown.some((c, i) => bar.children[i] !== c)) bar.replaceChildren(...shown);
+                        };
+                        fill();
+                        if (!bar.childElementCount) return;
+                        onClear(chart.on('render', fill));
                         add(bar);
                     },
                 });
                 disposers.push(group.dispose);
             }
 
-            // ── 2. Set hover/select action bar (Union / Intersect / Dissolve) ─
-            if (showSets && (unionEdit || intersectEdit || removeEdit)) {
+            // ── 2. Set hover/select action bar (Union / Intersect / Difference / Dissolve) ─
+            if (showSets && (unionEdit || intersectEdit || differenceEdit || removeEdit)) {
                 const gap = chart.theme.ui.gap;
                 const group = hoverGroup(ctx, {
                     find(point) {
@@ -231,10 +271,12 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                                 const at = view.box
                                     ? { x: view.box.x + view.box.width, y: view.box.y }
                                     : (view.center as Point);
+                                const taken = takenBy(unionName, setIdx);
                                 ctx.menu([
                                     { heading: `Union ${labelOf(chart, nodeRows[setIdx], info.keyCol)} ∪` },
                                     ...others.map((oIdx) => ({
                                         label: labelOf(chart, nodeRows[oIdx], info.keyCol),
+                                        disabled: !taken.has(nodeRows[oIdx][info.keyCol]),
                                         onSelect: () => chart.control(unionName, setIdx).set({ with: nodeRows[oIdx][info.keyCol] }),
                                     })),
                                 ], at);
@@ -242,33 +284,40 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                             add(btn);
                         }
 
-                        if (intersectEdit && intersectEdit.name && others.length) {
-                            const intersectName = intersectEdit.name;
-                            const ownMembers = membersOf(setIdx);
-                            const btn = ctx.button({ icon: 'intersect', label: 'Intersect with…' });
+                        // Intersect and difference both make a set from some of this one's members.
+                        const extract = (edit: EditInfo | null, icon: string, label: string, sign: string, counts: (shared: boolean) => boolean) => {
+                            if (!edit || !edit.name || !others.length) return;
+                            const name = edit.name;
+                            const btn = ctx.button({ icon, label });
                             btn.addEventListener('click', (e) => {
                                 e.stopPropagation();
                                 const at = view.box
                                     ? { x: view.box.x + view.box.width, y: view.box.y }
                                     : (view.center as Point);
+                                const own = [...membersOf(setIdx)];
+                                const taken = takenBy(name, setIdx);
                                 ctx.menu([
-                                    { heading: `Extract ${labelOf(chart, nodeRows[setIdx], info.keyCol)} ∩` },
+                                    { heading: `Extract ${labelOf(chart, nodeRows[setIdx], info.keyCol)} ${sign}` },
                                     ...others.map((oIdx) => {
-                                        const otherMembers = membersOf(oIdx);
-                                        let shared = 0;
-                                        for (const k of ownMembers) if (otherMembers.has(k)) shared++;
+                                        const theirs = membersOf(oIdx);
+                                        const key = nodeRows[oIdx][info.keyCol];
                                         return {
-                                            label: `${labelOf(chart, nodeRows[oIdx], info.keyCol)} (${shared})`,
-                                            disabled: shared === 0,
-                                            onSelect: () => chart.control(intersectName, setIdx).set({ with: nodeRows[oIdx][info.keyCol] }),
+                                            label: `${labelOf(chart, nodeRows[oIdx], info.keyCol)} (${own.filter((k) => counts(theirs.has(k))).length})`,
+                                            disabled: !taken.has(key),
+                                            onSelect: () => chart.control(name, setIdx).set({ with: key }),
                                         };
                                     }),
                                 ], at);
                             });
                             add(btn);
-                        }
+                        };
+                        extract(intersectEdit, 'intersect', 'Intersect with…', '∩', (shared) => shared);
+                        extract(differenceEdit, 'difference', 'Subtract…', '∖', (shared) => !shared);
 
-                        if (removeEdit && removeEdit.name) {
+                        // Not where a rule would refuse it (`minSets`: a member would be left in no set).
+                        const removable = removeEdit && chart.edits({ mark: removeEdit.mark, index: setIdx })
+                            .some((e) => e.name === removeEdit.name && e.available);
+                        if (removeEdit && removeEdit.name && removable) {
                             const removeName = removeEdit.name;
                             const btn = ctx.button({ icon: 'trash', label: 'Dissolve set', tone: 'danger' });
                             btn.addEventListener('click', (e) => {
@@ -296,47 +345,54 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                     },
                     { at: 'top', offset: 0 }
                 );
+                let indices: number[] = [];
+                /** Every set, disabled where the picked items' change would be refused or change nothing. */
+                const openSets = (action: 'add' | 'remove') => {
+                    const nodeRows = rowsIn(chart, info.nodes);
+                    const picked = indices.map((i) => ({ has: membershipsOf(i), taken: takenBy(toggleName, i) }));
+                    const members = indices;
+                    const m = chart.metrics();
+                    ctx.menu(setRowIndices().map((sIdx) => {
+                        const key = nodeRows[sIdx][info.keyCol];
+                        const change = picked.filter((p) => p.has.has(key) === (action === 'remove'));
+                        return {
+                            label: labelOf(chart, nodeRows[sIdx], info.keyCol),
+                            disabled: !change.length || !change.every((p) => p.taken.has(key)),
+                            onSelect: () => {
+                                const done = chart.control(toggleName, members[0]).perform({ set: key, action, members });
+                                // Each item may join, but not all of them at once (`maxMembers`).
+                                note.textContent = done.status === 'rejected' ? REFUSED : '';
+                                note.hidden = done.status !== 'rejected';
+                            },
+                        };
+                    }), { x: m.innerWidth / 2, y: m.innerHeight - 36 });
+                };
+                const chip = (action: 'add' | 'remove') => {
+                    const el = doc.createElement('button');
+                    el.type = 'button';
+                    el.className = 'elicit-ui-chip';
+                    el.addEventListener('click', (e) => { e.stopPropagation(); openSets(action); });
+                    return el;
+                };
+                const addBtn = chip('add');
+                const remBtn = chip('remove');
+                remBtn.textContent = '− Remove from set…';
+                const note = doc.createElement('span');
+                note.className = 'elicit-ui-note';
+                note.setAttribute('role', 'status');
+                note.hidden = true;
+                selBar.append(addBtn, remBtn, note);
                 const updateSel = () => {
                     const picked = bodyViews().filter((v) => !isSetView(v) && !v.locked && v.selected);
-                    const indices = [...new Set(picked.map((v) => (v.index as number)))];
-                    const setsList = setRowIndices();
-                    if (indices.length < 2 || !setsList.length) {
-                        selBar.hidden = true;
-                        return;
-                    }
-                    const nodeRows = rowsIn(chart, info.nodes);
-                    selBar.innerHTML = '';
-                    const addBtn = doc.createElement('button');
-                    addBtn.type = 'button';
-                    addBtn.className = 'elicit-ui-chip';
+                    const now = [...new Set(picked.map((v) => (v.index as number)))];
+                    const same = now.length === indices.length && now.every((i, k) => i === indices[k]);
+                    const show = now.length >= 2 && setRowIndices().length > 0;
+                    if (same && show === !selBar.hidden) return;
+                    indices = now;
+                    note.hidden = true;
+                    selBar.hidden = !show;
+                    if (!show) return;
                     addBtn.textContent = `+ Add ${indices.length} to set…`;
-                    addBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const m = chart.metrics();
-                        ctx.menu(setsList.map((sIdx) => ({
-                            label: labelOf(chart, nodeRows[sIdx], info.keyCol),
-                            onSelect: () => chart.control(toggleName, indices[0]).set({
-                                set: nodeRows[sIdx][info.keyCol], action: 'add', members: indices,
-                            }),
-                        })), { x: m.innerWidth / 2, y: m.innerHeight - 36 });
-                    });
-                    const remBtn = doc.createElement('button');
-                    remBtn.type = 'button';
-                    remBtn.className = 'elicit-ui-chip';
-                    remBtn.textContent = `− Remove from set…`;
-                    remBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const m = chart.metrics();
-                        ctx.menu(setsList.map((sIdx) => ({
-                            label: labelOf(chart, nodeRows[sIdx], info.keyCol),
-                            onSelect: () => chart.control(toggleName, indices[0]).set({
-                                set: nodeRows[sIdx][info.keyCol], action: 'remove', members: indices,
-                            }),
-                        })), { x: m.innerWidth / 2, y: m.innerHeight - 36 });
-                    });
-                    selBar.appendChild(addBtn);
-                    selBar.appendChild(remBtn);
-                    selBar.hidden = false;
                     ctx.refresh();
                 };
                 const offSel = chart.on('select', updateSel);

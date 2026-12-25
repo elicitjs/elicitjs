@@ -51,7 +51,7 @@ export type IntegrityPlan =
         ok: true;
         draft: Record<string, Datum[]>;
         cascadedTables: string[];
-        /** the committed rows of each table a key rename reached, with the new keys: what its rules compare the draft with */
+        /** the committed rows of each table a key rename changed or reached, with the new keys: what the rules compare the draft with */
         renamed: Record<string, Datum[]>;
     };
 
@@ -370,6 +370,10 @@ export function planIntegrity(
             let set = renamedFromByTable.get(r.table);
             if (!set) renamedFromByTable.set(r.table, (set = new Set()));
             set.add(r.from);
+        }
+        for (const { table, field, from, to } of renames) {
+            renamed[table] = (renamed[table] || committed[table] || [])
+                .map((row) => (row && row[field] === from ? { ...row, [field]: to } : row));
         }
         for (const edge of edges) {
             const matching = renames.filter((r) => r.table === edge.target.table && r.field === edge.target.field);

@@ -761,11 +761,17 @@ export function createCompute(
         const key = `${feature.id}\u0000${edit.name}\u0000${node.index}`;
         const hit = byNode.get(key);
         if (hit !== undefined) return hit;
-        // `when` chooses between pointer gestures, so it is not asked (`latched`).
-        const event = { type: edit.gesture, node, editName: edit.name, latched: true, x: node.cx || 0, y: node.cy || 0 };
-        const ok = computeEdit(feature, edit, event, node.index, true) !== null;
+        const ok = takes(feature, edit, node);
         byNode.set(key, ok);
         return ok;
+    };
+
+    // Would this edit, run on a row with this value (`control(name, i).set(value)`),
+    // be let through? A trial commit as a preview: nothing is written or said.
+    const takes = (feature: Feature, edit: Edit, node: FeatureNode, value?: unknown): boolean => {
+        // `when` chooses between pointer gestures, so it is not asked (`latched`).
+        const event = { type: edit.gesture, node, value, editName: edit.name, latched: true, x: node.cx || 0, y: node.cy || 0 };
+        return computeEdit(feature, edit, event, node.index as number, true) !== null;
     };
 
     const portAvailable = (feature: Feature, node: any, geoCache: Map<any, any> | null = null): boolean => {
@@ -790,6 +796,6 @@ export function createCompute(
 
     return {
         frameScalesFor, arbitrates, runEdit,
-        commitDomainEdit, previewEdit, reachableKeys, portAvailable, stepFires,
+        commitDomainEdit, previewEdit, reachableKeys, portAvailable, stepFires, takes,
     };
 }

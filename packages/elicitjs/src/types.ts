@@ -627,6 +627,8 @@ export interface ConstraintContext {
   // tables. Pure data, like everything else here.
   table?: string;
   tables?: Record<string, Datum[]>;
+  // The tables as they were beside `oldData`, before this commit.
+  tablesBefore?: Record<string, Datum[]>;
   // The table's field schema (type, domain, open, …), so a rule can honour a
   // column's measure: snap keeps a temporal value a Date, a coercing rule knows
   // a quantitative column takes a number.
@@ -687,7 +689,7 @@ export interface Edit {
   when: ((ctx: EditContext) => boolean) | null;
   // Structural precondition owned by the edit factory, kept separate from author `when`.
   accepts?: ((ctx: EditContext) => boolean) | null;
-  // Optional structured payload parameter descriptor for commit edits (`sets.toggle/union/intersect`).
+  // Optional structured payload parameter descriptor for commit edits (`sets.toggle/union/intersect/difference`).
   describeParameters?: (ctx: {
     schemaSpec: SchemaSpec;
     tables: Record<string, any[]>;
@@ -1603,6 +1605,7 @@ export interface SetsLeaveEditOptions extends EditOptions {}
 export interface SetsToggleEditOptions extends Omit<CreateOptions, 'target'> {}
 export interface SetsUnionEditOptions extends EditOptions {}
 export interface SetsIntersectEditOptions extends Omit<CreateOptions, 'target'> {}
+export interface SetsDifferenceEditOptions extends Omit<CreateOptions, 'target'> {}
 
 export interface NetworkConnectOptions extends Omit<CreateOptions, 'target'> {
   // How near a node's centre, in px, a drop lands on it, for a node that draws no
@@ -4052,6 +4055,8 @@ export interface EditControl {
   // options, slider min/max, colour choices) can respect the scale. null if the edit
   // isn't found. `values`/`domain` list the accepted set (discrete) or range
   // (continuous); `kind`/`type`/`temporal`/`invertible` are the scale's capabilities.
+  // An edit that takes a set (`sets.toggle`, `union`, `intersect`, `difference`)
+  // gives every set in `domain`, and in `values` those the rules let through now.
   accepts(): ChannelAccepts | null;
 }
 
@@ -5293,14 +5298,14 @@ export interface SetsUiOptions {
   table?: string;
   /** Show membership toggle chips on hovered or selected items (default true). */
   items?: boolean;
-  /** Show Union, Intersect and Dissolve controls on hovered or selected sets (default true). */
+  /** Show Union, Intersect, Difference and Dissolve controls on hovered or selected sets (default true). */
   sets?: boolean;
   /** Show batch Add/Remove set controls when 2+ items are selected (default true). */
   selection?: boolean;
   /** Pointer reach in px for showing hover controls (default 20). */
   reach?: number;
   /** Explicit edit names when the spec names them instead of relying on type discovery. */
-  edits?: { toggle?: string; union?: string; intersect?: string; remove?: string };
+  edits?: { toggle?: string; union?: string; intersect?: string; difference?: string; remove?: string };
 }
 
 export interface NetworkOptions {

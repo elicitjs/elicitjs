@@ -35,6 +35,7 @@ import type {
   SetsLeaveEditOptions,
   SetsToggleEditOptions,
   SetsUnionEditOptions,
+  SetsDifferenceEditOptions,
   SetsIntersectEditOptions,
   SetsUiOptions,
   ForceLayoutOptions,
@@ -437,6 +438,7 @@ export declare const edit: {
     toggle(options?: SetsToggleEditOptions): Edit;
     union(options?: SetsUnionEditOptions): Edit;
     intersect(options?: SetsIntersectEditOptions): Edit;
+    difference(options?: SetsDifferenceEditOptions): Edit;
   };
   /** Map edits: the universal edits with `lon`/`lat` (or a box's
    *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's
@@ -587,7 +589,7 @@ export declare const ui: {
   handles(options?: HandlesOptions): UiPart;
   /** The preset for a node-link chart: port icons, link icons, a menu, resize grips. */
   network(options?: NetworkOptions): UiPart;
-  /** The preset for a sets chart: item membership chips, set Union/Intersect/Dissolve controls, and multi-select batch bar. */
+  /** The preset for a sets chart: item membership chips, set Union/Intersect/Difference/Dissolve controls, and multi-select batch bar. */
   sets(options?: SetsUiOptions): UiPart;
 };
 

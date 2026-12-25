@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest';
 import { normalizeSchema } from '../src/core/schema.ts';
 import { membershipOf, setsOf, setsProblems, enforceSets } from '../src/core/sets.ts';
 import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.ts';
+import { neighboursOf } from '../src/core/neighbours.ts';
+import { arrangeSets } from '../src/core/setsArrange.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);
@@ -649,5 +651,185 @@ describe('sets edits: when arbitration, dissolve, toggle, union, intersect', () 
         customChart.undo();
         expect(customChart.getData().nodes[0].label).toBe('Alpha');
         expect(customChart.getData().memberships.some((m) => m.set === 'B')).toBe(true);
+    });
+});
+
+describe('sets rules are judged on what an edit makes worse', () => {
+    const ruled = (rule, memberships) => rectChartSpec({
+        constraints: [constraints.sets({ set: (d) => d.kind === 'set', member: (d) => d.kind === 'item', ...rule })],
+        ...(memberships ? { data: { nodes: rectChartSpec().data.nodes, memberships } } : {}),
+    });
+    const of = (chart, member) => chart.getData().memberships.filter((m) => m.member === member).map((m) => m.set).sort();
+
+    it('reaches minSets and minMembers one step at a time, and never goes back', async () => {
+        const chart = Elicit(ruled({ minSets: 2 }, []));
+        mount(chart); await tick();
+        chart.control('toggleSet', 2).set({ set: 'A' });
+        expect(of(chart, 'i1')).toEqual(['A']);
+        chart.control('toggleSet', 2).set({ set: 'B' });
+        expect(of(chart, 'i1')).toEqual(['A', 'B']);
+        chart.control('toggleSet', 2).set({ set: 'B' });
+        expect(of(chart, 'i1')).toEqual(['A', 'B']);
+
+        const small = Elicit(ruled({ minMembers: 2 }, []));
+        mount(small); await tick();
+        small.control('toggleSet', 2).set({ set: 'A' });
+        expect(of(small, 'i1')).toEqual(['A']);
+    });
+
+    it('refuses to dissolve a set that would leave a member below minSets', async () => {
+        const chart = Elicit(ruled({ minSets: 1 }));
+        mount(chart); await tick();
+        expect(chart.control('dissolveSet', 0).perform().status).toBe('rejected');
+        expect(chart.getData().nodes).toHaveLength(5);
+        // With its only lone member elsewhere too, it goes.
+        chart.control('toggleSet', 2).set({ set: 'B' });
+        expect(chart.control('dissolveSet', 0).perform().status).toBe('accepted');
+        expect(of(chart, 'i1')).toEqual(['B']);
+    });
+
+    it('lets a commit add a node that starts below a minimum', async () => {
+        const chart = Elicit(ruled({ minSets: 1, minMembers: 2 }));
+        mount(chart); await tick();
+        expect(chart.dataset.apply([
+            { op: 'add', table: 'nodes', row: { id: 'C', label: 'C', kind: 'set', x: 50, y: 20 } },
+            { op: 'add', table: 'memberships', row: { set: 'C', member: 'i1' } },
+        ])).toBe(true);
+    });
+
+    it('keeps an over-deep node movable to a shallower set', async () => {
+        const spec = ruled({ set: () => true, member: () => true, maxDepth: 1 }, [
+            { set: 'A', member: 'B' }, { set: 'B', member: 'i1' }, { set: 'i1', member: 'i2' }, { set: 'i2', member: 'i3' },
+        ]);
+        const chart = Elicit(spec);
+        mount(chart); await tick();
+        // i3 sits at depth 4; under B it is at 2, still too deep but nearer.
+        expect(chart.dataset.set('set', 'B', { table: 'memberships', index: 3 })).toBe(true);
+    });
+});
+
+describe('sets edits: difference, and links on a union', () => {
+    it('extracts what one set holds and the other does not, in one step', async () => {
+        const spec = rectChartSpec();
+        spec.marks[0].edits.push(edit.sets.difference({ name: 'without', gesture: 'commit', defaults: { kind: 'set', label: 'Only', w: 100, h: 60 } }));
+        const chart = Elicit(spec);
+        mount(chart); await tick();
+        const before = structuredClone(chart.getData());
+        chart.control('without', 0).set({ with: 'B' });
+        const { nodes, memberships } = chart.getData();
+        const made = nodes[nodes.length - 1];
+        expect(made).toMatchObject({ kind: 'set', label: 'Only' });
+        expect(memberships.filter((m) => m.set === made.id).map((m) => m.member)).toEqual(['i1']);
+        expect(memberships).toHaveLength(before.memberships.length + 1);
+        chart.undo();
+        expect(chart.getData()).toEqual(before);
+    });
+
+    it('makes nothing when the two sets share no member', async () => {
+        const spec = rectChartSpec();
+        spec.data.memberships = [{ set: 'A', member: 'i1' }, { set: 'B', member: 'i3' }];
+        spec.marks[0].edits.push(edit.sets.difference({ name: 'without', gesture: 'commit', defaults: { kind: 'set' } }));
+        const chart = Elicit(spec);
+        mount(chart); await tick();
+        expect(chart.control('without', 0).accepts()).toMatchObject({ domain: ['B'], values: [] });
+        chart.control('without', 0).set({ with: 'B' });
+        expect(chart.getData().nodes).toHaveLength(5);
+    });
+
+    it('moves the links of a merged set to the set that stays, less the ones the table forbids', async () => {
+        const spec = rectChartSpec({
+            schema: baseSchema({
+                links: { directed: true, multi: false, selfLoops: false, fields: { from: { type: 'source' }, to: { type: 'target' } } },
+            }),
+        });
+        spec.data.links = [
+            { from: 'i1', to: 'B' }, { from: 'B', to: 'i3' }, { from: 'A', to: 'B' }, { from: 'A', to: 'i3' }, { from: 'i1', to: 'i2' },
+        ];
+        const chart = Elicit(spec);
+        mount(chart); await tick();
+        chart.control('unionSets', 0).set({ with: 'B' });
+        expect(chart.getData().nodes.map((n) => n.id)).toEqual(['A', 'i1', 'i2', 'i3']);
+        // A → B would be a loop, and B → i3 repeats A → i3.
+        expect(chart.getData().links).toEqual([{ from: 'i1', to: 'A' }, { from: 'A', to: 'i3' }, { from: 'i1', to: 'i2' }]);
+        chart.undo();
+        expect(chart.getData().links).toHaveLength(5);
+    });
+});
+
+describe('control().accepts() on an edit that takes a set', () => {
+    it('lists every set, and which of them the rules let through now', async () => {
+        const chart = Elicit(rectChartSpec({
+            constraints: [constraints.sets({ set: (d) => d.kind === 'set', member: (d) => d.kind === 'item', maxSets: 1 })],
+        }));
+        mount(chart); await tick();
+        const before = structuredClone(chart.getData());
+        // i1 is in A: it may leave A, and may not join B as well.
+        expect(chart.control('toggleSet', 2).accepts()).toMatchObject({ field: 'set', domain: ['A', 'B'], values: ['A'] });
+        expect(chart.getData()).toEqual(before);
+    });
+});
+
+it('an item\'s neighbours are its sets, not their other members', () => {
+    const spec = normalizeSchema(baseSchema());
+    const { data } = rectChartSpec();
+    const near = neighboursOf(spec, data, 'nodes', 2).filter((n) => n.table === 'nodes').map((n) => n.index);
+    expect(near).toEqual([0]);
+});
+
+describe('arrangeSets', () => {
+    const PAD = { top: 26, right: 12, bottom: 12, left: 12 };
+    const OPTIONS = { gap: 8, margin: 12, width: 700, height: 520 };
+    const item = (cx, cy, more) => ({ cx, cy, hw: 35, hh: 13, round: false, fixed: false, ...more });
+    const setOf = (items, more) => ({ items, sets: [], pad: PAD, round: false, box: null, ...more });
+    const random = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const chartOf = (seed) => {
+        const r = random(seed * 101);
+        const items = Array.from({ length: 12 }, () => item(40 + r() * 620, 30 + r() * 460));
+        const sets = Array.from({ length: 4 }, () => []);
+        items.forEach((_, i) => {
+            const a = Math.floor(r() * 4);
+            sets[a].push(i);
+            if (r() < 0.3) sets[(a + 1 + Math.floor(r() * 3)) % 4].push(i);
+        });
+        return { items, sets: sets.sort((a, b) => a.length - b.length).map((s) => setOf(s)) };
+    };
+    const at = (items, places) => items.map((it, i) => (places ? { ...it, cx: places[i].x, cy: places[i].y } : it));
+    const boxOf = (items, set) => ({
+        x0: Math.min(...set.items.map((i) => items[i].cx - 35)) - 12, x1: Math.max(...set.items.map((i) => items[i].cx + 35)) + 12,
+        y0: Math.min(...set.items.map((i) => items[i].cy - 13)) - 26, y1: Math.max(...set.items.map((i) => items[i].cy + 13)) + 12,
+    });
+    const meet = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+    it('draws no overlap that says something false, and leaves its own output alone', () => {
+        for (let seed = 1; seed <= 12; seed++) {
+            const { items, sets } = chartOf(seed);
+            const done = at(items, arrangeSets(items, sets, OPTIONS));
+            const boxes = sets.map((s) => (s.items.length ? boxOf(done, s) : null));
+            boxes.forEach((b, s) => {
+                if (!b) return;
+                done.forEach((it, i) => {
+                    if (sets[s].items.includes(i)) return;
+                    expect(meet(b, { x0: it.cx - 35, x1: it.cx + 35, y0: it.cy - 13, y1: it.cy + 13 }), `seed ${seed}: item ${i} in set ${s}`).toBe(false);
+                });
+                for (let t = 0; t < s; t++) {
+                    if (!boxes[t] || sets[t].items.some((m) => sets[s].items.includes(m))) continue;
+                    expect(meet(b, boxes[t]), `seed ${seed}: sets ${t} and ${s}`).toBe(false);
+                }
+            });
+            expect(arrangeSets(done, sets, OPTIONS), `seed ${seed}`).toBeNull();
+        }
+    });
+
+    it('keeps fixed items, goes round an empty set, and reads members through a nested set', () => {
+        const items = [item(200, 200, { fixed: true }), item(210, 205), item(500, 300), item(520, 300)];
+        const hollow = { cx: 500, cy: 300, hw: 60, hh: 50 };
+        const sets = [setOf([0, 1]), setOf([], { sets: [0] }), setOf([], { box: hollow })];
+        const done = at(items, arrangeSets(items, sets, OPTIONS));
+        expect(done[0]).toMatchObject({ cx: 200, cy: 200 });
+        // In the outer set through the inner one, so not pushed out of it.
+        expect(Math.hypot(done[1].cx - 200, done[1].cy - 200)).toBeLessThan(120);
+        for (const it of [done[2], done[3]]) {
+            expect(Math.abs(it.cx - 500) >= 60 + 35 || Math.abs(it.cy - 300) >= 50 + 13).toBe(true);
+        }
     });
 });

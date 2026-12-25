@@ -529,6 +529,9 @@ export const OPTION_TYPES: Record<string, Record<string, string>> = {
     'edit.sets.assign': {
         defaults: 'object',
     },
+    'edit.sets.difference': {
+        defaults: 'object',
+    },
     'edit.sets.intersect': {
         defaults: 'object',
     },

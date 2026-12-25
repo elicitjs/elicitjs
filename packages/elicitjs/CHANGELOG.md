@@ -4,7 +4,20 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 ## Unreleased
 
+**Added**
+- `edit.sets.difference()` extracts the members of one set that another does not hold into a new set, as `intersect()` does for the shared ones. `ui.sets()` shows it as Subtract, and `edits: { difference }` names it.
+- `chart.control(name, i).accepts()` on an edit that takes a set (`sets.toggle`, `union`, `intersect`, `difference`) gives every set in `domain`, and in `values` those the rules accept now. It gave nulls.
+- A constraint reads the tables as they were before the commit in `ctx.tablesBefore`.
+
+**Changed**
+- `layout.sets.arrange()` moves an item only when that clears an overlap or makes the sets clearly smaller, so its own output stands and an edit no longer moves the whole chart. It also separates sets that share no member, counts an empty set and rows its `where` leaves out as obstacles, and reads members through nested sets.
+- Hovering an item lights the sets it is in (`effects` over neighbours), as hovering a set lights its members.
+- `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it.
+- Dissolving a set is refused when it would leave a member below `constraints.sets({ minSets })`.
+
 **Fixed**
+- `constraints.sets()` with `minSets` or `minMembers` above 1 refused every step towards the minimum. `maxDepth`, there and in `constraints.contain()`, refused moving a node that was too deep to a shallower place that was still too deep.
+- `edit.sets.union()` deleted the links that named the merged set. They now name the set that stays.
 - Deleting a row whose cascade removes a tree node left the links and nesting rows of the nodes inside it. They go in the same step.
 - Deleting a row that other rows of its own table reference was refused as a dangling reference. `onDelete` now decides, at any depth.
 - Renaming a node's key was refused, with no warning, when the seed already held a duplicate link, a second parent or a repeated membership at that node.

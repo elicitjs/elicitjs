@@ -162,6 +162,16 @@ const chart = Elicit({
             h: 68,
           },
         }),
+        edit.sets.difference({
+          name: "subtract",
+          gesture: "commit",
+          defaults: {
+            kind: "set",
+            label: "Difference",
+            w: 110,
+            h: 68,
+          },
+        }),
       ],
       channels: {
         x: { field: "x" },

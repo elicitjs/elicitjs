@@ -111,12 +111,13 @@ export const hierarchy = { nest: hierarchyNest, fold: hierarchyFold };
 import {
     assign as setsAssign, join as setsJoin, leave as setsLeave,
     toggle as setsToggle, union as setsUnion, intersect as setsIntersect,
+    difference as setsDifference,
 } from './sets.ts';
 
 // Sets: build overlapping membership. Drag edits go on node marks beside `move`.
 export const sets = {
     assign: setsAssign, join: setsJoin, leave: setsLeave,
-    toggle: setsToggle, union: setsUnion, intersect: setsIntersect,
+    toggle: setsToggle, union: setsUnion, intersect: setsIntersect, difference: setsDifference,
 };
 
 import {

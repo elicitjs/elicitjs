@@ -1,6 +1,7 @@
 import { defineConstraint, constraintOptions } from './define.ts';
 import { nestingOf, treeOf } from '../core/hierarchy.ts';
-import { warnInvalid } from './shared.ts';
+import { warnInvalid, worse } from './shared.ts';
+import type { Break } from './shared.ts';
 import type { Constraint, ContainConstraintOptions, Datum } from '../types.ts';
 
 // contain: pure-data invariant over a hierarchy's `nesting` table.
@@ -35,7 +36,7 @@ export function contain(options: ContainConstraintOptions = {}): Constraint {
         tables: Record<string, any[]>,
         nestRows: Datum[],
         name?: string,
-    ): { row: number, key: string }[] => {
+    ): Break[] => {
         const nesting = schemaSpec ? nestingOf(schemaSpec, name) : null;
         if (!nesting || !nestRows || !nestRows.length) return [];
         const nodeRows = (tables && tables[nesting.nodes]) || [];
@@ -48,7 +49,7 @@ export function contain(options: ContainConstraintOptions = {}): Constraint {
             ? treeOf(schemaSpec, { ...tables, [nesting.table]: nestRows }, nesting.table)
             : null;
 
-        const out: { row: number, key: string }[] = [];
+        const out: Break[] = [];
         const counts: Map<number, number> = new Map();
         nestRows.forEach((row, r) => {
             if (!row) return;
@@ -60,10 +61,10 @@ export function contain(options: ContainConstraintOptions = {}): Constraint {
             if (typeof maxChildren === 'number') {
                 const n = (counts.get(p) || 0) + 1;
                 counts.set(p, n);
-                if (n > maxChildren) out.push({ row: r, key: `children:${p}:${n}` });
+                if (n > maxChildren) out.push({ row: r, key: `children:${p}`, by: n });
             }
             if (tree && tree.parentOf(c) === p && tree.depthOf(c) > (maxDepth as number)) {
-                out.push({ row: r, key: `depth:${c}:${tree.depthOf(c)}` });
+                out.push({ row: r, key: `depth:${c}`, by: tree.depthOf(c) });
             }
         });
         return out;
@@ -73,8 +74,7 @@ export function contain(options: ContainConstraintOptions = {}): Constraint {
         (ctx) => {
             const next = problems(ctx.schemaSpec, ctx.tables || {}, ctx.data, ctx.table);
             if (!next.length) return undefined;
-            const had = new Set(problems(ctx.schemaSpec, ctx.tables || {}, ctx.oldData, ctx.table).map((p) => p.key));
-            return next.some((p) => !had.has(p.key)) ? false : undefined;
+            return worse(next, problems(ctx.schemaSpec, ctx.tables || {}, ctx.oldData, ctx.table)) ? false : undefined;
         },
         {
             type: 'contain',

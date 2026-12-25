@@ -13,7 +13,7 @@ export default function Layout({ children }) {
 
 # Sets UI
 
-<Lead>`ui.sets()` adds controls from the [UI layer](/ui) that add and remove memberships, merge and intersect sets, and dissolve a set, with no modifier keys. Attach `ui.sets()` after you create the chart. Each control fires a named edit declared on the spec, so constraints and undo apply to every change a control makes.</Lead>
+<Lead>`ui.sets()` adds controls from the [UI layer](/ui) that add and remove memberships, merge, intersect and subtract sets, and dissolve a set, with no modifier keys. Attach `ui.sets()` after you create the chart. Each control fires a named edit declared on the spec, so constraints and undo apply to every change a control makes.</Lead>
 
 <ApiReference entries={api} />
 
@@ -25,19 +25,20 @@ Attach `ui.sets()` through `ui.attach()`:
 ui.attach(chart, [ui.sets()], { motion: true });
 ```
 
-- **Item chips** appear when you hover or select an item, one chip for each set. `✓` marks a set that the item belongs to, and `+` marks every other set. A click on a chip fires `edit.sets.toggle`.
-- **Set buttons** appear at a set&rsquo;s top-right corner when you hover or select the set: Union (`∪`), Intersect (`∩`) and Dissolve (a trash icon). The Intersect menu disables each set that shares no member with the hovered set.
-- **The batch bar** opens at the bottom of the chart when you select two or more items with `edit.select()` or `edit.brushSelect()`. The bar adds every selected item to a set, or removes every selected item from a set, in one commit.
+- **Item chips** appear when you hover or select an item, one chip for each set. `✓` marks a set that the item belongs to, and `+` marks every other set. A click on a chip fires `edit.sets.toggle`. A chip is disabled when a constraint refuses the change.
+- **Set buttons** appear at a set&rsquo;s top-right corner when you hover or select the set: Union (`∪`), Intersect (`∩`), Subtract (`∖`) and Dissolve (a trash icon). Each menu disables the sets for which the edit would change nothing or break a constraint. The Dissolve button appears only when the constraints accept the removal.
+- **The batch bar** opens at the bottom of the chart when you select two or more items with `edit.select()` or `edit.brushSelect()`. The bar adds every selected item to a set, or removes every selected item from a set, in one commit. When a constraint refuses the commit, the bar shows a message.
 
 <Example
   code={setsUi}
   title="A sets chart with ui.sets() controls attached"
-  blurb="ui.sets() shows membership chips on a hovered item, and union, intersect and dissolve buttons on a hovered set. Selecting two or more items with brushSelect() opens the batch bar."
+  blurb="ui.sets() shows membership chips on a hovered item, and union, intersect, subtract and dissolve buttons on a hovered set. Selecting two or more items with brushSelect() opens the batch bar."
   try={(
     <>
       <b>Hover</b> Interviews and click <b>+ Design</b>. Interviews joins Design and stays in
       Research. <b>Hover</b> Research, then click <code className="inline">∪</code> to merge a
-      set into Research, <code className="inline">∩</code> to extract an intersection, or the
+      set into Research, <code className="inline">∩</code> to extract an intersection,{" "}
+      <code className="inline">∖</code> to extract the members outside another set, or the
       trash icon to dissolve Research. <b>Drag</b> across empty space to select several items,
       and the batch bar opens.
     </>
@@ -55,9 +56,12 @@ Each control in `ui.sets()` finds a named edit on the chart by the edit&rsquo;s 
 | Item toggle chips & batch bar | `edit.sets.toggle({ name, gesture: "commit" })` | item mark |
 | Union menu (`∪`) | `edit.sets.union({ name, gesture: "commit" })` | set mark |
 | Intersect menu (`∩`) | `edit.sets.intersect({ name, gesture: "commit", defaults })` | set mark |
+| Subtract menu (`∖`) | `edit.sets.difference({ name, gesture: "commit", defaults })` | set mark |
 | Dissolve button | `edit.remove({ name, gesture: "commit" })` | set mark |
 | Multi-select batch bar | `edit.select()` / `edit.brushSelect()` | item mark |
 
-To pick each edit by name, pass `edits: { toggle, union, intersect, remove }` to `ui.sets()`. Without `edits`, `ui.sets()` takes the first named edit of each type.
+To pick each edit by name, pass `edits: { toggle, union, intersect, difference, remove }` to `ui.sets()`. Without `edits`, `ui.sets()` takes the first named edit of each type.
+
+`ui.sets()` lists every node that holds a member. `constraints.sets({ set })` adds the empty sets: each node for which `set` returns `true` takes a chip before the node holds a member.
 
 </Section>

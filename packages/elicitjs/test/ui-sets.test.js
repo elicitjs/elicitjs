@@ -132,4 +132,58 @@ describe('ui.sets', () => {
         menuItems.find((m) => m.textContent === 'Beta').click();
         expect(chart.getData().memberships.filter((m) => m.set === 'B').map((m) => m.member).sort()).toEqual(['i1', 'i2', 'i3']);
     });
+
+    const chipsOf = (chart) => [...chart.dom().querySelectorAll('.elicit-ui-group:not([hidden]) .elicit-ui-chip')];
+
+    it('lists an empty set with no set edit declared, and keeps the pressed chip as it changes', async () => {
+        const spec = setsSpec();
+        spec.marks[0].edits = [edit.move({ channels: ['x', 'y'], mode: 'relative' })];
+        spec.data.memberships = [{ set: 'A', member: 'i1' }];
+        const chart = Elicit(spec);
+        attach(chart); await tick();
+        ui.attach(chart, [ui.sets()]);
+        fire(chart.dom(), 'pointermove', chart.scene({ mark: 'items', index: 2 })[0].center);
+        await frame();
+        const [, beta] = chipsOf(chart);
+        expect(chipsOf(chart).map((c) => c.textContent)).toEqual(['✓ Alpha', '+ Beta']);
+        beta.click();
+        await frame();
+        expect(chipsOf(chart).map((c) => c.textContent)).toEqual(['✓ Alpha', '✓ Beta']);
+        expect(chipsOf(chart)[1]).toBe(beta);
+    });
+
+    it('disables a set the rules refuse, and leaves out a dissolve they refuse', async () => {
+        const spec = setsSpec();
+        spec.constraints = [constraints.sets({ set: (d) => d.kind === 'set', member: (d) => d.kind === 'item', maxSets: 1, minSets: 1 })];
+        spec.data.memberships = [{ set: 'A', member: 'i1' }, { set: 'A', member: 'i2' }, { set: 'B', member: 'i3' }];
+        const chart = Elicit(spec);
+        attach(chart); await tick();
+        ui.attach(chart, [ui.sets()]);
+        fire(chart.dom(), 'pointermove', chart.scene({ mark: 'items', index: 2 })[0].center);
+        await frame();
+        expect(chipsOf(chart).map((c) => c.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+        chipsOf(chart)[1].click();
+        expect(chart.getData().memberships).toHaveLength(3);
+        fire(chart.dom(), 'pointerleave', { x: 0, y: 0 });
+        chart.select(0);
+        await frame();
+        const labels = [...chart.dom().querySelectorAll('.elicit-ui-group:not([hidden]) .elicit-ui-button')].map((b) => b.getAttribute('aria-label'));
+        expect(labels).not.toContain('Dissolve set');
+    });
+
+    it('subtracts one set from another', async () => {
+        const spec = setsSpec();
+        spec.marks[0].edits.push(edit.sets.difference({ name: 'without', gesture: 'commit', defaults: { kind: 'set', label: 'Only', w: 100, h: 60 } }));
+        const chart = Elicit(spec);
+        attach(chart); await tick();
+        ui.attach(chart, [ui.sets()]);
+        chart.select(0);
+        const btn = [...chart.dom().querySelectorAll('.elicit-ui-button')].find((b) => b.getAttribute('aria-label') === 'Subtract…');
+        btn.click();
+        const [beta] = chart.dom().querySelectorAll('.elicit-ui-menu [role=menuitem]');
+        expect(beta.textContent).toBe('Beta (1)');
+        beta.click();
+        const { nodes, memberships } = chart.getData();
+        expect(memberships.filter((m) => m.set === nodes[nodes.length - 1].id).map((m) => m.member)).toEqual(['i1']);
+    });
 });

@@ -163,7 +163,7 @@ Every state takes `others`. On `selected`, `others` keeps the unselected marks m
 
 <Section id="neighbours" title="Neighbours in a network">
 
-`neighbours: true` extends a state's highlight to the rows linked to the state's row. Hover a node, and the highlight covers the node's links and the nodes at their other ends. Hover a link, and the highlight covers the link's two nodes. In a [hierarchy](/marks/hierarchy), each node in the highlight also brings every row nested inside the node, so a container highlighted across a link highlights its contents too.
+`neighbours: true` extends a state's highlight to the rows linked to the state's row. Hover a node, and the highlight covers the node's links and the nodes at their other ends. Hover a link, and the highlight covers the link's two nodes. In a [hierarchy](/marks/hierarchy), each node in the highlight also brings every row nested inside the node, so a container highlighted across a link highlights its contents too. In a [sets chart](/marks/sets), hovering a set highlights the set's members, and hovering an item highlights the sets that hold the item.
 
 `neighbours` applies to a dataset whose schema links rows, such as a network dataset with a links table. On a dataset that links no rows, `neighbours` changes nothing and Elicit.js logs a warning.
 
