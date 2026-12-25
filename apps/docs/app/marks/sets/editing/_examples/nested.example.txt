@@ -1,0 +1,246 @@
+const el = Elicit({
+  width: 470,
+  height: 280,
+  margins: {
+    top: 20,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        kind: {
+          type: "categorical",
+          domain: ["set", "item"],
+          default: "item",
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        w: {
+          type: "quantitative",
+          domain: [0, 600],
+          default: 120,
+        },
+        h: {
+          type: "quantitative",
+          domain: [0, 400],
+          default: 72,
+        },
+      },
+      memberships: {
+        sets: true,
+        fields: {
+          set: { type: "set" },
+          member: { type: "member" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      {
+        id: "eng",
+        label: "Engineering",
+        kind: "set",
+        x: 34,
+        y: 50,
+        w: 260,
+        h: 180,
+      },
+      {
+        id: "platform",
+        label: "Platform",
+        kind: "set",
+        x: 27,
+        y: 45,
+        w: 180,
+        h: 70,
+      },
+      {
+        id: "ada",
+        label: "Ada",
+        kind: "item",
+        x: 19,
+        y: 45,
+        w: 64,
+        h: 26,
+      },
+      {
+        id: "lin",
+        label: "Lin",
+        kind: "item",
+        x: 35,
+        y: 45,
+        w: 64,
+        h: 26,
+      },
+      {
+        id: "sam",
+        label: "Sam",
+        kind: "item",
+        x: 27,
+        y: 72,
+        w: 64,
+        h: 26,
+      },
+      {
+        id: "kit",
+        label: "Kit",
+        kind: "item",
+        x: 84,
+        y: 50,
+        w: 64,
+        h: 26,
+      },
+    ],
+    // Platform is a member of Engineering, so Ada and
+    // Lin belong to Engineering through Platform.
+    memberships: [
+      { set: "eng", member: "platform" },
+      { set: "eng", member: "sam" },
+      { set: "platform", member: "ada" },
+      { set: "platform", member: "lin" },
+    ],
+  },
+  constraints: [
+    constraints.sets({
+      set: (d) => d.kind === "set",
+      maxDepth: 2,
+    }),
+  ],
+  layout: [
+    layout.sets.contain({
+      padding: {
+        top: 28,
+        right: 14,
+        bottom: 14,
+        left: 14,
+      },
+      fit: true,
+    }),
+    layout.sets.arrange({
+      gap: 10,
+      margin: 14,
+    }),
+  ],
+  marks: [
+    rect({
+      id: "sets",
+      where: (d) => d.kind === "set",
+      cornerRadius: 10,
+      fillOpacity: 0.14,
+      strokeWidth: 1.8,
+      edits: [
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+        edit.sets.toggle({
+          name: "nest",
+          gesture: "commit",
+        }),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
+        fill: { field: "label" },
+        stroke: { field: "label" },
+      },
+    }),
+    rect({
+      id: "items",
+      where: (d) => d.kind === "item",
+      cornerRadius: 12,
+      fill: "#FFFFFF",
+      stroke: "#46596B",
+      edits: [
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+        edit.sets.assign({ when: edit.when.plain }),
+        edit.sets.join({ when: edit.when.shift }),
+        edit.sets.leave({ when: edit.when.alt }),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
+      },
+    }),
+    text({
+      fontSize: 11,
+      avoidOverlap: true,
+      channels: {
+        fill: {
+          fn: (d) =>
+            d.kind === "set" ? null : "#14283A",
+        },
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        dy: {
+          fn: (d) =>
+            d.kind === "set" ? -d.h / 2 + 14 : 0,
+        },
+      },
+    }),
+  ],
+});
+mount(el.dom());
+
+const nest = document.createElement("button");
+nest.style.cssText =
+  "margin-top:8px;padding:4px 10px;font:12px system-ui;cursor:pointer";
+// `toggle` on the set mark adds or removes the row that
+// puts Platform in Engineering.
+nest.onclick = () => {
+  const i = el
+    .getData()
+    .nodes.findIndex((n) => n.id === "platform");
+  el.control("nest", i).set({ set: "eng" });
+};
+const label = () => {
+  const inside = el
+    .getData()
+    .memberships.some((m) => m.member === "platform");
+  nest.textContent = inside
+    ? "Take Platform out of Engineering"
+    : "Put Platform in Engineering";
+};
+el.on("change", label);
+label();
+mount(nest);

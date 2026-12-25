@@ -6,6 +6,7 @@ import { Lead } from '../../../../components/Lead';
 import { api } from './api';
 
 import arbitration from './_examples/arbitration.example.txt';
+import nested from './_examples/nested.example.txt';
 import operations from './_examples/operations.example.txt';
 
 export default function Layout({ children }) {
@@ -38,8 +39,6 @@ edits: [
 - `edit.sets.join()` keeps the item&rsquo;s memberships and adds the sets of the containers around the drop point.
 - `edit.sets.leave()` removes the item from the sets of the containers around the drop point, and keeps the item&rsquo;s other memberships. A drop on empty space removes the item from every set.
 
-When a set belongs to another set, a drop into the inner set writes one membership row, for the inner set. The item belongs to the outer set through the inner set, so the item leaves the outer set when the inner set does. `edit.sets.leave()` on the outer set also removes the item from every set inside the outer set.
-
 During the drag, Elicit.js redraws the containers as the drop would leave them, and highlights each container that would receive the item. The edit commits to the dataset on release.
 
 A drag of a set container with `edit.move()` moves the set&rsquo;s members by the same distance and keeps every membership. Each other fitted set that shares a moved member refits around the member.
@@ -53,6 +52,28 @@ A drag of a set container with `edit.move()` moves the set&rsquo;s members by th
       <b>Drag</b> Export into the overlap between Quick Win and Strategic. Export joins both sets.{" "}
       <b>Shift-drag</b> Caching into Strategic. Caching stays in Quick Win and joins Strategic.{" "}
       <b>Alt-drag</b> Search onto Quick Win&rsquo;s left side. Search leaves Quick Win and stays in Strategic.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="nested" title="Editing sets inside other sets">
+
+A set can be a member of another set. The `memberships` table then holds a row that names the inner set as the member. In the example below, one row puts Platform in Engineering, and every member of Platform belongs to Engineering through Platform.
+
+- A drop into the inner set writes one membership row, for the inner set.
+- When the inner set leaves the outer set, the inner set&rsquo;s members leave the outer set too.
+- `edit.sets.leave()` on the outer set also removes the item from every set inside the outer set.
+
+<Example
+  code={nested}
+  title="Moving people in and out of a team inside a department"
+  blurb="Platform is a member of Engineering. A drop into Platform writes one memberships row, whose set column names Platform. The button runs edit.sets.toggle() on the Platform set."
+  try={(
+    <>
+      <b>Drag</b> Kit into Platform. Kit&rsquo;s one new <code className="inline">memberships</code> row names Platform.{" "}
+      <b>Click</b> <b>Take Platform out of Engineering</b>. Ada, Lin and Kit leave Engineering with Platform, and Sam stays.
     </>
   )}
 />

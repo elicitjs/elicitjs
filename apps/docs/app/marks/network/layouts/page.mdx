@@ -8,6 +8,7 @@ import { api } from './api';
 
 import networkLayered from './_examples/network-layered.example.txt';
 import networkReadable from './_examples/network-readable.example.txt';
+import networkPrefer from './_examples/network-prefer.example.txt';
 import networkTree from './_examples/network-tree.example.txt';
 import networkForce from './_examples/network-force.example.txt';
 
@@ -85,6 +86,20 @@ In a chart that draws containers, a layout places whole containers. A link from 
   try={(
     <>
       <b>Drag</b> a factor anywhere, and the factor stays where you drop it. <b>Drag</b> from a port to another factor to add a cause.
+    </>
+  )}
+/>
+
+<Example
+  code={networkPrefer}
+  title="One causal map drawn with each value of prefer"
+  blurb="Each button draws the same eight factors and twelve links with another value of prefer. With flow, every link runs down, and one pair of links crosses."
+  tall
+  try={(
+    <>
+      <b>Click</b> <b>untangled</b>. No links cross, and some links run up or sideways.{" "}
+      <b>Click</b> <b>compact</b> for the smallest drawing.{" "}
+      <b>Click</b> <b>hub</b>. The five factors linked to Stress surround Stress.
     </>
   )}
 />
