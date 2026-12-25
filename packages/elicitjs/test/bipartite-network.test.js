@@ -224,3 +224,82 @@ describe('bipartite and multi-entity networks', () => {
         expect(near.filter((n) => n.table === 'nodes').map((n) => n.index).sort()).toEqual([1, 2]);
     });
 });
+
+describe('bipartite layouts beside `where` and containers', () => {
+    const key = { type: 'categorical', key: true, open: true };
+    const q = { type: 'quantitative', domain: [0, 100] };
+    const px = { type: 'quantitative', domain: [0, 500] };
+    const boxed = (layouts, extra = {}) => ({
+        width: 500, height: 400, axes: false, motion: false,
+        schema: {
+            structure: 'network',
+            tables: {
+                parts: { role: 'nodes', fields: { id: key, x: q, y: q, w: px, h: px } },
+                claims: { id: key, x: q, y: q },
+                nesting: { nesting: true, fields: { parent: { type: 'parent' }, child: { type: 'child' } } },
+                supports: { directed: true, fields: { from: { type: 'source', to: 'parts' }, to: { type: 'target', to: 'claims' } } },
+            },
+        },
+        data: {
+            parts: [
+                { id: 'box', x: 70, y: 50, w: 150, h: 160 },
+                { id: 'a', x: 64, y: 40, w: 30, h: 30 },
+                { id: 'b', x: 76, y: 60, w: 30, h: 30 },
+            ],
+            claims: [{ id: 'k', x: 10, y: 50 }, { id: 'm', x: 10, y: 20 }],
+            nesting: [{ parent: 'box', child: 'a' }, { parent: 'box', child: 'b' }],
+            supports: [{ from: 'a', to: 'k' }, { from: 'b', to: 'm' }],
+        },
+        layout: layouts,
+        marks: [
+            plot.link({ table: 'supports' }),
+            plot.rect({ table: 'parts', channels: { x: 'x', y: 'y', width: { field: 'w', scale: null }, height: { field: 'h', scale: null } } }),
+            plot.point({ table: 'claims', channels: { x: 'x', y: 'y' } }),
+        ],
+        ...extra,
+    });
+    const layered = (o = {}) => layout.network.layered({ table: 'supports', direction: 'right', place: 'all', ...o });
+
+    it('leaves the rows `where` does not pick where they are', async () => {
+        const spec = boxed([layered({ where: (d) => d.id === 'a' || d.id === 'k' })]);
+        const el = mount(spec);
+        await tick();
+        const { parts, claims } = el.getData();
+        expect(parts[0]).toEqual(spec.data.parts[0]);
+        expect(parts[2]).toEqual(spec.data.parts[2]);
+        expect(claims[1]).toEqual(spec.data.claims[1]);
+        expect(parts[1].x).toBeLessThan(claims[0].x);
+    });
+
+    it('places a container as one block, with its contents where they were in it', async () => {
+        const spec = boxed([layout.hierarchy.contain(), layered()]);
+        const el = mount(spec);
+        await tick();
+        const { parts: [box, a, b], claims } = el.getData();
+        const [box0, a0, b0] = spec.data.parts;
+        for (const [now, was] of [[a, a0], [b, b0]]) {
+            expect(now.x - box.x).toBeCloseTo(was.x - box0.x, 3);
+            expect(now.y - box.y).toBeCloseTo(was.y - box0.y, 3);
+        }
+        // Links from inside the box count as links from the box.
+        expect(box.x).toBeLessThan(Math.min(claims[0].x, claims[1].x));
+        // Its own output is settled: laying it out again moves nothing.
+        const again = mount({ ...spec, data: el.getData() });
+        await tick();
+        again.getData().parts.forEach((row, i) => {
+            expect(row.x).toBeCloseTo([box, a, b][i].x, 1);
+            expect(row.y).toBeCloseTo([box, a, b][i].y, 1);
+        });
+    });
+
+    it('places only the new rows with place: "new"', async () => {
+        const spec = boxed([layout.hierarchy.contain(), layered({ place: 'new' })]);
+        spec.data.claims[1] = { id: 'm', x: null, y: null };
+        const el = mount(spec);
+        await tick();
+        const { parts, claims } = el.getData();
+        expect(parts).toEqual(spec.data.parts);
+        expect(claims[0]).toEqual(spec.data.claims[0]);
+        expect(Number.isFinite(claims[1].x) && Number.isFinite(claims[1].y)).toBe(true);
+    });
+});

@@ -58,6 +58,17 @@ describe('foldOf', () => {
         // The table itself is untouched.
         expect(links[2]).toEqual({ source: 'a', target: 'b' });
     });
+
+    it('never hides an end that names a row of another table by the same key', () => {
+        const state = foldOf(spec, { nodes, nesting }, (row) => row.id === 'h');
+        const links = [
+            { source: 'c', target: 'b' }, // the other table's b, not the hidden one
+            { source: 'b', target: 'h' }, // from inside h to the other table's h
+        ];
+        const out = foldLinks(links, { source: 'source', target: 'target', targetIn: false }, nodes, 'id', state, true);
+        expect([...out.hidden]).toEqual([]);
+        expect(out.rows).toEqual([links[0], { source: 'h', target: 'h' }]);
+    });
 });
 
 // pixel == data on x; y is flipped (domain 0..300 over 300px).

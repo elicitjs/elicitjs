@@ -118,13 +118,18 @@ export function createFold(
      * Every links table a `link` mark draws, with the columns naming each end.
      * A link mark over the nesting table draws the tree itself.
      */
-    const linkTables = (): { table: string, source: string, target: string }[] => {
-        const out: { table: string, source: string, target: string }[] = [];
+    type Ends = { table: string, source: string, target: string, sourceIn: boolean, targetIn: boolean };
+    const linkTables = (): Ends[] => {
+        const out: Ends[] = [];
+        const isNode = (end: { table: string, key: string | null }) => !!nesting && end.table === nesting.nodes && end.key === nesting.key;
         for (const m of features) {
             if (!m || m.tableRole !== 'links' || !m.table || m.table === nodesTable) continue;
             const links = linksIn(schemaSpec, m.table);
             if (out.some((e) => e.table === m.table) || !links || !links.source || !links.target) continue;
-            out.push({ table: m.table, source: links.source, target: links.target });
+            const sourceIn = isNode(links.sourceEnd), targetIn = isNode(links.targetEnd);
+            // A link between two other tables has no end to hide.
+            if (!sourceIn && !targetIn) continue;
+            out.push({ table: m.table, source: links.source, target: links.target, sourceIn, targetIn });
         }
         return out;
     };

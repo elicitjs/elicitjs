@@ -58,14 +58,15 @@ export type FoldedLinks = {
  * The links of a folded hierarchy as drawn. Links whose ends land on the same two
  * shown nodes are drawn once; a link between two rows of one folded node is not
  * drawn. The returned rows keep their indices.
- * @param ends  the link columns naming each end
+ * @param ends  the link columns naming each end, and whether it names a row of `nodes`
+ *   (default true). An end in another table is never hidden, whatever its key.
  * @param nodes  the node rows
  * @param key  the nodes' key column
  * @param unordered  A→B and B→A are one link (an undirected table)
  */
 export function foldLinks(
     links: any[],
-    ends: { source: string, target: string },
+    ends: { source: string, target: string, sourceIn?: boolean, targetIn?: boolean },
     nodes: Datum[],
     key: string,
     state: FoldState,
@@ -78,7 +79,11 @@ export function foldLinks(
         const holder = i === undefined ? undefined : state.standIn.get(i);
         return holder === undefined ? k : nodes[holder][key];
     };
-    const pairOf = (s: unknown, t: unknown) => (unordered && String(s) > String(t) ? `${t}\0${s}` : `${s}\0${t}`);
+    const { sourceIn = true, targetIn = true } = ends;
+    const sourceOf = (row: Datum) => (sourceIn ? shownKey(row[ends.source]) : row[ends.source]);
+    const targetOf = (row: Datum) => (targetIn ? shownKey(row[ends.target]) : row[ends.target]);
+    const sameTable = sourceIn && targetIn;
+    const pairOf = (s: unknown, t: unknown) => (unordered && sameTable && String(s) > String(t) ? `${t}\0${s}` : `${s}\0${t}`);
 
     const rows = links.slice();
     const hidden: Set<number> = new Set();
@@ -88,16 +93,16 @@ export function foldLinks(
     // Links with both ends shown first, so a proxy merges into a real link.
     links.forEach((row, i) => {
         if (!row) return;
-        const s = shownKey(row[ends.source]), t = shownKey(row[ends.target]);
+        const s = sourceOf(row), t = targetOf(row);
         if (s !== row[ends.source] || t !== row[ends.target]) return;
         const pair = pairOf(s, t);
         if (!drawnFor.has(pair)) drawnFor.set(pair, i);
     });
     links.forEach((row, i) => {
         if (!row) return;
-        const s = shownKey(row[ends.source]), t = shownKey(row[ends.target]);
+        const s = sourceOf(row), t = targetOf(row);
         if (s === row[ends.source] && t === row[ends.target]) return;
-        if (s === t) { hidden.add(i); return; }
+        if (sameTable && s === t) { hidden.add(i); return; }
         const pair = pairOf(s, t);
         const into = drawnFor.get(pair);
         if (into !== undefined) {

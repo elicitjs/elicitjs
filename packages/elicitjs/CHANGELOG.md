@@ -2,6 +2,15 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Fixed**
+- Deleting a row whose cascade removes a tree node left the links and nesting rows of the nodes inside it. They go in the same step.
+- Deleting a row that other rows of its own table reference was refused as a dangling reference. `onDelete` now decides, at any depth.
+- Renaming a node's key was refused, with no warning, when the seed already held a duplicate link, a second parent or a repeated membership at that node.
+- Links between two tables that share key values: folding a node hid links to the other table's row of the same key, and on an undirected table 1→2 and 2→1 counted as one link.
+- `layout.network.*` over links between two tables ignored `where`, placed a container beside its own contents, and skipped a row with no position that its mark could not size.
+
 ## 0.8.0-alpha.0
 
 The library is now written in TypeScript. The import paths and the API are the same, and the package still holds plain JavaScript that runs on Node 20.11 or later. An option given a value of the wrong type now warns.
