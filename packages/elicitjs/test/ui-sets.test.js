@@ -94,7 +94,7 @@ describe('ui.sets', () => {
     it('shows membership toggle chips on hovered item and toggles membership on click', async () => {
         const chart = await mountSetsUi();
         const i1 = chart.scene({ mark: 'items', index: 2 })[0];
-        fire(chart.dom(), 'pointermove', i1.center);
+        fire(chart.dom(), 'pointermove', chart.toClient(i1.center));
         await frame();
 
         const chips = [...chart.dom().querySelectorAll('.elicit-ui-group:not([hidden]) .elicit-ui-chip')];
@@ -142,7 +142,7 @@ describe('ui.sets', () => {
         const chart = Elicit(spec);
         attach(chart); await tick();
         ui.attach(chart, [ui.sets()]);
-        fire(chart.dom(), 'pointermove', chart.scene({ mark: 'items', index: 2 })[0].center);
+        fire(chart.dom(), 'pointermove', chart.toClient(chart.scene({ mark: 'items', index: 2 })[0].center));
         await frame();
         const [, beta] = chipsOf(chart);
         expect(chipsOf(chart).map((c) => c.textContent)).toEqual(['✓ Alpha', '+ Beta']);
@@ -159,7 +159,7 @@ describe('ui.sets', () => {
         const chart = Elicit(spec);
         attach(chart); await tick();
         ui.attach(chart, [ui.sets()]);
-        fire(chart.dom(), 'pointermove', chart.scene({ mark: 'items', index: 2 })[0].center);
+        fire(chart.dom(), 'pointermove', chart.toClient(chart.scene({ mark: 'items', index: 2 })[0].center));
         await frame();
         expect(chipsOf(chart).map((c) => c.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
         chipsOf(chart)[1].click();

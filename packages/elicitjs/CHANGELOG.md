@@ -12,7 +12,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 **Changed**
 - `layout.sets.arrange()` moves an item only when that clears an overlap or makes the sets clearly smaller, so its own output stands and an edit no longer moves the whole chart. It also separates sets that share no member, counts an empty set and rows its `where` leaves out as obstacles, and reads members through nested sets.
 - Hovering an item lights the sets it is in (`effects` over neighbours), as hovering a set lights its members.
-- `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it.
+- `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it. Its batch bar shows only while two or more items are selected, and a set under the pointer shows its own buttons without a nearby item's chips.
 - Dissolving a set is refused when it would leave a member below `constraints.sets({ minSets })`.
 
 **Fixed**

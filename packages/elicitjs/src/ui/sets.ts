@@ -159,6 +159,9 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                 return new Set((accepts && accepts.values) || []);
             };
 
+            /** What the pointer is on. Both hover groups ask this, so one of them yields. */
+            const underPointer = (point: Point) => chart.hit(point, { reach: Math.min(reach, 6) });
+
             const disposers: (() => void)[] = [];
 
             // ── 1. Item hover/select membership chips ────────────────────────
@@ -168,7 +171,9 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                 const group = hoverGroup(ctx, {
                     find(point) {
                         const views = bodyViews().filter((v) => !isSetView(v) && !v.locked);
-                        const under = chart.hit(point, { reach: Math.min(reach, 10) });
+                        const under = underPointer(point);
+                        // Yield to a set under the pointer, so only its own buttons show.
+                        if (under && under.table === info.nodes && isSetView(under)) return null;
                         if (under) {
                             const direct = views.find((v) => v.index === under.index && v.mark === under.mark)
                                 || views.find((v) => v.index === under.index);
@@ -239,7 +244,7 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                     find(point) {
                         const views = bodyViews();
                         // Yield to an item directly under the pointer so item chips win.
-                        const under = chart.hit(point, { reach: 6 });
+                        const under = underPointer(point);
                         if (under && under.table === info.nodes && !isSetView(under)) return null;
                         const setViews = views.filter((v) => isSetView(v) && !v.locked);
                         if (under) {
@@ -337,9 +342,12 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                 const selBar = doc.createElement('div');
                 selBar.className = 'elicit-ui-chips';
                 selBar.hidden = true;
+                let shown = false;
                 const offPlace = ctx.place(
                     selBar,
+                    // Placing an element shows it, so an unused bar has nowhere to be.
                     () => {
+                        if (!shown) return null;
                         const m = chart.metrics();
                         return { x: m.innerWidth / 2, y: m.innerHeight - 10 };
                     },
@@ -387,12 +395,11 @@ export function sets(options: SetsUiOptions = {}): UiPart {
                     const now = [...new Set(picked.map((v) => (v.index as number)))];
                     const same = now.length === indices.length && now.every((i, k) => i === indices[k]);
                     const show = now.length >= 2 && setRowIndices().length > 0;
-                    if (same && show === !selBar.hidden) return;
+                    if (same && show === shown) return;
                     indices = now;
                     note.hidden = true;
-                    selBar.hidden = !show;
-                    if (!show) return;
-                    addBtn.textContent = `+ Add ${indices.length} to set…`;
+                    shown = show;
+                    if (show) addBtn.textContent = `+ Add ${indices.length} to set…`;
                     ctx.refresh();
                 };
                 const offSel = chart.on('select', updateSel);

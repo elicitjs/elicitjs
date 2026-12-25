@@ -263,3 +263,54 @@ test('The UI layer: menu, icons, grips, a custom part', async ({ page }) => {
     const gap = Math.min(...corner.flatMap((g) => dots.map((d) => Math.hypot(g.x - d.x, g.y - d.y))));
     check('network ui: no grip overlaps a port dot', dots.length > 0 && gap >= 16, `${dots.length} dots, nearest ${gap.toFixed(1)}px`);
 });
+
+test('Membership chips, set buttons and the batch bar (/marks/sets/ui)', async ({ page }) => {
+    await open('/marks/sets/ui', '#overlay .elicit-ui[data-motion]');
+    await page.locator('#overlay .chart').scrollIntoViewIfNeeded();
+    await settled();
+    // What the layer shows, once its fades are over.
+    const seen = async () => {
+        await page.waitForTimeout(600);
+        return page.$$eval('#overlay .elicit-ui > *', (els) => els
+            .filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0)
+            .map((e) => [...e.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent)));
+    };
+    const plot = await page.locator('#overlay .chart > div > svg').boundingBox();
+    const away = () => page.mouse.move(plot.x + 4, plot.y + 4);
+    const spot = (id, dx, dy) => page.$eval(chartOf('overlay'), (e, [id, dx, dy]) => {
+        const c = e.__chart;
+        const b = c.scene({ table: 'nodes' }).find((v) => v.type !== 'text' && v.datum.id === id).box;
+        const p = c.toClient({ x: b.x + (dx < 0 ? b.width + dx : dx), y: b.y + dy });
+        return { x: p.x, y: p.y };
+    }, [id, dx, dy]);
+
+    await away();
+    const idle = await seen();
+    check('sets ui: nothing shows with nothing hovered or selected', idle.length === 0, JSON.stringify(idle));
+
+    await near(await spot('i1', 20, 13));
+    const item = await seen();
+    check('sets ui: an item shows its chips and no set buttons', JSON.stringify(item) === '[["✓ Research","+ Design"]]', JSON.stringify(item));
+
+    await away();
+    await seen();
+    // In the set, just above its item: near enough to the item for its chips.
+    await near(await spot('a', 30, 14), { dx: -80, dy: -30 });
+    const set = await seen();
+    check('sets ui: a set near an item shows its buttons and no chips', set.length === 1 && set[0].includes('Union with…'), JSON.stringify(set));
+
+    // Two items picked: the batch bar, gone again once nothing is.
+    const first = await spot('i1', 20, 13);
+    const second = await spot('i3', 60, 13);
+    await page.mouse.click(first.x, first.y);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(second.x, second.y);
+    await page.keyboard.up('Shift');
+    await away();
+    const two = await seen();
+    check('sets ui: two picked items show the batch bar', JSON.stringify(two) === '[["+ Add 2 to set…","− Remove from set…"]]', JSON.stringify(two));
+    await page.mouse.click(plot.x + 40, plot.y + plot.height - 40);
+    await away();
+    const none = await seen();
+    check('sets ui: the bar goes with the selection', none.length === 0, JSON.stringify(none));
+});
