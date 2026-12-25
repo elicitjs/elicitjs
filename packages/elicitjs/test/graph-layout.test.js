@@ -11,6 +11,7 @@ import { stress } from '../src/core/graph/stress.ts';
 import { tidy } from '../src/core/graph/tidy.ts';
 import { removeOverlaps, freeSpot } from '../src/core/graph/shared.ts';
 import { placeNetwork } from '../src/core/graph/index.ts';
+import { linkSides } from '../src/plot/linkEnds.ts';
 import { mount } from './helpers.js';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -193,7 +194,7 @@ describe('freeSpot (pure)', () => {
 describe('layered round rows that keep their place (pure)', () => {
     const layeredSpec = { type: 'network.layered', algorithm: 'layered', options: { direction: 'down', gap: 20, rankGap: 40, place: 'new' } };
     const run = (boxes, edges, unplaced, width = 600, height = 400) =>
-        placeNetwork(layeredSpec, { boxes, edges, unplaced: new Set(unplaced), locked: new Set(), held: new Set(), width, height });
+        placeNetwork(layeredSpec, { boxes, edges, unplaced: new Set(unplaced), locked: new Set(), held: new Set(), width, height, sides: linkSides });
 
     it('puts each new node by the placed node nearest it in the graph', () => {
         // a → b and c → d; a and c are placed far apart.

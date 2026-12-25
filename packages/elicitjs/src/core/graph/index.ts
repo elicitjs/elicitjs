@@ -6,10 +6,13 @@
 import { layered } from './layered.ts';
 import { tidyTree } from './tree.ts';
 import { force, linkLengths } from './force.ts';
+import { fitNodes } from './fitNode.ts';
+import { TASTES } from './price.ts';
 import { removeOverlaps, middleOf, roomFor, components, freeSpot, boundsOf } from './shared.ts';
 import { warn } from '../dev.ts';
 import type { LayoutSpec } from '../../types.ts';
 import type { Box, Point } from './shared.ts';
+import type { SideRule } from './sketch.ts';
 
 export { tidy } from './tidy.ts';
 export { DIRECTIONS } from './shared.ts';
@@ -27,6 +30,8 @@ export type GraphInput = {
   held: Set<number>,
   width: number,
   height: number,
+  /** which sides the links take (`linkSides` in `plot/linkEnds.ts`), to foresee their routes */
+  sides: SideRule,
 };
 
 /** Where one network layout puts each node. Rows it leaves alone are absent. */
@@ -117,12 +122,25 @@ export function placeNetwork(layout: LayoutSpec, input: GraphInput): Map<number,
         );
     }
 
-    // With rows that keep their place, each other node keeps its offset from
-    // the nearest of them in the graph. Otherwise the drawing keeps the middle of
+    // With rows that keep their place, a new node takes the cheapest free place among
+    // them. Where one finds none, and with `place: 'all'`, each other node keeps its
+    // offset from the nearest of them in the graph. Otherwise the drawing keeps the middle of
     // the rows it moves, so a group laid out inside a container stays there; a
     // drawing with no positions at all goes mid-plot.
     const anchors = ids.map((i, k) => (keep(i) ? k : -1)).filter((k) => k >= 0);
     if (anchors.length) {
+        if (!all) {
+            // Rings run every way, so a radial tree is judged as a web.
+            const radial = opt.direction === 'radial';
+            const { places, clear } = fitNodes(sub, subEdges, ids.flatMap((i, k) => (keep(i) ? [] : [k])), {
+                rule: input.sides, taste: radial ? TASTES.web : TASTES.flow, direction: radial ? 'right' : opt.direction,
+                gap: opt.gap, rankGap: opt.rankGap, labels: subLabels, within: { x0: 0, y0: 0, x1: width, y1: height },
+            });
+            if (clear) {
+                places.forEach((p, k) => { out.set(ids[k], p); });
+                return out;
+            }
+        }
         const moved = anchored(sub, subEdges, points, anchors, { gap: opt.gap ?? 0, width, height });
         moved.forEach((p, k) => { if (!anchors.includes(k)) out.set(ids[k], p); });
         return out;
