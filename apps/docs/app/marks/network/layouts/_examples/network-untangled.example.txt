@@ -1,6 +1,6 @@
 const chart = Elicit({
-  width: 640,
-  height: 360,
+  width: 480,
+  height: 320,
   margins: {
     top: 16,
     right: 16,
@@ -11,7 +11,7 @@ const chart = Elicit({
   schema: {
     structure: "network",
     tables: {
-      factors: {
+      people: {
         role: "nodes",
         fields: {
           id: {
@@ -33,7 +33,7 @@ const chart = Elicit({
           },
         },
       },
-      causes: {
+      advice: {
         role: "links",
         directed: true,
         fields: {
@@ -46,39 +46,38 @@ const chart = Elicit({
   // No row has a position, so the layout places every
   // row.
   data: {
-    factors: [
-      { id: "poverty", label: "Poverty" },
-      { id: "work", label: "Work" },
-      { id: "stress", label: "Stress" },
-      { id: "diet", label: "Diet" },
-      { id: "sleep", label: "Sleep" },
-      { id: "income", label: "Income" },
-      { id: "weight", label: "Weight" },
-      { id: "health", label: "Health" },
+    people: [
+      { id: "ana", label: "Ana" },
+      { id: "ben", label: "Ben" },
+      { id: "chloe", label: "Chloe" },
+      { id: "dev", label: "Dev" },
+      { id: "eli", label: "Eli" },
+      { id: "fay", label: "Fay" },
+      { id: "gus", label: "Gus" },
+      { id: "hana", label: "Hana" },
+      { id: "ivo", label: "Ivo" },
     ],
-    causes: [
-      { source: "poverty", target: "stress" },
-      { source: "poverty", target: "diet" },
-      { source: "work", target: "stress" },
-      { source: "work", target: "sleep" },
-      { source: "work", target: "income" },
-      { source: "income", target: "diet" },
-      { source: "stress", target: "sleep" },
-      { source: "stress", target: "health" },
-      { source: "sleep", target: "health" },
-      { source: "diet", target: "weight" },
-      { source: "diet", target: "health" },
-      { source: "weight", target: "health" },
+    advice: [
+      { source: "ana", target: "ivo" },
+      { source: "dev", target: "ivo" },
+      { source: "hana", target: "fay" },
+      { source: "gus", target: "chloe" },
+      { source: "ben", target: "ivo" },
+      { source: "ana", target: "ben" },
+      { source: "eli", target: "ana" },
+      { source: "eli", target: "dev" },
+      { source: "ben", target: "gus" },
+      { source: "ben", target: "fay" },
+      { source: "eli", target: "ivo" },
+      { source: "fay", target: "ana" },
+      { source: "dev", target: "fay" },
     ],
   },
   layout: [
-    layout.network.readable({
+    layout.network.untangled({
       direction: "right",
-      // "untangled", "compact" and "hub" draw the same
-      // links in other ways.
-      prefer: "flow",
       gap: 20,
-      rankGap: 28,
+      rankGap: 30,
     }),
   ],
   marks: [

@@ -1,0 +1,106 @@
+const chart = Elicit({
+  width: 480,
+  height: 420,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      ideas: {
+        role: "nodes",
+        fields: {
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+        },
+      },
+      ties: {
+        role: "links",
+        directed: false,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
+      },
+    },
+  },
+  // No row has a position, so the layout places every
+  // row.
+  data: {
+    ideas: [
+      { id: "stress", label: "Stress" },
+      { id: "caffeine", label: "Caffeine" },
+      { id: "screens", label: "Screens" },
+      { id: "sleep", label: "Sleep" },
+      { id: "exercise", label: "Exercise" },
+      { id: "mood", label: "Mood" },
+      { id: "noise", label: "Noise" },
+      { id: "naps", label: "Naps" },
+      { id: "work", label: "Work" },
+      { id: "light", label: "Light" },
+    ],
+    ties: [
+      { source: "sleep", target: "stress" },
+      { source: "sleep", target: "caffeine" },
+      { source: "sleep", target: "screens" },
+      { source: "sleep", target: "exercise" },
+      { source: "sleep", target: "mood" },
+      { source: "sleep", target: "noise" },
+      { source: "sleep", target: "naps" },
+      { source: "stress", target: "mood" },
+      { source: "stress", target: "work" },
+      { source: "exercise", target: "mood" },
+      { source: "caffeine", target: "work" },
+      { source: "screens", target: "light" },
+      { source: "light", target: "sleep" },
+    ],
+  },
+  layout: [layout.network.hub({ gap: 28 })],
+  marks: [
+    link({
+      curve: "orthogonal",
+      motion: true,
+      stroke: "#7D8B99",
+    }),
+    sticker({
+      fill: "#ECF3F9",
+      stroke: "#1D4467",
+      cornerRadius: 8,
+      channels: {
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: {
+          value: true,
+          edit: edit.network.connect(),
+        },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

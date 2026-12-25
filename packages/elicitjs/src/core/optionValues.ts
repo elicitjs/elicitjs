@@ -144,7 +144,6 @@ const REPORTED_BY_FACTORY: Record<string, Record<string, Reported>> = {
     layout: all('gap', 'where', 'in', 'place', 'direction', 'rankGap', 'fit', 'padding', 'stretch'),
     'layout.grid': all('columns'),
     'layout.network.force': all('length'),
-    'layout.network.readable': all('prefer'),
     'layout.pack': all('keep'),
     'layout.sets.arrange': all('margin'),
     'layout.tidy': all('snap'),

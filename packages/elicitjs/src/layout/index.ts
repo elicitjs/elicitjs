@@ -7,11 +7,11 @@
 import { makeLayout, layoutOptions, defineLayout, scopeOption, rowTest, pixels } from './define.ts';
 import { KEEPS } from '../core/arrange.ts';
 import { checkPadding } from '../core/fit.ts';
-import { DIRECTIONS, PLACES, PREFERS } from '../core/graph/index.ts';
+import { DIRECTIONS, PLACES } from '../core/graph/index.ts';
 import { warn } from '../core/dev.ts';
 import type {
     ContainLayoutOptions, DodgeLayoutOptions, FlowLayoutOptions, ForceLayoutOptions, GridLayoutOptions,
-    LayeredLayoutOptions, LayoutSpec, PackLayoutOptions, ReadableLayoutOptions, SetsArrangeLayoutOptions,
+    HubLayoutOptions, LayeredLayoutOptions, LayoutSpec, PackLayoutOptions, SearchLayoutOptions, SetsArrangeLayoutOptions,
     SetsContainLayoutOptions, TidyLayoutOptions, TreeLayoutOptions,
 } from '../types.ts';
 
@@ -140,24 +140,44 @@ function layered(options: LayeredLayoutOptions = {}): LayoutSpec {
 }
 
 /**
- * A drawing found by search, for a diagram whose links cross in ranks: it tries
- * thousands and keeps the one whose links cross and turn least.
+ * The layouts found by search (`core/graph/readable.ts`), for a diagram whose links cross
+ * in ranks. Each tries thousands of drawings and keeps the best of its kind: `flow` runs
+ * every link one way, `untangled` crosses fewest, `compact` is smallest. `readable` draws
+ * those and `hub`, and keeps the one that is easiest to read.
  */
-function readable(options: ReadableLayoutOptions = {}): LayoutSpec {
-    const type = 'network.readable';
-    const { direction, prefer, gap, rankGap, place, where, table } = layoutOptions(type, options);
+const bySearch = (algorithm: 'readable' | 'flow' | 'untangled' | 'compact') => (options: SearchLayoutOptions = {}): LayoutSpec => {
+    const type = `network.${algorithm}`;
+    const { direction, gap, rankGap, place, where, table } = layoutOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',
-        algorithm: 'readable',
+        algorithm,
         structure: 'network',
         needs: 'links',
         table,
         options: {
             direction: oneOf(type, 'direction', direction, DIRECTIONS),
-            prefer: oneOf(type, 'prefer', prefer, [...PREFERS]),
             gap: pixels(type, 'gap', gap, 40),
             rankGap: pixels(type, 'rankGap', rankGap, 56),
+            place: oneOf(type, 'place', place, PLACES),
+            where: rowTest(type, where),
+        },
+    });
+};
+
+/** The node with the most links in the middle and its neighbours round it, found by search. It has no direction. */
+function hub(options: HubLayoutOptions = {}): LayoutSpec {
+    const type = 'network.hub';
+    const { gap, place, where, table } = layoutOptions(type, options);
+    return makeLayout({
+        type,
+        pass: 'network',
+        algorithm: 'hub',
+        structure: 'network',
+        needs: 'links',
+        table,
+        options: {
+            gap: pixels(type, 'gap', gap, 40),
             place: oneOf(type, 'place', place, PLACES),
             where: rowTest(type, where),
         },
@@ -228,7 +248,16 @@ function linkLength(type: string, length: any): number {
 }
 
 /** Layouts that need a network: they place its nodes by its links. */
-export const network = { layered, readable, tree, force };
+export const network = {
+    layered,
+    readable: bySearch('readable'),
+    flow: bySearch('flow'),
+    untangled: bySearch('untangled'),
+    compact: bySearch('compact'),
+    hub,
+    tree,
+    force,
+};
 
 /**
  * Line a hand layout up: centres within `snap` px share a row or column, nearly

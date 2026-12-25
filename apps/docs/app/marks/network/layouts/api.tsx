@@ -3,12 +3,11 @@ import type { ApiEntry } from '../../../../lib/types';
 export const api: ApiEntry[] = [
   {
     name: "layout.network.*",
-    json: ['layout.network.layered', 'layout.network.readable', 'layout.network.tree', 'layout.network.force'],
+    json: ['layout.network.layered', 'layout.network.flow', 'layout.network.untangled', 'layout.network.compact', 'layout.network.hub', 'layout.network.readable', 'layout.network.tree', 'layout.network.force'],
     summary: (
       <>
         Place nodes from the links between them. Each layout places the nodes that one links
-        table joins. <code className="inline">layered</code>,{" "}
-        <code className="inline">readable</code> and <code className="inline">force</code> take the dataset&rsquo;s only links table, and{" "}
+        table joins. Every layout but <code className="inline">tree</code> takes the dataset&rsquo;s only links table.{" "}
         <code className="inline">tree</code> takes the links table declared{" "}
         <code className="inline">tree: true</code> or <code className="inline">nesting: true</code>.
         Name the table with <code className="inline">table</code> when several tables fit.
@@ -16,7 +15,11 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "layout.network.layered({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
-      "layout.network.readable({ direction?, prefer?, gap?, rankGap?, place?, where?, table? }) → Layout",
+      "layout.network.flow({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
+      "layout.network.untangled({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
+      "layout.network.compact({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
+      "layout.network.hub({ gap?, place?, where?, table? }) → Layout",
+      "layout.network.readable({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
       "layout.network.tree({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
       "layout.network.force({ length?, gap?, place?, where?, table? }) → Layout",
     ],
@@ -25,36 +28,28 @@ export const api: ApiEntry[] = [
         name: "direction",
         type: "'down' | 'right' | 'up' | 'left' (tree also 'radial')",
         default: "'down'",
-        desc: <>Sets the way links run in <code className="inline">layered</code> and <code className="inline">readable</code>, or the way the tree grows from its root in <code className="inline">tree</code>.</>,
-      },
-      {
-        name: "readable.prefer",
-        type: "'flow' | 'untangled' | 'compact' | 'hub'",
-        default: "'flow'",
         desc: (
           <>
-            Sets what the search looks for. <code className="inline">"flow"</code> runs every link in{" "}
-            <code className="inline">direction</code>, except one link in each cycle.{" "}
-            <code className="inline">"untangled"</code> crosses the fewest links.{" "}
-            <code className="inline">"compact"</code> takes the least room.{" "}
-            <code className="inline">"hub"</code> puts the node with the most links in the middle.
+            Sets the way links run, or the way the tree grows from its root in <code className="inline">tree</code>.{" "}
+            <code className="inline">untangled</code> and <code className="inline">compact</code> run a link another way
+            to save a crossing or room.
           </>
         ),
       },
       {
         name: "gap",
         type: "number",
-        default: "24 (layered), 40 (readable), 12 (tree), 8 (force)",
+        default: "24 (layered), 12 (tree), 8 (force), 40 (the others)",
         desc: <>Sets the space in px between neighbouring boxes.</>,
       },
       {
         name: "rankGap",
         type: "number",
-        default: "48 (layered), 56 (readable), 40 (tree)",
+        default: "48 (layered), 40 (tree), 56 (the others)",
         desc: (
           <>
             Sets the space in px between ranks or depths. In <code className="inline">layered</code>, a gap that link labels
-            cross grows to fit the largest of those labels, plus room on each side. In <code className="inline">readable</code>, a gap also grows with the number of links that turn in the gap.
+            cross grows to fit the largest of those labels, plus room on each side. In the layouts found by search, a gap also grows with the number of links that turn in the gap.
           </>
         ),
       },
@@ -71,8 +66,8 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             <code className="inline">"new"</code> positions only rows with no position.{" "}
-            <code className="inline">"all"</code> redraws every row when the nodes or links change, and in{" "}
-            <code className="inline">readable</code> only when the new drawing is clearly better.
+            <code className="inline">"all"</code> redraws every row when the nodes or links change. The layouts
+            found by search redraw only when the new drawing is clearly better.
             Locked rows keep their places under both settings.
           </>
         ),

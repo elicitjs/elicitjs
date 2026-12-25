@@ -517,6 +517,7 @@ export function createNodes(
                     layouts: graphLayouts,
                     edgesOf: graphLayouts.some((l) => l.pass === 'network') ? linkEdges : null,
                     labelOf: linkLabel,
+                    directedOf: (l: LayoutSpec) => !!linksIn(schemaSpec, l.links)?.directed,
                 }
                 : null,
             // A network or sets layout places nodes by their links/memberships, so a write there re-settles it.

@@ -1,4 +1,4 @@
-const draw = (prefer) =>
+const draw = (name) =>
   Elicit({
     width: 470,
     height: 460,
@@ -71,12 +71,16 @@ const draw = (prefer) =>
       ],
     },
     layout: [
-      layout.network.readable({
-        direction: "down",
-        prefer,
-        gap: 16,
-        rankGap: 24,
-      }),
+      // `hub` has no direction and takes one gap.
+      layout.network[name](
+        name === "hub"
+          ? { gap: 20 }
+          : {
+              direction: "down",
+              gap: 16,
+              rankGap: 24,
+            },
+      ),
     ],
     marks: [
       link({
@@ -105,29 +109,30 @@ mount(stage);
 mount(buttons);
 
 // Each button draws the same rows in a new chart with
-// another `prefer`.
+// another layout.
 let chart;
-const show = (prefer) => {
+const show = (name) => {
   chart?.destroy();
-  chart = draw(prefer);
+  chart = draw(name);
   stage.replaceChildren(chart.dom());
   for (const b of buttons.children) {
-    const on = b.textContent === prefer;
+    const on = b.textContent === name;
     b.setAttribute("aria-pressed", String(on));
     b.style.fontWeight = on ? "700" : "400";
   }
 };
-for (const prefer of [
+for (const name of [
+  "readable",
   "flow",
   "untangled",
   "compact",
   "hub",
 ]) {
   const b = document.createElement("button");
-  b.textContent = prefer;
+  b.textContent = name;
   b.style.cssText =
     "padding:4px 10px;font:12px system-ui;cursor:pointer";
-  b.onclick = () => show(prefer);
+  b.onclick = () => show(name);
   buttons.append(b);
 }
-show("flow");
+show("readable");
