@@ -16,6 +16,8 @@
 import { dock, sideLength, spreadReach } from './linkDock.ts';
 import { LINK_SIDES, SIDE_NORMALS, toBox, boxBounds } from './linkRouter.ts';
 import type { DockBox, LinkAnchor } from './linkDock.ts';
+import type { Side } from '../core/graph/sketch.ts';
+import type { Box } from '../core/graph/shared.ts';
 
 /** The space kept between links, in px, where they share a side (`gap` on `link`). */
 export const DEFAULT_GAP = 10;
@@ -183,6 +185,23 @@ export function chooseSide(
     room: number | null = null,
 ): string {
     return sidesFacing(self, other, flow, room).find((s) => allowed.includes(s)) || allowed[0];
+}
+
+/**
+ * The sides the ends pass gives plain routed links, for a layout that has to know
+ * before they are drawn (`SideRule` in `core/graph/sketch.ts`): no pins and no ports.
+ * Null for a self-loop and for two boxes on one centre, which have no route.
+ * @param links source and target, by box
+ * @param room the space each route's two ends keep off their outlines, in px
+ */
+export function linkSides(boxes: Box[], links: [number, number][], room: number = 0): ([Side, Side] | null)[] {
+    const inputs = links.map(([s, t]): LinkInput | null => (s === t || (boxes[s].cx === boxes[t].cx && boxes[s].cy === boxes[t].cy)
+        ? null : { source: { box: boxes[s], node: s }, target: { box: boxes[t], node: t }, room }));
+    const flows = flowAxes(inputs);
+    return inputs.map((link, i) => link && [
+        chooseSide(link.source.box, link.target.box, LINK_SIDES, flows[i], room) as Side,
+        chooseSide(link.target.box, link.source.box, LINK_SIDES, flows[i], room) as Side,
+    ]);
 }
 
 /** What an end will do: its side (null slides) and its explicit offset. */

@@ -125,6 +125,8 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 - A row no mark can size (an empty size column) warns and is left out. A schema `default` fills a column only for rows made later.
 - `place: 'new'` moves only rows with a missing `x` or `y` value (a null reads as 0 through an identity scale, so test the column, not the box). Locked rows never move; a locked row that arrives with no position is placed like any other (`pinned` in `core/fit.ts`). Seed every choice from the current drawing, so a layout of its own output moves nothing.
 - A layout never chooses a link's side. Ranks give links clean ends through the side rule's local flow axis.
+- A layout that prices many drawings sketches the links (`core/graph/sketch.ts`) instead of routing them. The sketch predicts sides and never sets them: it takes the side rule as a function (`linkSides` in `plot/linkEnds.ts`), so `core/graph/` does not import `plot/`. Its stub, turn cost and tie-breaks copy the router's; change the two together, `test/graph-sketch.test.js` holds them to each other.
+- `core/graph/grid.ts` and `price.ts` work in the frame that runs right (`turnOf`, `turnRule`). The page a drawing is priced against is fixed (`PAGE`), never the plot's size, so resizing a chart moves nothing. `priceLinks` may stop early: a cost above `most` is a floor, not the price.
 
 ## Motion
 

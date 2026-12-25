@@ -19,7 +19,7 @@ const DUMMY_WIDTH = 4;
 /** Sweeps of the crossing reduction. */
 const SWEEPS = 12;
 /** Clear line between a box and a label in its rank gap, each side, in px. */
-const LABEL_ARM = 8;
+export const LABEL_ARM = 8;
 
 /**
  * Lay out a directed graph in ranks.
