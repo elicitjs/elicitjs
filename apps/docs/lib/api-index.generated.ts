@@ -15,8 +15,8 @@ export type ApiIndexEntry = {
 
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
-export const API_LIBRARY_VERSION = "0.8.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-25T18:32:01.817Z";
+export const API_LIBRARY_VERSION = "0.9.0-alpha.0";
+export const API_GENERATED_AT = "2026-12-26T03:37:09.489Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",

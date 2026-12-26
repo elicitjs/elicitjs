@@ -2,7 +2,9 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.9.0-alpha.0
+
+Networks can link rows of several tables, and four new layouts search for a drawing with few crossings. A links table is now undirected unless it says `directed: true`, so add that to a table whose links have a direction.
 
 **Added**
 - Four network layouts that search for their drawing, for networks whose links cross in ranks. `layout.network.flow()` runs every link in `direction` except one in each cycle, `untangled()` crosses the fewest links, `compact()` takes the least room and `hub()` puts the node with the most links in the middle. The page waits for the search: about 0.5 s for 30 nodes and 1 s for 60 or more. Adding a node with `place: 'new'` takes a few ms. `layered` stays the fast choice, and no widget changes its layout.
@@ -11,8 +13,21 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `edit.sets.group()` puts nodes in a new set in one step. `ui.sets()` shows it as New set in the batch bar, and `edits: { group }` names it.
 - `chart.control(name, i).accepts()` on an edit that takes a set (`sets.toggle`, `union`, `intersect`, `difference`) gives every set in `domain`, and in `values` those the rules accept now. It gave nulls.
 - A constraint reads the tables as they were before the commit in `ctx.tablesBefore`.
+- `validateSpec` also reports unresolved `ref` targets, mark and layout table bindings, `ports` placement, and seeded key, reference, link, tree and sets violations.
+- `acyclic: true` on a links table declares a directed acyclic graph (DAG). It implies `directed: true` and `selfLoops: false`, warns on cycles in seed data, and rejects writes that close a cycle.
+- `onDelete: 'cascade' | 'restrict' | 'setNull'` on `ref` and link end columns (defaults to `'cascade'`) controls what happens when a referenced parent row is deleted. Deleting a row is refused when a `'restrict'` reference still points to it, or when a cascaded change would touch a locked row or violate a constraint on the referencing table.
+- `to: 'table'` shorthand on `ref` and link end columns targets that table's key column without naming the column.
+- Bipartite and multi-entity networks: `structure: 'network'` no longer requires a `role: 'nodes'` table when every link end declares `to`, and `plot.link`, `ports`, `edit.network.*` (`connect`, `rewire`) and `layout.network.*` place and link rows across separate source and target tables.
+- Key integrity and automatic key-rename cascading: key columns enforce uniqueness and non-null values on writes, and renaming a row's key updates referencing `ref` and link end columns atomically in the same commit.
+- `dataset.getStructure()` (and `chart.getStructure()`) returns a read-only summary of the dataset's tables, keys, references and links tables.
+- `selectAll({ table })` and `selectWhere(..., { table })` target any table in a multi-table dataset.
 
 **Changed**
+- `directed` on a links table is now a plain boolean that defaults to `false` (undirected). A links table without `directed: true` treats A→B and B→A as the same edge and rejects reciprocal pairs unless `multi: true`.
+- Seed rows in `data` and `setData()` are now accepted as given instead of silently dropped when they violate tree, sets, key or reference rules. Violations log a `seed-rows` warning once, while later writes (`edit`, `ds.set`, `ds.apply`) enforce every rule and reject new violations.
+- `ds.apply([...])` validates multi-table batches atomically at the end of the batch, so adding a link and its target node in one batch succeeds regardless of operation order, and an invalid reference rejects the batch instead of deleting the row.
+- Multi-table positional axes (`edit.axis.scale`, `edit.view.zoom`, `edit.view.pan`) now update and read every field bound to the shared axis across tables.
+- `answerText` in `elicitjs/agent` summarizes every table in multi-table network answers.
 - With one set inside another, dropping, joining or creating a node there records it in the inner set only; it is in the outer one through that. It recorded both, so the node took two places under `maxSets` and stayed in the outer set when the inner one moved out. Rows already in the data stay until a plain drop replaces them. `edit.sets.leave()` on the outer set also leaves the sets inside it, `intersect()` and `difference()` compare what the sets hold through nested ones, and `constraints.sets({ disjoint, subset })` count a member that is in a set through another. `maxSets`, `minSets`, `maxMembers` and `minMembers` still count direct memberships.
 - The batch menus of `ui.sets()` say how many of the selected items are in each set, as in `Alpha (2 of 3)`.
 - `layout.sets.arrange()` moves an item only when that clears an overlap or makes the sets clearly smaller, so its own output stands and an edit no longer moves the whole chart. It also separates sets that share no member, counts an empty set and rows its `where` leaves out as obstacles, and reads members through nested sets.
@@ -20,6 +35,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `ui.sets()` disables a set the rules would refuse, leaves out a Dissolve they would refuse, updates its chips after a click, and lists an empty set when `constraints.sets({ set })` allows it. Its batch bar shows only while two or more items are selected, and a set under the pointer shows its own buttons without a nearby item's chips.
 - Dissolving a set is refused when it would leave a member below `constraints.sets({ minSets })`.
 - `layout.network.layered` and `layout.network.tree` with `place: 'new'` put each new node at the free place where the links cross least, in line with the nodes already drawn and after what leads to it. A new node used to keep its offset from the nearest placed node, which ran links through each other and, in a crowded drawing, left nodes overlapping. The other nodes stay as they are. `layout.network.force` places new nodes as before.
+- `elicitjs-mcp` and the json-render, A2UI and OpenUI adapters need this version.
 
 **Fixed**
 - `constraints.sets()` with `minSets` or `minMembers` above 1 refused every step towards the minimum. `maxDepth`, there and in `constraints.contain()`, refused moving a node that was too deep to a shallower place that was still too deep.
@@ -36,21 +52,9 @@ The library is now written in TypeScript. The import paths and the API are the s
 
 **Added**
 - Every option checks its value. `point({ opacity: 'half' })`, `axisX({ ticks: 'lots' })` and `Elicit({ width: 'wide' })` each print one `invalid-value` warning that names the option, what it takes and what it got. The chart still draws with the value as given. The checks come from the same types an editor shows, so an option typed `any`, such as `fill`, takes anything.
-- `validateSpec` reports the same mistakes in a JSON spec, each with its path, and now statically validates unresolved `ref` targets, mark/layout table bindings, `ports` placement, and seeded key, reference, link, tree and sets violations.
-- `acyclic: true` on a links table declares a directed acyclic graph (DAG). It implies `directed: true` and `selfLoops: false`, warns on cycles in seed data, and rejects writes that close a cycle.
-- `onDelete: 'cascade' | 'restrict' | 'setNull'` on `ref` and link end columns (defaults to `'cascade'`) controls what happens when a referenced parent row is deleted. Deleting a row is refused when a `'restrict'` reference still points to it, or when a cascaded change would touch a locked row or violate a constraint on the referencing table.
-- `to: 'table'` shorthand on `ref` and link end columns targets that table's key column without naming the column.
-- Bipartite and multi-entity networks: `structure: 'network'` no longer requires a `role: 'nodes'` table when every link end declares `to`, and `plot.link`, `ports`, `edit.network.*` (`connect`, `rewire`) and `layout.network.*` place and link rows across separate source and target tables.
-- Key integrity and automatic key-rename cascading: key columns enforce uniqueness and non-null values on writes, and renaming a row's key updates referencing `ref` and link end columns atomically in the same commit.
-- `dataset.getStructure()` (and `chart.getStructure()`) returns a read-only summary of the dataset's tables, keys, references and links tables.
-- `selectAll({ table })` and `selectWhere(..., { table })` target any table in a multi-table dataset.
+- `validateSpec` reports the same mistakes in a JSON spec, each with its path.
 
 **Changed**
-- `directed` on a links table is now a plain boolean that defaults to `false` (undirected). A links table without `directed: true` treats A→B and B→A as the same edge and rejects reciprocal pairs unless `multi: true`.
-- Seed rows in `data` and `setData()` are now accepted as given instead of silently dropped when they violate tree, sets, key or reference rules. Violations log a `seed-rows` warning once, while later writes (`edit`, `ds.set`, `ds.apply`) enforce every rule and reject new violations.
-- `ds.apply([...])` validates multi-table batches atomically at the end of the batch, so adding a link and its target node in one batch succeeds regardless of operation order, and an invalid reference rejects the batch instead of deleting the row.
-- Multi-table positional axes (`edit.axis.scale`, `edit.view.zoom`, `edit.view.pan`) now update and read every field bound to the shared axis across tables.
-- `answerText` in `elicitjs/agent` summarizes every table in multi-table network answers.
 - The package holds compiled files in `lib/` where it held `src/`. Code that imported a file by path from `elicitjs/src` must use a public entry point: `elicitjs`, `elicitjs/authoring`, `elicitjs/agent` or `elicitjs/dist`.
 - The compiler now checks every export against its declared type, so the declarations match what the library does.
 - `elicitjs-mcp` and the json-render, A2UI and OpenUI adapters need this version.
