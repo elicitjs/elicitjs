@@ -16,6 +16,7 @@ Use this folder to store new proposals, explorations, and architectural RFCs bef
 | [intelligent-inputs-and-agents-demo.md](./intelligent-inputs-and-agents-demo.md) | Docs (`/agents`), positioning, demos | Exploring | Positioning Elicit.js as **Intelligent Inputs** alongside OpenAI’s Intelligent UI; 4-step *Minimal core → Visual polish → Host card → Agent loop* walkthroughs using short, pure Elicit.js JSON specs. |
 | [transforms.md](./transforms.md) | Core library (`packages/elicitjs`) | Exploring | Treating **transformations** as a primary idea: (A) origin-preserving geometric transforms / pivots on `track` and `shape`, and (B) data/coupling transforms so one elicited value can drive and stay synced across multiple rows or derived fields. |
 | [view-pan-interactions.md](./view-pan-interactions.md) | Core library (`packages/elicitjs`) | Exploring | Safety and interaction-model analysis for panning over marks (`edit.view.pan` press priority, Space+drag / middle-button drag) and trackpad two-finger wheel pan (`edit.view.pan({ gesture: 'wheel' })`). |
+| [readable-network-layouts.md](./readable-network-layouts.md) | Core library (`packages/elicitjs`) | Proposed | `layout.network.readable`: search for the drawing with the fewest crossings and turns, fit one new node without moving the rest, and tidy the one node you drop. Method, constants, efficiencies, measurements, references and a file-by-file map. |
 | [library-backlog.md](./library-backlog.md) | Core library (`packages/elicitjs`) | Open backlog | Cleaned, verified open items consolidated from the retired `packages/elicitjs/TODO.md` and `packages/elicitjs/IDEA.md` (count stacks, interaction shaders, `rotate` default pick, easing agent writes, click-to-set, geo/polygon/tool follow-ups, exploratory ideas). |
 
 ---
@@ -39,6 +40,7 @@ Use this folder to store new proposals, explorations, and architectural RFCs bef
 - [ ] Pilot [widget contracts](./widget-contracts.md), then evaluate the [optional authoring layer](./elicitation-layer.md) against the improved widgets.
 - [ ] Evaluate geometric transforms (origin-preserving placement/rotation around a pivot) and data/coupling transforms ([transforms.md](./transforms.md)).
 - [ ] Evaluate safety constraints for panning over marks and trackpad two-finger wheel pan ([view-pan-interactions.md](./view-pan-interactions.md)).
+- [ ] Measure the search layouts with `routeLinks`, then fit single nodes and tidy drops ([readable-network-layouts.md](./readable-network-layouts.md)).
 - [ ] Dual-view accessible HTML controls & single Tab stop ([ACCESSIBILITY_ROADMAP.md](../ACCESSIBILITY_ROADMAP.md)).
 - [ ] Stacked bars of counts (`edit.stack.extent`?) ([library-backlog.md](./library-backlog.md#1-stacked-bars-of-counts--an-edit-that-changes-the-total)).
 - [ ] Interaction shaders on effect states ([library-backlog.md](./library-backlog.md#2-interaction-shaders--a-look-tied-to-an-effect-state)).
